@@ -16,7 +16,12 @@ beforeEach(() => {
   boundary.execute.mockReset();
   boundary.revalidate.mockClear();
 });
-const input = { name: 'Example town', slug: 'example-town', templateKey: 'municipal' };
+const input = {
+  name: 'Example town',
+  slug: 'example-town',
+  templateKey: 'municipal',
+  legal: { country: 'DE', bundesland: 'DE-BY', entityKind: 'public_body' },
+};
 
 describe('createWebsiteAction', () => {
   it('validates unknown inputs before executing a command', async () => {

@@ -16,8 +16,12 @@ import { CreateWebsiteFormFields } from './create-website-form-fields';
 
 import type { NewWebsiteStep } from '../forms/new-website-steps';
 
+export interface CreateWebsiteFormProps {
+  readonly step: NewWebsiteStep;
+}
+
 /** The "new website" wizard: basics, template, review. Each step lives in the address. */
-export function CreateWebsiteForm({ step }: { readonly step: NewWebsiteStep }) {
+export function CreateWebsiteForm({ step }: CreateWebsiteFormProps) {
   const t = useTranslations('website');
   const id = useId();
   const screen = useCreateWebsiteForm(step);

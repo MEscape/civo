@@ -123,6 +123,7 @@
       "data": "Datenquellen",
       "maps": "Karten",
       "settings": "Einstellungen",
+      "legal": "Recht",
       "users": "Benutzer",
       "audit": "Protokoll",
       "switch": "Website wechseln",
@@ -193,6 +194,10 @@
             "map": {
               "title": "Erste Karte einrichten",
               "description": "Markieren Sie öffentliche Gebäude oder zeigen Sie Standortdaten und fügen Sie die Karte auf einer Seite ein."
+            },
+            "legal": {
+              "title": "Rechtliche Angaben vervollständigen",
+              "description": "Hinterlegen Sie Impressum, Datenschutz und Barrierefreiheit vor der Veröffentlichung."
             }
           }
         },

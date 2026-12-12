@@ -67,7 +67,13 @@ const audit = () => {
 };
 
 describe('creating a website', () => {
-  const input = { name: 'New town', slug: 'new-town', description: null, templateKey: 'municipal' };
+  const input = {
+    name: 'New town',
+    slug: 'new-town',
+    description: null,
+    templateKey: 'municipal',
+    legal: { country: 'DE', bundesland: 'DE-BY', entityKind: 'public_body' },
+  };
 
   function create(actor: Actor) {
     const { websites, created } = repository();
@@ -78,6 +84,7 @@ describe('creating a website', () => {
       audit: events,
       rateLimiter: createTestRateLimiter(),
       homePages: { provision: () => okAsync(undefined) },
+      legalProfiles: { provision: () => okAsync(undefined) },
     });
     return { run: () => useCase.execute(input), created, events };
   }
@@ -125,6 +132,7 @@ describe('creating a website', () => {
         audit: events,
         rateLimiter: createTestRateLimiter(),
         homePages: { provision: () => errAsync(failure) },
+        legalProfiles: { provision: () => okAsync(undefined) },
       }).execute(input);
       expect(outcome._unsafeUnwrapErr()).toBe(failure);
       expect(removed).toEqual([{ id: 'site-3', tenantId: 'site-3' }]);
@@ -140,4 +148,30 @@ describe('creating a website', () => {
       );
     },
   );
+
+  it('rolls back the website when legal profile provisioning fails', async () => {
+    const { websites } = repository();
+    const events = audit();
+    const failure = infrastructureError(
+      'website.legal_profile_provisioning_failed',
+      'Legal unavailable',
+      null,
+    );
+    const removed: unknown[] = [];
+    websites.deleteById = (id, tenantId) => {
+      removed.push({ id, tenantId });
+      return okAsync(undefined);
+    };
+    const outcome = await new CreateWebsite({
+      authorization: authorizationFor(actorOf(PLATFORM_ADMIN_ROLE)),
+      websites,
+      audit: events,
+      rateLimiter: createTestRateLimiter(),
+      homePages: { provision: () => okAsync(undefined) },
+      legalProfiles: { provision: () => errAsync(failure) },
+    }).execute(input);
+    expect(outcome._unsafeUnwrapErr()).toBe(failure);
+    expect(removed).toEqual([{ id: 'site-3', tenantId: 'site-3' }]);
+    expect(events.events).toEqual([]);
+  });
 });

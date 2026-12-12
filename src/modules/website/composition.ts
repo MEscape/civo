@@ -4,6 +4,7 @@ import { cache } from 'react';
 import { withAuditTrail } from '@modules/audit';
 import { getAccessControl, getAuthQueries } from '@modules/auth';
 import { HOME_PAGE_PATH, createSystemPage } from '@modules/builder';
+import { provisionInitialLegalProfile } from '@modules/legal';
 
 import { getRateLimiter } from '@lib/rate-limit';
 import { once } from '@lib/utils';
@@ -23,6 +24,7 @@ import {
 } from './infrastructure/audit/logger-website-audit-log';
 import { PrismaWebsiteRepository } from './infrastructure/prisma/prisma-website.repository';
 import { BuilderHomePageProvisioner } from './infrastructure/provisioner/builder-home-page-provisioner';
+import { LegalModuleProfileProvisioner } from './infrastructure/provisioner/legal-module-profile-provisioner';
 
 import type { WebsiteThemeView } from './application/contracts/website-views';
 import type {
@@ -66,6 +68,7 @@ export const getWebsiteCommands = once(() => {
     createWebsite: new CreateWebsite({
       ...dependencies,
       homePages: new BuilderHomePageProvisioner(createSystemPage, HOME_PAGE_PATH),
+      legalProfiles: new LegalModuleProfileProvisioner(provisionInitialLegalProfile),
     }),
     updateWebsite: new UpdateWebsite(dependencies),
     updateWebsiteTheme: new UpdateWebsiteTheme(dependencies),

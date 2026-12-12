@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import enLegal from '@modules/legal/presentation/i18n/en.json';
 import { WEBSITE_ERROR_CODES } from '@modules/website/application/contracts/website-constraints';
 import { createWebsiteAction } from '@modules/website/presentation/actions/create-website-action';
 import { CreateWebsiteForm } from '@modules/website/presentation/components/create-website-form';
@@ -15,7 +16,8 @@ import app from '@i18n/messages/en.json';
 import { websiteView } from '../support/website-view';
 
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
-vi.mock('@i18n', () => ({
+vi.mock('@i18n', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Link: ({ children, ...props }: ComponentProps<'a'>) => <a {...props}>{children}</a>,
   useRouter: () => navigation,
   usePathname: () => '/websites/new',
@@ -27,7 +29,7 @@ beforeEach(() => vi.clearAllMocks());
 
 function Intl({ children }: { readonly children: ReactNode }) {
   return (
-    <NextIntlClientProvider locale="en" messages={{ ...en, app }} timeZone="UTC">
+    <NextIntlClientProvider locale="en" messages={{ ...en, ...enLegal, app }} timeZone="UTC">
       {children}
     </NextIntlClientProvider>
   );
@@ -49,7 +51,7 @@ describe('new website wizard', () => {
     expect(screen.getByLabelText('Slug')).toHaveValue('my-own-address');
   });
 
-  it('validates a step before moving on and keeps entries across steps', async () => {
+  it('validates a step before moving on and keeps entries and jurisdiction summary across steps', async () => {
     const { rerender } = render(<CreateWebsiteForm step="basics" />, { wrapper: Intl });
     fireEvent.click(screen.getByRole('button', { name: /Next:/ }));
     await waitFor(() =>
@@ -64,10 +66,11 @@ describe('new website wizard', () => {
     rerender(<CreateWebsiteForm step="review" />);
     expect(screen.getByText('Example Town')).toBeInTheDocument();
     expect(screen.getByText('/example-town')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /Jurisdiction/i })).toBeInTheDocument();
     expect(createWebsiteAction).not.toHaveBeenCalled();
   });
 
-  it('creates once on review and replaces the wizard with the new website overview', async () => {
+  it('creates once on review with legal jurisdiction and replaces the wizard with the new website overview', async () => {
     vi.mocked(createWebsiteAction).mockResolvedValue({ ok: true, data: toWebsiteDto(websiteView) });
     const { rerender } = render(<CreateWebsiteForm step="basics" />, { wrapper: Intl });
     fillBasics();
@@ -78,7 +81,11 @@ describe('new website wizard', () => {
     });
     expect(createWebsiteAction).toHaveBeenCalledTimes(1);
     expect(createWebsiteAction).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Example Town', slug: 'example-town' }),
+      expect.objectContaining({
+        name: 'Example Town',
+        slug: 'example-town',
+        legal: { country: 'DE', bundesland: 'DE-BY', entityKind: 'public_body' },
+      }),
     );
   });
 

@@ -32,6 +32,7 @@ export const WEBSITE_ERROR_CODES = {
   persistenceFailed: 'website.persistence_failed',
   homePageProvisioningFailed: 'website.home_page_provisioning_failed',
   homePageBlueprintRejected: 'website.home_page_blueprint_rejected',
+  legalProfileProvisioningFailed: 'website.legal_profile_provisioning_failed',
   rateLimited: 'website.rate_limited',
   rateLimiterFailed: 'website.rate_limiter_failed',
 } as const;
@@ -105,6 +106,15 @@ export function homePageBlueprintRejected(cause: unknown): UnexpectedAppError {
   return unexpectedError(
     WEBSITE_ERROR_CODES.homePageBlueprintRejected,
     'The builder rejected the home page blueprint.',
+    cause,
+  );
+}
+
+/** The legal module failed while provisioning the initial legal profile. */
+export function legalProfileProvisioningFailed(cause: unknown): InfrastructureAppError {
+  return infrastructureError(
+    WEBSITE_ERROR_CODES.legalProfileProvisioningFailed,
+    'The initial legal profile could not be provisioned.',
     cause,
   );
 }

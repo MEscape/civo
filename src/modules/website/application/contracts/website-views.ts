@@ -4,6 +4,7 @@ import type { AppResultAsync } from '@lib/result';
 import type { WebsiteChangesInput, WebsiteDraftInput } from '../../domain/models/website';
 import type { TemplateKey } from '../../domain/models/website-template';
 import type { WebsiteTheme, WebsiteThemeInput } from '../../domain/models/website-theme';
+import type { InitialLegalJurisdiction } from '../../domain/ports/legal-profile-provisioner.port';
 
 export type { TemplateKey, WebsiteThemeInput };
 
@@ -39,7 +40,9 @@ export interface PublicWebsiteView {
   readonly theme: WebsiteThemeView;
 }
 
-export type CreateWebsiteInput = WebsiteDraftInput;
+export interface CreateWebsiteInput extends WebsiteDraftInput {
+  readonly legal: InitialLegalJurisdiction;
+}
 
 export interface UpdateWebsiteInput extends WebsiteChangesInput {
   readonly id: string;

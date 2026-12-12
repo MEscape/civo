@@ -5,28 +5,28 @@ import type { Locale } from '@i18n';
 
 import { getTranslations } from '@i18n/server';
 
-import { parseNewWebsiteStep } from '../forms/new-website-steps';
-
 import { CreateWebsiteForm } from './create-website-form';
+
+import type { NewWebsiteStep } from '../forms/new-website-steps';
 
 interface CreateWebsiteWizardProps {
   readonly locale: Locale;
-  /** The raw `?step=` of the address; anything unknown starts at the first step. */
-  readonly step: unknown;
+  readonly step: NewWebsiteStep;
 }
 
-/** The "new website" wizard with its unsaved-work boundary. The route supplies the page frame. */
+/** The "new website" wizard with its i18n and unsaved-work boundaries. The route supplies the page frame. */
 export async function CreateWebsiteWizard({ locale, step }: CreateWebsiteWizardProps) {
   const t = await getTranslations({ locale, namespace: 'website' });
+
   return (
-    <I18nProvider locale={locale} namespaces={['website']}>
+    <I18nProvider locale={locale} namespaces={['website', 'legal']}>
       <UnsavedChangesProvider
         title={t('pages.create.leave.title')}
         description={t('pages.create.leave.description')}
         confirmLabel={t('pages.create.leave.confirm')}
         cancelLabel={t('pages.create.leave.stay')}
       >
-        <CreateWebsiteForm step={parseNewWebsiteStep(step)} />
+        <CreateWebsiteForm step={step} />
       </UnsavedChangesProvider>
     </I18nProvider>
   );

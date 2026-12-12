@@ -6,6 +6,8 @@ import type { ChangeEvent, SyntheticEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 
+import type { NewWebsiteLegalSelection } from '@modules/legal/client';
+
 import { useReportUnsavedChanges } from '@hooks/use-unsaved-changes';
 import { useWizardSteps } from '@hooks/use-wizard-steps';
 
@@ -32,6 +34,12 @@ import type { FieldPath } from 'react-hook-form';
 
 const DEFAULT_TEMPLATE_KEY = TEMPLATE_KEYS[0];
 
+const DEFAULT_LEGAL_SELECTION: NewWebsiteLegalSelection = {
+  country: 'DE',
+  bundesland: 'DE-BY',
+  entityKind: 'public_body',
+};
+
 /** "Slug taken" is reported on the slug input, not as a form-level message. */
 const CODE_FIELDS: Readonly<Record<string, FieldPath<NewWebsite>>> = {
   [WEBSITE_ERROR_CODES.slugTaken]: 'slug',
@@ -50,7 +58,12 @@ export function useCreateWebsiteForm(step: NewWebsiteStep) {
 
   const form = useForm<NewWebsite>({
     resolver: zodResolver(newWebsiteSchema),
-    defaultValues: { name: '', slug: '', templateKey: DEFAULT_TEMPLATE_KEY },
+    defaultValues: {
+      name: '',
+      slug: '',
+      templateKey: DEFAULT_TEMPLATE_KEY,
+      legal: DEFAULT_LEGAL_SELECTION,
+    },
   });
   const { errors, isDirty } = form.formState;
   useReportUnsavedChanges(isDirty);
@@ -79,6 +92,10 @@ export function useCreateWebsiteForm(step: NewWebsiteStep) {
     });
   }
 
+  function handleLegalChange(next: NewWebsiteLegalSelection) {
+    form.setValue('legal', next, { shouldDirty: true, shouldValidate: true });
+  }
+
   function handleSubmit(values: NewWebsite) {
     setFormErrorCode(null);
     startTransition(async () => {
@@ -104,6 +121,7 @@ export function useCreateWebsiteForm(step: NewWebsiteStep) {
     formErrorCode,
     handleNameChange,
     handleSlugBlur,
+    handleLegalChange,
     onSubmit: (event: SyntheticEvent<HTMLFormElement>) => {
       event.preventDefault();
       if (!wizard.isLast) {

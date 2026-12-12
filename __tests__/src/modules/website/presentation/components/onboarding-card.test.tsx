@@ -57,6 +57,25 @@ describe('OnboardingCard', () => {
     expect(screen.getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/maps/new');
   });
 
+  it('guides to legal disclosures before publishing until complete', async () => {
+    render(
+      await OnboardingCard({
+        locale: 'en',
+        steps: [
+          { id: 'legal', isDone: false, href: '/websites/w1/legal' },
+          { id: 'publish', isDone: false, href: '/websites/w1/releases' },
+        ],
+      }),
+    );
+
+    expect(screen.getByText('Complete legal disclosures')).toBeInTheDocument();
+    expect(screen.getByText(/imprint, privacy and accessibility details/)).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Start' })[0]).toHaveAttribute(
+      'href',
+      '/websites/w1/legal',
+    );
+  });
+
   it('disappears when setup is complete or there are no eligible steps', async () => {
     expect(await OnboardingCard({ locale: 'en', steps: [] })).toBeNull();
     expect(

@@ -4,6 +4,7 @@ import type { NotFoundAppError, RateLimitedAppError } from '@lib/errors';
 import type { RateLimiter } from '@lib/rate-limit';
 
 import type { HomePageProvisioner } from '../domain/ports/home-page-provisioner.port';
+import type { LegalProfileProvisioner } from '../domain/ports/legal-profile-provisioner.port';
 import type { WebsiteAccess, WebsiteAccessError } from '../domain/ports/website-access.port';
 import type { WebsiteAuditLog } from '../domain/ports/website-audit-log.port';
 import type { WebsiteRepository } from '../domain/ports/website.repository';
@@ -29,6 +30,7 @@ export type WebsiteMutationError = WebsiteOperationError | RateLimitedAppError;
 
 export interface CreateWebsiteDependencies extends WebsiteDependencies {
   readonly homePages: HomePageProvisioner;
+  readonly legalProfiles: LegalProfileProvisioner;
 }
 
 /** The public site has no actor, so it gets no authorization service. */

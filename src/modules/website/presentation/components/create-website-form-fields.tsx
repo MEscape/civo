@@ -2,6 +2,8 @@
 
 import { useWatch } from 'react-hook-form';
 
+import { NewWebsiteLegalPanel } from '@modules/legal/client';
+
 import { TextField } from '@components/shared/field';
 import { Alert } from '@components/ui/alert';
 
@@ -24,6 +26,7 @@ interface CreateWebsiteFormFieldsProps {
 export function CreateWebsiteFormFields({ id, step, screen }: CreateWebsiteFormFieldsProps) {
   const t = useTranslations('website');
   const values = useWatch({ control: screen.form.control });
+  const legal = useWatch({ control: screen.form.control, name: 'legal' });
 
   if (step === 'basics') {
     return (
@@ -45,6 +48,7 @@ export function CreateWebsiteFormFields({ id, step, screen }: CreateWebsiteFormF
           error={screen.errorText(screen.errors.slug?.message)}
           {...screen.form.register('slug', { onBlur: screen.handleSlugBlur })}
         />
+        <NewWebsiteLegalPanel value={legal} onChange={screen.handleLegalChange} />
       </>
     );
   }
@@ -71,6 +75,7 @@ export function CreateWebsiteFormFields({ id, step, screen }: CreateWebsiteFormF
           </dd>
         </div>
       </dl>
+      <NewWebsiteLegalPanel value={legal} mode="summary" />
       <Alert variant="info">{t('createForm.afterCreate')}</Alert>
     </div>
   );

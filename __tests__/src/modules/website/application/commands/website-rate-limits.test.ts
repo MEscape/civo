@@ -82,6 +82,7 @@ describe('creating websites is limited', () => {
     const create = new CreateWebsite({
       ...deps,
       homePages: { provision: () => errAsync(infrastructureError('x', 'y')) },
+      legalProfiles: { provision: () => errAsync(infrastructureError('x', 'y')) },
     });
     const outcomes: string[] = [];
     for (let attempt = 0; attempt <= WEBSITE_RATE_LIMITS.create.limit; attempt += 1) {
@@ -90,6 +91,7 @@ describe('creating websites is limited', () => {
         slug: `town-${attempt}`,
         description: null,
         templateKey: 'municipal',
+        legal: { country: 'DE', bundesland: 'DE-BY', entityKind: 'public_body' },
       });
       outcomes.push(result.isErr() ? result.error.code : 'created');
     }

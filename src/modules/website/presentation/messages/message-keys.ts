@@ -31,6 +31,7 @@ export const MESSAGE_KEY_BY_CODE = {
   [ERRORS.persistenceFailed]: fieldPath('errors', 'infrastructure'),
   [ERRORS.homePageProvisioningFailed]: fieldPath('errors', 'infrastructure'),
   [ERRORS.homePageBlueprintRejected]: fieldPath('errors', 'infrastructure'),
+  [ERRORS.legalProfileProvisioningFailed]: fieldPath('errors', 'infrastructure'),
   [ERRORS.rateLimited]: fieldPath('errors', 'rateLimited'),
   [ERRORS.rateLimiterFailed]: fieldPath('errors', 'infrastructure'),
   [VALIDATION.idInvalid]: fieldPath('validation', 'idInvalid'),
@@ -129,5 +130,9 @@ export const ONBOARDING_STEP_MESSAGE_KEYS = {
   map: {
     title: 'pages.detail.onboarding.steps.map.title',
     description: 'pages.detail.onboarding.steps.map.description',
+  },
+  legal: {
+    title: 'pages.detail.onboarding.steps.legal.title',
+    description: 'pages.detail.onboarding.steps.legal.description',
   },
 } as const satisfies Record<string, { readonly title: ValidKeys; readonly description: ValidKeys }>;

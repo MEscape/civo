@@ -123,6 +123,7 @@
       "data": "Data sources",
       "maps": "Maps",
       "settings": "Settings",
+      "legal": "Legal",
       "users": "Users",
       "audit": "Audit log",
       "switch": "Switch website",
@@ -193,6 +194,10 @@
             "map": {
               "title": "Configure your first map",
               "description": "Mark public buildings or show location data, then place the map on a page."
+            },
+            "legal": {
+              "title": "Complete legal disclosures",
+              "description": "Provide your imprint, privacy and accessibility details before publishing."
             }
           }
         },
