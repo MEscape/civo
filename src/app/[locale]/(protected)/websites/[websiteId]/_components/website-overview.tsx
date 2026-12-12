@@ -3,18 +3,17 @@ import { notFound } from 'next/navigation';
 import { AuditOverview } from '@modules/audit';
 import { getAuthQueries, loadMemberNames, MemberOverviewTile } from '@modules/auth';
 import { BookingOverviewTile } from '@modules/booking';
-import { builderRoutes, PagesOverviewTile } from '@modules/builder';
+import { PagesOverviewTile } from '@modules/builder';
+import { builderRoutes } from '@modules/builder/client';
 import { DataSourcesOverviewTile } from '@modules/data-sources';
+import { LegalOverviewTile } from '@modules/legal';
 import { MapsOverviewTile } from '@modules/map';
 import { MediaOverviewTile } from '@modules/media';
-import {
-  loadPublicationStatus,
-  PublicationBanner,
-  ReleaseActivityCard,
-  releaseRoutes,
-} from '@modules/release';
+import { loadPublicationStatus, PublicationBanner, ReleaseActivityCard } from '@modules/release';
 import type { PublicationStatusView } from '@modules/release';
-import { WebsiteOverview as WebsiteOverviewScreen, websiteRoutes } from '@modules/website';
+import { releaseRoutes } from '@modules/release/client';
+import { WebsiteOverview as WebsiteOverviewScreen } from '@modules/website';
+import { websiteRoutes } from '@modules/website/client';
 
 import { I18nProvider } from '@components/providers/i18n-provider';
 
@@ -111,6 +110,10 @@ export async function WebsiteOverview({ websiteId, locale }: OverviewProps) {
           {
             visible: access.maySection('bookings'),
             tile: <BookingOverviewTile key="bookings" {...props} />,
+          },
+          {
+            visible: access.maySection('legal'),
+            tile: <LegalOverviewTile key="legal" {...props} />,
           },
           { visible: access.maySection('users'), tile: <People key="people" {...props} /> },
         ]

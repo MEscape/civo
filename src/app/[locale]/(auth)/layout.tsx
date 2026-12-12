@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import type { Metadata } from 'next';
+
 import { AuthShell } from '@modules/auth';
 
 import { I18nProvider } from '@components/providers/i18n-provider';
@@ -8,6 +10,8 @@ import { JavaScriptRequired } from '@components/shared/javascript-required';
 import { requireLocale } from '@i18n';
 
 import { getTranslations } from '@i18n/server';
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 interface AuthLayoutProps {
   readonly children: ReactNode;

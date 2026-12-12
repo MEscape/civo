@@ -2,13 +2,13 @@ import { Suspense } from 'react';
 
 import type { Metadata } from 'next';
 
-import { bookingRoutes } from '@modules/booking';
+import { bookingRoutes } from '@modules/booking/client';
 
 import { BookingPageSkeleton } from '@components/skeletons/booking-page-skeleton';
 
 import { redirect, requireLocale } from '@i18n';
 
-export const metadata: Metadata = { robots: { index: false } };
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string; bookingPath?: string[] }>;

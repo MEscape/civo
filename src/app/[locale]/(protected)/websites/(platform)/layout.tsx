@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { ReactNode } from 'react';
 
 import { getAuthQueries, isAuthEnabled } from '@modules/auth';
-import { websiteRoutes } from '@modules/website';
+import { websiteRoutes } from '@modules/website/client';
 
 import { AppNav } from '@components/layout/app-nav';
 import { SectionBar } from '@components/layout/layout-primitives';

@@ -4,7 +4,8 @@ import type { Metadata } from 'next';
 
 import { notFound } from 'next/navigation';
 
-import { CreateWebsiteWizard, websiteRoutes } from '@modules/website';
+import { CreateWebsiteWizard } from '@modules/website';
+import { parseNewWebsiteStep, websiteRoutes } from '@modules/website/client';
 
 import { AdminPage, AdminPageHeader } from '@components/layout/admin-page';
 import { CreateWebsiteSkeleton } from '@components/skeletons/websites-page-skeleton';
@@ -38,6 +39,7 @@ async function CreateContent({ params, searchParams }: RouteProps) {
   if (!access.may('website.create')) {
     notFound();
   }
+  const step = parseNewWebsiteStep((await searchParams)['step']);
   return (
     <AdminPage>
       <AdminPageHeader
@@ -49,7 +51,7 @@ async function CreateContent({ params, searchParams }: RouteProps) {
           { label: t('pages.create.title') },
         ]}
       />
-      <CreateWebsiteWizard locale={locale} step={(await searchParams)['step']} />
+      <CreateWebsiteWizard locale={locale} step={step} />
     </AdminPage>
   );
 }

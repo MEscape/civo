@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 
-import { authRoutes } from '@modules/auth';
+import { authRoutes } from '@modules/auth/client';
 
 import { redirect } from '@i18n';
 

@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { UsersAdministration, isAuthEnabled } from '@modules/auth';
-import { websiteRoutes } from '@modules/website';
+import { websiteRoutes } from '@modules/website/client';
 
 import { UsersPageSkeleton } from '@components/skeletons/users-page-skeleton';
 

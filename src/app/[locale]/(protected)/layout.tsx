@@ -1,14 +1,15 @@
 import { Suspense } from 'react';
 import type { ReactNode } from 'react';
 
+import type { Metadata } from 'next';
+
 import { AccountNavigation, isAuthEnabled, requireSignedIn } from '@modules/auth';
-import { websiteRoutes } from '@modules/website';
+import { websiteRoutes } from '@modules/website/client';
 
 import { AppBrand } from '@components/brand/app-brand';
 import { AppHeader, PageShell } from '@components/layout/layout-primitives';
 import { RefreshOnFocus } from '@components/providers/refresh-on-focus';
 import { JavaScriptRequired } from '@components/shared/javascript-required';
-import { LoadingStatus } from '@components/shared/page-parts.client';
 import { Skeleton } from '@components/ui/skeleton';
 
 import { requireLocale } from '@i18n';
@@ -18,20 +19,24 @@ import { getTranslations } from '@i18n/server';
 
 import { APP_IDENTITY } from '@lib/config';
 
+export const metadata: Metadata = { robots: { index: false, follow: false } };
+
+/**
+ * Entering the protected area checks the session and redirects anonymous visitors to sign-in,
+ * so this layout cannot prerender an instant shell without blocking on auth.
+ */
+export const instant = false;
+
 /**
  * Reading the session is runtime data, and a segment's `loading.tsx` wraps
  * its page but not the layout beside it, so the check runs under its own
- * boundary. Its fallback announces loading; page boundaries supply their own screen skeletons.
+ * sibling boundary without blocking page skeletons or instant validation of
+ * child segments.
  * This is navigation convenience; every query authorizes for itself.
  */
-async function SignedInGate({ children }: { readonly children: ReactNode }) {
+async function SignedInGate() {
   await requireSignedIn();
-  return (
-    <>
-      <RefreshOnFocus />
-      {children}
-    </>
-  );
+  return <RefreshOnFocus />;
 }
 
 /**
@@ -73,9 +78,10 @@ export default async function ProtectedLayout({
       <ProtectedHeader locale={locale} />
       <main className="flex min-h-0 flex-1 flex-col">
         <JavaScriptRequired message={app('javascriptRequired')} />
-        <Suspense fallback={<LoadingStatus />}>
-          <SignedInGate>{children}</SignedInGate>
+        <Suspense fallback={null}>
+          <SignedInGate />
         </Suspense>
+        {children}
       </main>
     </PageShell>
   );

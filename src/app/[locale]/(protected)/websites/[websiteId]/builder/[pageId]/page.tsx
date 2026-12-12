@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
       (session) => t('metadata.title', { pageTitle: session.page.title }),
       () => t('metadata.fallbackTitle'),
     ),
-    robots: { index: false },
+    robots: { index: false, follow: false },
   };
 }
 

@@ -4,7 +4,8 @@ import type { Metadata } from 'next';
 
 import { notFound } from 'next/navigation';
 
-import { builderRoutes, CreatePageWizard } from '@modules/builder';
+import { CreatePageWizard } from '@modules/builder';
+import { builderRoutes } from '@modules/builder/client';
 
 import { AdminPage, AdminPageHeader } from '@components/layout/admin-page';
 import { CreatePageSkeleton } from '@components/skeletons/builder-pages-skeleton';

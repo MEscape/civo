@@ -1,25 +1,34 @@
 import type { MetadataRoute } from 'next';
 
-import { authRoutes } from '@modules/auth';
-import { websiteRoutes } from '@modules/website';
+import { authRoutes } from '@modules/auth/client';
+import { bookingRoutes } from '@modules/booking/client';
+import { websiteRoutes } from '@modules/website/client';
 
 import { I18N_CONFIG } from '@i18n';
 
+import { publicEnv } from '@lib/config';
 import { toLocalizedPath } from '@lib/seo';
+import { stripTrailingSlash } from '@lib/utils';
 
 /**
  * Crawlers may read the public pages and the published sites. The admin
- * area and the pages reached through emailed single-use links are excluded
+ * area, booking admin workspaces, and authentication/token flows are excluded
  * here as well as marked `noindex`, so they are not even fetched. Paths come
- * from the modules' route tables, so a moved route stays excluded.
+ * from the modules' browser-safe route tables, so a moved route stays excluded.
  */
 const PRIVATE_PATHNAMES = [
   websiteRoutes.list(),
+  bookingRoutes.workspaces(),
+  authRoutes.profile(),
+  authRoutes.signIn(),
+  authRoutes.forgotPassword(),
   authRoutes.resetPassword(),
+  authRoutes.acceptInvitation(),
   authRoutes.emailVerified(),
 ] as const;
 
 export default function robots(): MetadataRoute.Robots {
+  const baseUrl = stripTrailingSlash(publicEnv.NEXT_PUBLIC_APP_URL);
   return {
     rules: {
       userAgent: '*',
@@ -31,5 +40,6 @@ export default function robots(): MetadataRoute.Robots {
         ),
       ],
     },
+    sitemap: `${baseUrl}/sitemap.xml`,
   };
 }

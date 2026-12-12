@@ -6,7 +6,7 @@ import { BookingCardsSkeleton } from '@components/skeletons/booking-page-skeleto
 
 import { requireLocale } from '@i18n';
 
-export const metadata = { robots: { index: false } };
+export const metadata = { robots: { index: false, follow: false } };
 
 interface RouteProps {
   readonly params: Promise<{ locale: string }>;

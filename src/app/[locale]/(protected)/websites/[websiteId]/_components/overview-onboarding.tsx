@@ -1,8 +1,11 @@
 import { getBookingQueries, isBookingSetupComplete } from '@modules/booking';
 import { bookingRoutes } from '@modules/booking/client';
 import { builderRoutes } from '@modules/builder/client';
-import { dataSourceRoutes, getDataSourceQueries } from '@modules/data-sources';
-import { getMapQueries, mapRoutes } from '@modules/map';
+import { getDataSourceQueries } from '@modules/data-sources';
+import { dataSourceRoutes } from '@modules/data-sources/client';
+import { legalRoutes } from '@modules/legal/client';
+import { getMapQueries } from '@modules/map';
+import { mapRoutes } from '@modules/map/client';
 import { loadPublicationStatus } from '@modules/release';
 import { releaseRoutes } from '@modules/release/client';
 import { OnboardingCard } from '@modules/website';
@@ -28,7 +31,7 @@ function startHref(isAllowed: boolean, href: string): string | null {
 export async function OverviewOnboarding({ websiteId, locale }: OverviewOnboardingProps) {
   const access = await getWebsiteAccess();
   const [status, setup, sources, maps] = await Promise.all([
-    orNull(loadPublicationStatus(websiteId)),
+    access.may('release.read') ? orNull(loadPublicationStatus(websiteId)) : null,
     access.maySection('bookings')
       ? orNull(getBookingQueries().getBookingSetup.execute({ websiteId }))
       : null,
@@ -42,8 +45,8 @@ export async function OverviewOnboarding({ websiteId, locale }: OverviewOnboardi
       : null,
   ]);
 
-  // In the order the work builds on itself: content, the data a map shows, the map, then publishing.
-  // Each "start" opens the create screen itself, so the next thing to do is one click away.
+  // In the order the work builds on itself: content, the data a map shows, the map, bookings, legal compliance, then publishing.
+  // Each "start" opens the create or setup screen itself, so the next thing to do is one click away.
   const steps: OnboardingStep[] = [
     ...(status === null
       ? []
@@ -85,6 +88,11 @@ export async function OverviewOnboarding({ websiteId, locale }: OverviewOnboardi
     ...(status === null
       ? []
       : [
+          {
+            id: 'legal' as const,
+            isDone: !status.draft.legalBlocked,
+            href: startHref(access.may('website.update'), legalRoutes.admin(websiteId)),
+          },
           {
             id: 'publish' as const,
             isDone: status.live !== null,

@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 
 import { TeamAdministration } from '@modules/booking';
-import { websiteRoutes } from '@modules/website';
+import { websiteRoutes } from '@modules/website/client';
 
 import { BookingPageSkeleton } from '@components/skeletons/booking-page-skeleton';
 

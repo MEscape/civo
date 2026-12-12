@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 import { NotFoundPanel } from '@components/page-states/not-found-panel';
 
-import { useTranslations } from '@i18n/client';
+import { getTranslations } from '@i18n/server';
 
 /*
  * A 404 is never indexed. Its metadata is static on purpose: a not-found page
@@ -11,8 +11,8 @@ import { useTranslations } from '@i18n/client';
  */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default function NotFound() {
-  const t = useTranslations('app');
+export default async function NotFound() {
+  const t = await getTranslations('app');
 
   return <NotFoundPanel title={t('notFound.title')} description={t('notFound.description')} />;
 }

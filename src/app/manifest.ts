@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 
-import { websiteRoutes } from '@modules/website';
+import { websiteRoutes } from '@modules/website/client';
 
 import { I18N_CONFIG } from '@i18n';
 

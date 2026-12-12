@@ -4,7 +4,8 @@ import { getCurrentTenantId, getHeldPermissions, isAuthEnabled, PERMISSIONS } fr
 import type { Permission } from '@modules/auth';
 import { bookingRoutes } from '@modules/booking/client';
 import { builderRoutes } from '@modules/builder/client';
-import { dataSourceRoutes } from '@modules/data-sources';
+import { dataSourceRoutes } from '@modules/data-sources/client';
+import { legalRoutes } from '@modules/legal/client';
 import { mapRoutes } from '@modules/map/client';
 import { mediaRoutes } from '@modules/media/client';
 import { releaseRoutes } from '@modules/release/client';
@@ -18,6 +19,7 @@ type WebsiteSectionKey =
   | 'data'
   | 'media'
   | 'maps'
+  | 'legal'
   | 'settings'
   | 'users'
   | 'audit';
@@ -81,6 +83,12 @@ const SECTIONS = {
     permissions: ['website.update', 'theme.update'],
     href: websiteRoutes.settings,
     label: 'nav.settings',
+    isAdministration: true,
+  },
+  legal: {
+    permissions: ['website.read', 'website.update'],
+    href: legalRoutes.admin,
+    label: 'nav.legal',
     isAdministration: true,
   },
   users: {

@@ -4,7 +4,8 @@ import type { Metadata } from 'next';
 
 import { notFound } from 'next/navigation';
 
-import { BookingOverviewAdministration, bookingRoutes } from '@modules/booking';
+import { BookingOverviewAdministration } from '@modules/booking';
+import { bookingRoutes } from '@modules/booking/client';
 
 import { BookingOverviewSkeleton } from '@components/skeletons/booking-screens-skeleton';
 
@@ -12,7 +13,7 @@ import { redirect, requireLocale } from '@i18n';
 
 import { getWebsiteAccess } from '@/app/_lib/website-access';
 
-export const metadata: Metadata = { robots: { index: false } };
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;

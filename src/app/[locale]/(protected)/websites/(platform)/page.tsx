@@ -3,7 +3,8 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 
 import { loadWebsiteListLinks } from '@modules/booking';
-import { WebsitesAdministration, websiteRoutes } from '@modules/website';
+import { WebsitesAdministration } from '@modules/website';
+import { websiteRoutes } from '@modules/website/client';
 
 import { AdminPage, AdminPageHeader } from '@components/layout/admin-page';
 import { WebsitesPageSkeleton } from '@components/skeletons/websites-page-skeleton';

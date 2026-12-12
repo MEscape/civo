@@ -8,7 +8,8 @@ import AuditPage, {
 import { resolveServerComponents } from '../../../../../../support/server-components';
 
 vi.mock('@modules/website', async () => import('@modules/website/presentation/routes'));
-vi.mock('@modules/audit', () => ({
+vi.mock('@modules/audit', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   AuditAdministration: ({
     locale,
     pathname,

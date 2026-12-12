@@ -5,6 +5,13 @@ import { connection } from 'next/server';
 
 import { BOOKING_MANAGE_PARAM, BOOKING_SECTION_ANCHOR } from '@modules/booking/client';
 import { findBookingPagePath, restoreStoredPageConfig } from '@modules/builder';
+import {
+  composePublishedLegalDocument,
+  resolvePublicLegalDocumentKind,
+  restoreStoredLegalSnapshot,
+  type LegalDocumentKind,
+  type SnapshotLegal,
+} from '@modules/legal';
 import { getReleaseQueries } from '@modules/release';
 import { releaseRoutes } from '@modules/release/client';
 import { getWebsiteQueries } from '@modules/website';
@@ -14,19 +21,24 @@ import type { Locale } from '@i18n';
 
 import { orFail } from '@/app/_lib/or-fail';
 
+export const toPublishedPath = (segments: readonly string[] | undefined): string =>
+  (segments ?? []).join('/');
+
 /**
- * One published page: slug → website → LIVE release → page by path. Drafts are
- * never read here, only the snapshot a release froze, so what visitors see
- * changes only when someone publishes or rolls back. Shared by the metadata
- * and the page within one request.
- *
- * The database driver draws random ids, which a prerender may not do; `connection()`
- * makes the load a per-request one before the first query runs.
+ * One published page or statutory legal disclosure: slug → website → LIVE release.
+ * Statutory legal subpaths resolve from the release's frozen `SnapshotLegal` before custom
+ * builder pages so draft/manual pages never shadow frozen statutory disclosures.
  */
 export const loadPublishedPage = cache(async (siteSlug: string, path: string) => {
   await connection();
   const website = await orFail(getWebsiteQueries().getPublicWebsiteBySlug.execute(siteSlug));
   const snapshot = await orFail(getReleaseQueries().getPublishedSnapshot.execute(website.id));
+  const legal = await orFail(restoreStoredLegalSnapshot(snapshot.legal));
+
+  const documentKind = resolvePublicLegalDocumentKind(path);
+  if (documentKind !== null) {
+    return { kind: 'legal' as const, snapshot, documentKind, legal };
+  }
 
   const page = snapshot.pages.find((candidate) => candidate.path === path);
   if (page === undefined) {
@@ -36,9 +48,14 @@ export const loadPublishedPage = cache(async (siteSlug: string, path: string) =>
   // The builder is the only module that knows what a valid tree is. A snapshot it
   // cannot read is a fault of ours (corrupted storage), never of the visitor.
   const config = await orFail(restoreStoredPageConfig(page.config));
-
-  return { snapshot, page, config };
+  return { kind: 'page' as const, snapshot, page, config, legal };
 });
+
+/** Request-memoized composition so `generateMetadata` and the page body share one document build. */
+export const loadPublishedLegalDocument = cache(
+  (legal: SnapshotLegal, documentKind: LegalDocumentKind, locale: Locale) =>
+    composePublishedLegalDocument(legal, documentKind, locale),
+);
 
 /**
  * A link from a booking e-mail names the website, not a page: the editor put

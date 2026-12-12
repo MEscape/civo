@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 
 import { AuditAdministration } from '@modules/audit';
-import { websiteRoutes } from '@modules/website';
+import { websiteRoutes } from '@modules/website/client';
 
 import { AdminPage, AdminPageHeader } from '@components/layout/admin-page';
 import { AuditPageSkeleton } from '@components/skeletons/audit-page-skeleton';

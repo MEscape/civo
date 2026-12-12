@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 
 import { BookingCoverStrip, BookingWorkspaceNav, loadBookingWorkspaces } from '@modules/booking';
-import { websiteRoutes } from '@modules/website';
+import { websiteRoutes } from '@modules/website/client';
 
 import { SectionBar } from '@components/layout/layout-primitives';
 import { SectionBarSkeleton } from '@components/skeletons/section-bar-skeleton';

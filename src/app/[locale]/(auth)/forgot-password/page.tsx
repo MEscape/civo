@@ -21,12 +21,15 @@ interface RouteProps {
 export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
   const locale = requireLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'auth' });
-  return buildLocalizedMetadata({
-    locale,
-    pathname: '/forgot-password',
-    title: t('forgotPassword.metadata.title'),
-    description: t('forgotPassword.metadata.description'),
-  });
+  return {
+    ...buildLocalizedMetadata({
+      locale,
+      pathname: '/forgot-password',
+      title: t('forgotPassword.metadata.title'),
+      description: t('forgotPassword.metadata.description'),
+    }),
+    robots: { index: false, follow: false },
+  };
 }
 
 export default function ForgotPasswordPage() {

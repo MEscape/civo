@@ -13,7 +13,8 @@ vi.mock('@/app/_lib/audit-subjects', () => ({ auditSubjectResolver: () => resolv
 vi.mock('@/app/_lib/website-access', () => ({
   getWebsiteAccess: async () => ({ may: () => true }),
 }));
-vi.mock('@modules/audit', () => ({
+vi.mock('@modules/audit', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   AuditAdministration: ({
     pathname,
     scope,
