@@ -4,6 +4,7 @@ import { deBooking as booking } from '@modules/booking';
 import { deBuilder as builder } from '@modules/builder';
 import { deComponentPlatform as componentPlatform } from '@modules/component-platform';
 import { deDataSource as dataSources } from '@modules/data-sources';
+import { deLegal as legal } from '@modules/legal';
 import { deMap as map } from '@modules/map';
 import { deMedia as media } from '@modules/media';
 import { deRelease as release } from '@modules/release';
@@ -27,6 +28,7 @@ const messages = {
   builder: builder.builder,
   componentPlatform: componentPlatform.componentPlatform,
   dataSources: dataSources.dataSources,
+  legal: legal.legal,
   media: media.media,
   map: map.map,
   release: release.release,

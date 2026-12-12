@@ -45,5 +45,68 @@
   },
   "autocomplete": {
     "searching": "Suche läuft …"
+  },
+  "privacy": {
+    "banner": {
+      "regionLabel": "Cookie- und Datenschutzeinstellungen",
+      "title": "Datenschutz- & Cookie-Einstellungen",
+      "description": "Wir verwenden technisch notwendige Cookies und lokalen Speicher für Anmeldung, Terminbuchungen und Spracheinstellungen. Optionale Analysen und externe Kartendienste bleiben ohne Ihre ausdrückliche Einwilligung deaktiviert.",
+      "rejectOptional": "Optionale ablehnen",
+      "acceptAll": "Alle akzeptieren",
+      "customize": "Einstellungen verwalten"
+    },
+    "externalMapPrompt": {
+      "title": "Externe Kartenanzeige deaktiviert",
+      "description": "Für interaktive Kartenkacheln und die Adresssuche wird Ihre IP-Adresse an Mapbox übertragen. Aktivieren Sie externe Kartendienste, um die Karte zu laden.",
+      "enable": "Externe Karten aktivieren",
+      "disabledByOperator": "Externe Kartendienste sind für dieses Portal durch den Betreiber deaktiviert. Es werden nur Listen- und Ortsangaben angezeigt."
+    },
+    "preferences": {
+      "title": "Datenschutzeinstellungen verwalten",
+      "description": "Sie können Ihre optionale Einwilligung jederzeit anpassen oder widerrufen. Technisch notwendiger Speicher bleibt für Kernfunktionen aktiv.",
+      "statusDefault": "Aktuelle Auswahl: Es ist nur technisch notwendiger Speicher aktiv.",
+      "statusCustom": "Ihre gespeicherten Datenschutzeinstellungen sind aktiv.",
+      "statusSaved": "Ihre Datenschutzeinstellungen wurden gespeichert.",
+      "statusWithdrawn": "Optionale Einwilligungen wurden widerrufen. Es ist nur noch technisch notwendiger Speicher aktiv.",
+      "savePreferences": "Auswahl speichern",
+      "rejectOptional": "Optionale ablehnen",
+      "acceptAll": "Alle akzeptieren",
+      "withdrawOptional": "Optionale Einwilligung widerrufen",
+      "alwaysActiveBadge": "Immer aktiv",
+      "categories": {
+        "necessary": {
+          "title": "Technisch notwendig",
+          "description": "Erforderlich für Sitzungsauthentifizierung, CSRF-Schutz, Sprachwahl, Buchungsabläufe und das Speichern Ihrer Datenschutzentscheidung (§ 25 Abs. 2 Nr. 2 TDDDG)."
+        },
+        "analytics": {
+          "title": "Optionale Nutzungsanalyse",
+          "description": "Optionale aggregierte Nutzungsstatistik, streng begrenzt auf öffentliche Plattform- und Rechtsseiten, sofern vom Betreiber aktiviert und ausdrücklich von Ihnen freigegeben. Wird niemals auf kommunalen Seiten, bei Bürgerbuchungen, bei der Anmeldung oder im Verwaltungsbereich geladen."
+        },
+        "externalMedia": {
+          "title": "Externe Kartendienste",
+          "description": "Aktiviert Kartenkacheln und Adresssuche von Drittanbietern, sofern vom Betreiber für diese Bereitstellung freigegeben."
+        },
+        "telemetryReplay": {
+          "title": "Session-Replay-Diagnose",
+          "description": "Aktiviert datenschutzmaskierte Sitzungsdiagnose auf unkritischen Seiten nur nach ausdrücklicher Freigabe und Einwilligung."
+        },
+        "marketing": {
+          "title": "Marketing- & Kampagnen-Tags",
+          "description": "Aktiviert optionale Marketing- oder Conversion-Pixel ausschließlich nach expliziter Einwilligung."
+        }
+      }
+    }
+  },
+  "legal": {
+    "draftNotice": "Hinweis — VOR PRODUKTIVBETRIEB DURCH VERANTWORTLICHE / DSB VERVOLLSTÄNDIGEN: Prüfen und vervollständigen Sie die Angaben der betreibenden Kommune oder Organisation, die Kontaktadressen sowie die freigegebenen Auftragsverarbeiter.",
+    "navLabel": "Rechtliches & Datenschutz",
+    "nav": {
+      "privacy": "Datenschutzerklärung",
+      "legalNotice": "Impressum",
+      "accessibility": "Erklärung zur Barrierefreiheit",
+      "cookiePolicy": "Cookie- & Speicherhinweise",
+      "cookies": "Cookie-Einstellungen",
+      "terms": "Nutzungsbedingungen"
+    }
   }
 }

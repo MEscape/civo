@@ -29,6 +29,10 @@ vi.mock('@modules/data-sources', async () => ({
   enDataSource: (await import('@modules/data-sources/presentation/i18n/en.json')).default,
   deDataSource: (await import('@modules/data-sources/presentation/i18n/de.json')).default,
 }));
+vi.mock('@modules/legal', async () => ({
+  enLegal: (await import('@modules/legal/presentation/i18n/en.json')).default,
+  deLegal: (await import('@modules/legal/presentation/i18n/de.json')).default,
+}));
 vi.mock('@modules/map', async () => ({
   enMap: (await import('@modules/map/presentation/i18n/en.json')).default,
   deMap: (await import('@modules/map/presentation/i18n/de.json')).default,
@@ -58,6 +62,7 @@ describe('assembled locale catalogs', () => {
         'builder',
         'componentPlatform',
         'dataSources',
+        'legal',
         'map',
         'media',
         'release',
@@ -70,6 +75,7 @@ describe('assembled locale catalogs', () => {
       expect(catalog.media.library.title).toBeTruthy();
       expect(catalog.builder.pages.list.title).toBeTruthy();
       expect(catalog.componentPlatform.hero.defaultTitle).toBeTruthy();
+      expect(catalog.legal.form.save).toBeTruthy();
     },
   );
 

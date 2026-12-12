@@ -20,4 +20,4 @@ export {
   type TranslationSchema,
 } from './config';
 export { createAppFormatters, type AppFormatters } from './formatters';
-export { I18N_ERROR_CODES, resolveMessageByCode, type I18nErrorCode } from './errors';
+export { I18N_ERROR_CODES } from './errors';

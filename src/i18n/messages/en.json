@@ -45,5 +45,68 @@
   },
   "autocomplete": {
     "searching": "Searching …"
+  },
+  "privacy": {
+    "banner": {
+      "regionLabel": "Cookie and privacy preferences",
+      "title": "Privacy & cookie settings",
+      "description": "We use strictly necessary cookies and local storage to operate authentication, bookings, and language preferences. Optional analytics and external map services stay disabled unless you explicitly agree.",
+      "rejectOptional": "Reject optional",
+      "acceptAll": "Accept all",
+      "customize": "Manage preferences"
+    },
+    "externalMapPrompt": {
+      "title": "External map display disabled",
+      "description": "Displaying interactive map tiles and address search transmits your IP address to Mapbox. Enable external map services to load the map.",
+      "enable": "Enable external maps",
+      "disabledByOperator": "External map services are disabled for this portal. Only list and location details are shown."
+    },
+    "preferences": {
+      "title": "Manage privacy preferences",
+      "description": "You can adjust or withdraw your optional consent at any time. Strictly necessary storage remains active so core features work.",
+      "statusDefault": "Current choice: only strictly necessary storage is active.",
+      "statusCustom": "Your saved privacy preferences are active.",
+      "statusSaved": "Your privacy preferences have been saved.",
+      "statusWithdrawn": "Optional consent has been withdrawn. Only strictly necessary storage remains active.",
+      "savePreferences": "Save preferences",
+      "rejectOptional": "Reject optional",
+      "acceptAll": "Accept all",
+      "withdrawOptional": "Withdraw optional consent",
+      "alwaysActiveBadge": "Always active",
+      "categories": {
+        "necessary": {
+          "title": "Strictly necessary",
+          "description": "Required for session authentication, CSRF protection, language selection, booking flows, and saving your privacy choice (TDDDG § 25(2) No. 2)."
+        },
+        "analytics": {
+          "title": "Optional usage analytics",
+          "description": "Optional aggregated usage analytics limited strictly to public platform and legal pages when activated by the deployment operator and explicitly enabled by you. Never loaded on municipal sites, citizen bookings, authentication, or admin screens."
+        },
+        "externalMedia": {
+          "title": "External map services",
+          "description": "Enables third-party map tiles and address geocoding when permitted by the deployment operator."
+        },
+        "telemetryReplay": {
+          "title": "Session replay diagnostics",
+          "description": "Enables privacy-masked session diagnostics on non-sensitive routes when activated and explicitly permitted."
+        },
+        "marketing": {
+          "title": "Marketing & campaign tags",
+          "description": "Enables optional marketing or campaign attribution pixels only after explicit opt-in consent."
+        }
+      }
+    }
+  },
+  "legal": {
+    "draftNotice": "Notice — REQUIRES CONTROLLER / DPO COMPLETION BEFORE PRODUCTION LAUNCH: Verify and complete the operating municipality's or provider's official legal details, contact addresses, and approved subprocessors.",
+    "navLabel": "Legal & Privacy",
+    "nav": {
+      "privacy": "Privacy Policy",
+      "legalNotice": "Legal Notice (Impressum)",
+      "accessibility": "Accessibility Statement",
+      "cookiePolicy": "Cookie & Storage Notice",
+      "cookies": "Cookie Settings",
+      "terms": "Terms of Use"
+    }
   }
 }

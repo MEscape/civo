@@ -4,6 +4,7 @@ import { enBooking as booking } from '@modules/booking';
 import { enBuilder as builder } from '@modules/builder';
 import { enComponentPlatform as componentPlatform } from '@modules/component-platform';
 import { enDataSource as dataSources } from '@modules/data-sources';
+import { enLegal as legal } from '@modules/legal';
 import { enMap as map } from '@modules/map';
 import { enMedia as media } from '@modules/media';
 import { enRelease as release } from '@modules/release';
@@ -25,6 +26,7 @@ const messages = {
   builder: builder.builder,
   componentPlatform: componentPlatform.componentPlatform,
   dataSources: dataSources.dataSources,
+  legal: legal.legal,
   media: media.media,
   map: map.map,
   release: release.release,
