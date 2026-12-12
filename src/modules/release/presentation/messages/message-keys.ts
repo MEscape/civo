@@ -48,6 +48,7 @@ export const MESSAGE_KEY_BY_CODE = {
   [VALIDATION.pageConfigMissing]: fieldPath('validation', 'pageConfigMissing'),
   [VALIDATION.pageConfigInvalid]: fieldPath('validation', 'pageConfigInvalid'),
   [VALIDATION.contractIncompatible]: fieldPath('validation', 'contractIncompatible'),
+  [VALIDATION.legalIncomplete]: fieldPath('validation', 'legalIncomplete'),
   [VALIDATION.resolutionPageUnknown]: fieldPath('validation', 'resolutionUnknown'),
   [VALIDATION.resolutionNodeUnknown]: fieldPath('validation', 'resolutionUnknown'),
   [VALIDATION.resolutionFieldUnknown]: fieldPath('validation', 'resolutionUnknown'),

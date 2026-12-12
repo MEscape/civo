@@ -3,7 +3,7 @@ import { deepEqual } from '@lib/utils';
 import type { PublishableMap, PublishablePage, PublishableWebsite } from './publishable';
 import type { MapChange, PageChange, ReleaseChanges } from './release-changes';
 import type { Release } from '../models/release';
-import type { SnapshotWebsite } from '../models/release-snapshot';
+import type { SnapshotLegalConfig, SnapshotWebsite } from '../models/release-snapshot';
 
 /** What publishing now would change on the live site. */
 export interface DraftChanges extends ReleaseChanges {
@@ -11,6 +11,8 @@ export interface DraftChanges extends ReleaseChanges {
   readonly pageCount: number;
   /** Pages that stop a publish as they are: never saved, or no longer valid. */
   readonly blockedPageCount: number;
+  /** True when statutory legal disclosures are missing or incomplete for publishing. */
+  readonly legalBlocked: boolean;
 }
 
 export function hasDraftChanges(changes: DraftChanges): boolean {
@@ -18,7 +20,8 @@ export function hasDraftChanges(changes: DraftChanges): boolean {
     changes.pageChanges.length > 0 ||
     changes.mapChanges.length > 0 ||
     changes.websiteChanged ||
-    changes.themeChanged
+    changes.themeChanged ||
+    changes.legalChanged
   );
 }
 
@@ -73,9 +76,11 @@ export function describeDraftChanges(
     readonly website: PublishableWebsite;
     readonly pages: readonly PublishablePage[];
     readonly maps: readonly PublishableMap[];
+    readonly legal: SnapshotLegalConfig;
+    readonly legalBlocked: boolean;
   },
 ): DraftChanges {
-  const { website, pages, maps } = draft;
+  const { website, pages, maps, legal } = draft;
   const liveByPath = new Map((live?.snapshot.pages ?? []).map((page) => [page.path, page]));
   const draftPaths = new Set(pages.map((page) => page.path));
 
@@ -101,6 +106,8 @@ export function describeDraftChanges(
     mapChanges: describeMapChanges(live, maps),
     websiteChanged: snapshot === undefined || detailsDiffer(snapshot.website, website),
     themeChanged: snapshot === undefined || !deepEqual(snapshot.theme, website.theme),
+    legalChanged: snapshot === undefined || !deepEqual(snapshot.legal, legal),
     blockedPageCount: pages.filter((page) => page.status !== 'ready').length,
+    legalBlocked: draft.legalBlocked,
   };
 }

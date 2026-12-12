@@ -6,6 +6,7 @@ import type { RateLimiter } from '@lib/rate-limit';
 
 import type { ComponentCatalog } from '../domain/ports/component-catalog.port';
 import type { DataSourcePort } from '../domain/ports/data-source.port';
+import type { LegalSnapshotSource } from '../domain/ports/legal-snapshot-source.port';
 import type { MapSource } from '../domain/ports/map-source.port';
 import type { MigrationRepository } from '../domain/ports/migration.repository';
 import type { PageSource } from '../domain/ports/page-source.port';
@@ -29,10 +30,16 @@ export interface ReleaseDependencies {
 
 export type ReleaseOperationError = ReleaseAccessError | NotFoundAppError;
 
-/** Publishing also reads the pages and the component registry, and stamps a time. */
+/** Restoring a release checks any stored legal snapshot against `@modules/legal` before activating it. */
+export interface RollbackReleaseDependencies extends ReleaseDependencies {
+  readonly legal: Pick<LegalSnapshotSource, 'isValidStored'>;
+}
+
+/** Publishing also reads the pages, maps, legal disclosures and component registry, and stamps a time. */
 export interface PublishReleaseDependencies extends ReleaseDependencies {
   readonly pages: PageSource;
   readonly maps: MapSource;
+  readonly legal: LegalSnapshotSource;
   readonly components: ComponentCatalog;
   readonly clock: Clock;
 }

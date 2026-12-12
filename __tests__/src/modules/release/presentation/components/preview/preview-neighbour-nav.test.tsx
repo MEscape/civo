@@ -11,7 +11,8 @@ vi.mock('@i18n/server', () => ({
   getTranslations: () =>
     Promise.resolve(createTranslator({ locale: 'en', messages: enRelease, namespace: 'release' })),
 }));
-vi.mock('@i18n', () => ({
+vi.mock('@i18n', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>
       {children}

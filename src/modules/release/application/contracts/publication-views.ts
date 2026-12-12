@@ -36,6 +36,8 @@ export interface PublicationStatusView {
     readonly pageCount: number;
     /** Pages that stop a publish as they are. */
     readonly blockedPageCount: number;
+    /** True when statutory legal disclosures must be completed before publishing. */
+    readonly legalBlocked: boolean;
     /** Every page that differs from the live site, not only the ones listed. */
     readonly pageChangeCount: number;
     /** The first few, by path. */
@@ -46,6 +48,7 @@ export interface PublicationStatusView {
     readonly mapChanges: readonly MapChangeView[];
     readonly websiteChanged: boolean;
     readonly themeChanged: boolean;
+    readonly legalChanged: boolean;
     readonly hasChanges: boolean;
   };
   /** `null` while nothing is live: there is no release to hold against today's components. */

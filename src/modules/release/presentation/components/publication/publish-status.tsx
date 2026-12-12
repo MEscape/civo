@@ -44,7 +44,7 @@ export async function PublishStatus({ locale, websiteId, status, mayPublish }: P
       draft={draft}
       nextNumber={status.nextReleaseNumber}
       isFirst={live === null}
-      disabled={draft.blockedPageCount > 0}
+      disabled={draft.blockedPageCount > 0 || draft.legalBlocked}
       label={t('publish.chipLabel', { count })}
       shortLabel={t('publish.changesChip', { count })}
       variant="outline"

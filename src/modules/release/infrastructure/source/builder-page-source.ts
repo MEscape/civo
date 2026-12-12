@@ -57,6 +57,7 @@ function toPublishablePage(view: ReleasePageView): PublishablePage {
     title,
     config: view.config,
     componentTypes: view.componentTypes,
+    legalRequirements: view.legalRequirements,
   };
 }
 

@@ -49,9 +49,12 @@ function savedMap(id: string, name: string, limit = 500): PublishableMap {
   };
 }
 
+const LEGAL = { schemaVersion: 1, profileSummary: { organizationName: 'Town' } };
+
 function liveWith(
   pages: readonly PublishablePage[],
   maps: readonly PublishableMap[] = [],
+  legal: Record<string, unknown> = LEGAL,
 ): Release {
   return {
     id: 'r1',
@@ -66,6 +69,7 @@ function liveWith(
       ),
       maps,
       dependencies: [],
+      legal,
     },
   } as unknown as Release;
 }
@@ -78,6 +82,8 @@ describe('describeDraftChanges', () => {
       website: WEBSITE,
       pages: [home],
       maps: [],
+      legal: LEGAL,
+      legalBlocked: false,
     });
 
     expect(hasDraftChanges(changes)).toBe(false);
@@ -94,6 +100,8 @@ describe('describeDraftChanges', () => {
         ready('contact', 'Contact', 'y'),
       ],
       maps: [],
+      legal: LEGAL,
+      legalBlocked: false,
     });
 
     expect(changes.pageChanges).toEqual([
@@ -108,6 +116,8 @@ describe('describeDraftChanges', () => {
       website: WEBSITE,
       pages: [ready('', 'Start', 'Welcome')],
       maps: [],
+      legal: LEGAL,
+      legalBlocked: false,
     });
 
     expect(changes.pageChanges).toEqual([{ path: '', title: 'Start', kind: 'changed' }]);
@@ -122,6 +132,8 @@ describe('describeDraftChanges', () => {
       },
       pages: [home],
       maps: [],
+      legal: LEGAL,
+      legalBlocked: false,
     });
 
     expect(changes.websiteChanged).toBe(true);
@@ -131,7 +143,13 @@ describe('describeDraftChanges', () => {
   });
 
   it('treats everything as new while nothing is live', () => {
-    const changes = describeDraftChanges(null, { website: WEBSITE, pages: [home], maps: [] });
+    const changes = describeDraftChanges(null, {
+      website: WEBSITE,
+      pages: [home],
+      maps: [],
+      legal: LEGAL,
+      legalBlocked: false,
+    });
 
     expect(changes.pageChanges).toEqual([{ path: '', title: 'Home', kind: 'added' }]);
     expect(hasDraftChanges(changes)).toBe(true);
@@ -143,6 +161,8 @@ describe('describeDraftChanges', () => {
       website: WEBSITE,
       pages: [home, broken],
       maps: [],
+      legal: LEGAL,
+      legalBlocked: false,
     });
 
     expect(changes.blockedPageCount).toBe(1);
@@ -156,6 +176,8 @@ describe('describeDraftChanges', () => {
         website: WEBSITE,
         pages: [home],
         maps,
+        legal: LEGAL,
+        legalBlocked: false,
       });
 
       expect(changes.mapChanges).toEqual([]);
@@ -175,6 +197,8 @@ describe('describeDraftChanges', () => {
           savedMap('m2', 'Sensors'),
           savedMap('m4', 'Districts'),
         ],
+        legal: LEGAL,
+        legalBlocked: false,
       });
 
       expect(changes.mapChanges).toEqual([
@@ -192,19 +216,47 @@ describe('describeDraftChanges', () => {
         website: WEBSITE,
         pages: [home],
         maps: [savedMap('m1', 'Town buildings')],
+        legal: LEGAL,
+        legalBlocked: false,
       });
 
       expect(changes.mapChanges).toEqual([{ id: 'm1', name: 'Town buildings', kind: 'changed' }]);
     });
 
-    it('reads a release frozen before maps existed as having none', () => {
+    it('treats newly added maps against a release with none as added', () => {
       const changes = describeDraftChanges(liveWith([home]), {
         website: WEBSITE,
         pages: [home],
         maps: [savedMap('m1', 'Buildings')],
+        legal: LEGAL,
+        legalBlocked: false,
       });
 
       expect(changes.mapChanges).toEqual([{ id: 'm1', name: 'Buildings', kind: 'added' }]);
+    });
+
+    it('tracks legal snapshot changes separately from pages and maps', () => {
+      const liveWithLegal = liveWith([home], [], LEGAL);
+
+      const unchanged = describeDraftChanges(liveWithLegal, {
+        website: WEBSITE,
+        pages: [home],
+        maps: [],
+        legal: { schemaVersion: 1, profileSummary: { organizationName: 'Town' } },
+        legalBlocked: false,
+      });
+      expect(unchanged.legalChanged).toBe(false);
+      expect(hasDraftChanges(unchanged)).toBe(false);
+
+      const changed = describeDraftChanges(liveWithLegal, {
+        website: WEBSITE,
+        pages: [home],
+        maps: [],
+        legal: { schemaVersion: 1, profileSummary: { organizationName: 'City' } },
+        legalBlocked: false,
+      });
+      expect(changed.legalChanged).toBe(true);
+      expect(hasDraftChanges(changed)).toBe(true);
     });
   });
 });

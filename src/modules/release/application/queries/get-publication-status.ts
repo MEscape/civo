@@ -12,13 +12,14 @@ import { planLiveRelease } from '../services/live-release-plan';
 import type { MigrationPlan } from '../../domain/migration/migration-plan';
 import type { PageTree } from '../../domain/migration/page-tree';
 import type { Release } from '../../domain/models/release';
+import type { LegalSnapshotSourceError } from '../../domain/ports/legal-snapshot-source.port';
 import type { ReleaseReadError } from '../../domain/ports/release.repository';
 import type { PublishablePage } from '../../domain/publishing/publishable';
 import type { PublicationStatusView } from '../contracts/publication-views';
 import type { ReleaseOperationError, PublishReleaseDependencies } from '../release-dependencies';
 
 export type GetPublicationStatusError =
-  ReleaseOperationError | ReleaseReadError | UnexpectedAppError;
+  ReleaseOperationError | ReleaseReadError | LegalSnapshotSourceError | UnexpectedAppError;
 
 /**
  * Where a website stands between its pages and the live site: what is live,
@@ -30,42 +31,58 @@ export class GetPublicationStatus {
   constructor(private readonly deps: PublishReleaseDependencies) {}
 
   execute(rawWebsiteId: string): AppResultAsync<PublicationStatusView, GetPublicationStatusError> {
-    const { releases, pages, maps } = this.deps;
+    const { releases, pages, maps, legal } = this.deps;
 
     return this.deps.access
       .authorizeWebsite('release.read', rawWebsiteId)
-      .andThen(({ websiteId }) => findReleaseWebsite(this.deps.websites, websiteId))
-      .andThen((website) =>
+      .andThen(({ actor, websiteId }) =>
+        findReleaseWebsite(this.deps.websites, websiteId).map((website) => ({
+          actor,
+          website,
+        })),
+      )
+      .andThen(({ actor, website }) =>
         releases.findPublished(website.id).andThen((live) =>
           combineAsync([
             pages.listForRelease(website.id),
             maps.listForRelease(website.id),
           ] as const).andThen(([drafts, savedMaps]) =>
-            releases
-              .findHistory(website.id, { page: 1, pageSize: PUBLICATION_RECENT_RELEASES })
-              .andThen((history) =>
-                this.planOf(live)
-                  .andThen((plan) =>
-                    this.editorTreesFor(plan, drafts).map((editorTrees) => ({ plan, editorTrees })),
-                  )
-                  .asyncAndThen(({ plan, editorTrees }) =>
-                    okAsync(
-                      toPublicationStatusView({
-                        live,
-                        history,
-                        changes: describeDraftChanges(live, {
-                          website,
-                          pages: drafts,
-                          maps: savedMaps,
-                        }),
-                        plan,
-                        checkedAt: this.deps.clock.now(),
-                        editorPages: drafts,
-                        editorTrees,
+            combineAsync([
+              legal.buildForWebsite({
+                websiteId: website.id,
+                tenantId: actor.tenantId,
+                websiteName: website.name,
+                pages: drafts,
+              }),
+              releases.findHistory(website.id, { page: 1, pageSize: PUBLICATION_RECENT_RELEASES }),
+            ] as const).andThen(([{ snapshot: legalSnapshot, isPublishReady }, history]) =>
+              this.planOf(live)
+                .andThen((plan) =>
+                  this.editorTreesFor(plan, drafts).map((editorTrees) => ({
+                    plan,
+                    editorTrees,
+                  })),
+                )
+                .asyncAndThen(({ plan, editorTrees }) =>
+                  okAsync(
+                    toPublicationStatusView({
+                      live,
+                      history,
+                      changes: describeDraftChanges(live, {
+                        website,
+                        pages: drafts,
+                        maps: savedMaps,
+                        legal: legalSnapshot,
+                        legalBlocked: !isPublishReady,
                       }),
-                    ),
+                      plan,
+                      checkedAt: this.deps.clock.now(),
+                      editorPages: drafts,
+                      editorTrees,
+                    }),
                   ),
-              ),
+                ),
+            ),
           ),
         ),
       );

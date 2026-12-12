@@ -7,10 +7,7 @@ import type { WebsiteId } from './ids';
  * from its structure. Bump it whenever a stored field is added, renamed or
  * removed.
  */
-export const RELEASE_SNAPSHOT_SCHEMA_VERSION = 2;
-
-/** Snapshots written before maps were part of a release; they read as having none. */
-export const LEGACY_SNAPSHOT_SCHEMA_VERSION = 1;
+export const RELEASE_SNAPSHOT_SCHEMA_VERSION = 3;
 
 /**
  * A page's configuration, frozen at publish time. The builder owns its
@@ -85,6 +82,13 @@ export interface ReleaseComponentDependency {
 }
 
 /**
+ * Legal disclosures, active capabilities, and consent posture frozen at publish time
+ * as opaque JSON. `@modules/legal` owns the schema and restores it via
+ * `restoreStoredLegalSnapshot`, so the release domain stays free of legal types.
+ */
+export type SnapshotLegalConfig = Readonly<Record<string, JsonValue>>;
+
+/**
  * Everything the public site needs to render a website, materialised at
  * publish time. It never references a mutable page row, so a release can
  * be restored later without rebuilding anything.
@@ -98,4 +102,6 @@ export interface ReleaseSnapshot {
   readonly maps: readonly SnapshotMap[];
   /** One entry per distinct component type across the whole release. */
   readonly dependencies: readonly ReleaseComponentDependency[];
+  /** Frozen jurisdiction-aware legal documents and consent config evaluated at publish time. */
+  readonly legal: SnapshotLegalConfig;
 }

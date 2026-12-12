@@ -50,6 +50,7 @@
       "pageConfigMissing": "Eine Seite hat keine gespeicherte Konfiguration.",
       "pageConfigInvalid": "Eine Seite hat eine ungültige Konfiguration.",
       "contractIncompatible": "Eine Komponente benötigt eine neuere Version einer Content-Schnittstelle.",
+      "legalIncomplete": "Bitte vervollständigen Sie zuerst die rechtlichen Angaben der Website, bevor Sie veröffentlichen.",
       "resolutionUnknown": "Eine Entscheidung bezieht sich auf etwas, das nicht Teil dieses Updates ist. Bitte prüfen Sie erneut auf Updates.",
       "resolutionActionInvalid": "Diese Auswahl ist für diese Einstellung nicht verfügbar.",
       "resolutionValueInvalid": "Der eingegebene Wert ist ungültig oder zu groß."
@@ -167,10 +168,13 @@
       "mapLabel": "Karte",
       "morePages": "+{count} weitere",
       "blocked": "Veröffentlichen ist blockiert: {count, plural, one {# Seite braucht} other {# Seiten brauchen}} Aufmerksamkeit im Editor.",
+      "legalBlocked": "Veröffentlichen ist blockiert: Vervollständigen Sie zuerst die erforderlichen rechtlichen Angaben.",
+      "configureLegal": "Rechtliches öffnen",
       "allReleases": "Alle Releases",
       "settings": {
         "website": "Website-Angaben",
         "theme": "Design",
+        "legal": "Rechtliche Angaben",
         "scope": "ganze Website"
       }
     },
@@ -298,6 +302,10 @@
       "broken": {
         "title": "Diese Seite kann nicht angezeigt werden",
         "description": "Ihr gespeicherter Inhalt hat keine Form mehr, die diese Version lesen kann. Andere Seiten dieses Releases lassen sich möglicherweise noch öffnen."
+      },
+      "legalNotice": {
+        "includedTitle": "Snapshot der rechtlichen Angaben enthalten",
+        "included": "Dieses Release enthält die zum Veröffentlichungszeitpunkt eingefrorenen Angaben zu Impressum, Datenschutz und Barrierefreiheit."
       }
     },
     "auditEvents": {

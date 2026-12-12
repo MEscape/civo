@@ -37,7 +37,8 @@ vi.mock('@i18n/client', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useAppFormatters: () => ({ dateTime: (value: string) => value }),
 }));
-vi.mock('@i18n', () => ({
+vi.mock('@i18n', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>
       {children}

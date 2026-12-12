@@ -62,6 +62,7 @@ export const RELEASE_VALIDATION_CODES = {
   pageConfigMissing: 'release.validation.page_config_missing',
   pageConfigInvalid: 'release.validation.page_config_invalid',
   contractIncompatible: 'release.validation.contract_incompatible',
+  legalIncomplete: 'release.validation.legal_incomplete',
   resolutionPageUnknown: 'release.validation.resolution_page_unknown',
   resolutionNodeUnknown: 'release.validation.resolution_node_unknown',
   resolutionFieldUnknown: 'release.validation.resolution_field_unknown',

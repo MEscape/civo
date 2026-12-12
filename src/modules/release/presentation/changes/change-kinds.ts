@@ -16,14 +16,15 @@ export const CHANGE_KIND_KEYS = {
 
 type Draft = Pick<
   PublicationStatusView['draft'],
-  'pageChangeCount' | 'mapChangeCount' | 'websiteChanged' | 'themeChanged'
+  'pageChangeCount' | 'mapChangeCount' | 'websiteChanged' | 'themeChanged' | 'legalChanged'
 >;
 
 /** The website-wide changes waiting besides pages, as the keys of their names. */
-export function settingsChangeKeys(draft: Draft): ReadonlyArray<'website' | 'theme'> {
+export function settingsChangeKeys(draft: Draft): ReadonlyArray<'website' | 'theme' | 'legal'> {
   return [
     ...(draft.websiteChanged ? (['website'] as const) : []),
     ...(draft.themeChanged ? (['theme'] as const) : []),
+    ...(draft.legalChanged ? (['legal'] as const) : []),
   ];
 }
 

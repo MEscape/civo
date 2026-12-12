@@ -12,7 +12,10 @@ import {
   savedMapIdsInStoredPage,
   savePageDraft,
 } from '@modules/builder';
-import { getComponentPlatformQueries } from '@modules/component-platform';
+import {
+  getComponentPlatformQueries,
+  isComponentLegalRequirementId,
+} from '@modules/component-platform';
 import {
   authorizeDataRemoval,
   datasetInUse,
@@ -21,6 +24,7 @@ import {
   invalidateDatasetConsumers,
   invalidateRemovedDataSource,
 } from '@modules/data-sources';
+import { buildLegalReleaseSnapshot, isValidStoredLegalSnapshot } from '@modules/legal';
 import {
   deleteMapGuarded,
   getMapQueries,
@@ -59,6 +63,7 @@ import { PrismaReleaseRepository } from './infrastructure/prisma/prisma-release.
 import { BuilderPageSource } from './infrastructure/source/builder-page-source';
 import { ComponentPlatformCatalog } from './infrastructure/source/component-platform-catalog';
 import { DataSourcesModuleSource } from './infrastructure/source/data-sources-module-source';
+import { LegalModuleSource } from './infrastructure/source/legal-module-source';
 import { MapModuleSource } from './infrastructure/source/map-module-source';
 import { WebsiteModuleSource } from './infrastructure/source/website-module-source';
 
@@ -117,6 +122,11 @@ const getDependencies = once<
     mapIdsInStoredPage: savedMapIdsInStoredPage,
     deleteMap: deleteMapGuarded,
   }),
+  legal: new LegalModuleSource(
+    (input) => buildLegalReleaseSnapshot().execute(input),
+    isComponentLegalRequirementId,
+    isValidStoredLegalSnapshot,
+  ),
   clock: systemClock,
   data: new DataSourcesModuleSource({
     authorizeRemoval: authorizeDataRemoval,

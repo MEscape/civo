@@ -52,7 +52,7 @@ export function insertRelease(write: ReleaseWrite): Promise<ReleaseSummaryRecord
         publishedAt: dateToInstant(publishedAt),
       });
 
-      await tx.orm.public.Website.where({ id: websiteId }).update({
+      await tx.orm.public.Website.where({ id: websiteId }).updateAndCount({
         publishedReleaseId: created.id,
       });
 
@@ -92,12 +92,12 @@ export function activateRelease(
       }
 
       if (previous !== null && previous !== releaseId) {
-        await tx.orm.public.WebsiteRelease.where({ id: previous, websiteId }).update({
+        await tx.orm.public.WebsiteRelease.where({ id: previous, websiteId }).updateAndCount({
           status: RECORD_STATUS.rolled_back,
         });
       }
 
-      await tx.orm.public.Website.where({ id: websiteId }).update({
+      await tx.orm.public.Website.where({ id: websiteId }).updateAndCount({
         publishedReleaseId: releaseId,
       });
 

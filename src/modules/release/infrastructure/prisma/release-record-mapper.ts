@@ -5,6 +5,7 @@ import { err, ok } from '@lib/result';
 import type { AppResult } from '@lib/result';
 import {
   arrayOf,
+  isBoolean,
   isInteger,
   isJsonRecord,
   isString,
@@ -16,10 +17,7 @@ import type { JsonValue } from '@lib/utils';
 
 import { releaseSnapshotCorrupted } from '../../domain/errors/release-errors';
 import { toReleaseId, toWebsiteId } from '../../domain/models/ids';
-import {
-  LEGACY_SNAPSHOT_SCHEMA_VERSION,
-  RELEASE_SNAPSHOT_SCHEMA_VERSION,
-} from '../../domain/models/release-snapshot';
+import { RELEASE_SNAPSHOT_SCHEMA_VERSION } from '../../domain/models/release-snapshot';
 
 import type { Release, ReleaseStatus, ReleaseSummary } from '../../domain/models/release';
 import type {
@@ -99,6 +97,7 @@ export interface StoredReleaseSnapshot {
   }>;
   readonly maps: StoredMap[];
   readonly dependencies: StoredDependency[];
+  readonly legal: Readonly<Record<string, JsonValue>>;
 }
 
 interface StoredMap {
@@ -115,10 +114,11 @@ const isStoredMap = objectOf<StoredMap>({
   settings: isJsonRecord,
 });
 
-/** What every schema version stores the same way. */
-type StoredSnapshotBase = Omit<StoredReleaseSnapshot, 'schemaVersion' | 'maps'>;
+const isCurrentSchemaVersion = (value: unknown): value is typeof RELEASE_SNAPSHOT_SCHEMA_VERSION =>
+  value === RELEASE_SNAPSHOT_SCHEMA_VERSION;
 
-const isStoredSnapshotBase = objectOf<StoredSnapshotBase>({
+const isStoredSnapshot = objectOf<StoredReleaseSnapshot>({
+  schemaVersion: isCurrentSchemaVersion,
   website: objectOf<StoredReleaseSnapshot['website']>({
     id: isString,
     name: isString,
@@ -141,27 +141,10 @@ const isStoredSnapshotBase = objectOf<StoredSnapshotBase>({
       config: isJsonRecord,
     }),
   ),
+  maps: arrayOf(isStoredMap),
   dependencies: arrayOf(isStoredDependency),
+  legal: isJsonRecord,
 });
-
-const hasStoredMaps = objectOf<{ readonly maps: StoredMap[] }>({ maps: arrayOf(isStoredMap) });
-
-/**
- * The stored snapshot as this build writes it. One written before maps were part of a release is
- * the same snapshot with none; any other version, or a damaged row, is not read at all.
- */
-function readStoredSnapshot(stored: unknown): StoredReleaseSnapshot | null {
-  if (!isStoredSnapshotBase(stored)) {
-    return null;
-  }
-  const version: unknown = (stored as { schemaVersion?: unknown }).schemaVersion;
-  if (version === LEGACY_SNAPSHOT_SCHEMA_VERSION) {
-    return { ...stored, schemaVersion: RELEASE_SNAPSHOT_SCHEMA_VERSION, maps: [] };
-  }
-  return version === RELEASE_SNAPSHOT_SCHEMA_VERSION && hasStoredMaps(stored)
-    ? { ...stored, schemaVersion: RELEASE_SNAPSHOT_SCHEMA_VERSION, maps: stored.maps }
-    : null;
-}
 
 const hasStoredDependencies = objectOf<{ readonly dependencies: StoredDependency[] }>({
   dependencies: arrayOf(isStoredDependency),
@@ -192,23 +175,14 @@ const isMapChange = objectOf<MapChange>({
 const isStoredChanges = objectOf<ReleaseChanges>({
   pageChanges: arrayOf(isPageChange),
   mapChanges: arrayOf(isMapChange),
-  websiteChanged: (value): value is boolean => typeof value === 'boolean',
-  themeChanged: (value): value is boolean => typeof value === 'boolean',
-});
-
-/** Change summaries stored before maps were part of a release: the same summary without map changes. */
-const isLegacyStoredChanges = objectOf<Omit<ReleaseChanges, 'mapChanges'>>({
-  pageChanges: arrayOf(isPageChange),
-  websiteChanged: (value): value is boolean => typeof value === 'boolean',
-  themeChanged: (value): value is boolean => typeof value === 'boolean',
+  websiteChanged: isBoolean,
+  themeChanged: isBoolean,
+  legalChanged: isBoolean,
 });
 
 /** A change summary that does not have the shape this build writes reads as absent, never as a failure. */
 function toReleaseChanges(stored: unknown): ReleaseChanges | null {
-  if (isStoredChanges(stored)) {
-    return stored;
-  }
-  return isLegacyStoredChanges(stored) ? { ...stored, mapChanges: [] } : null;
+  return isStoredChanges(stored) ? stored : null;
 }
 
 /** Select only what the use cases need (persistence.md): history never loads snapshots. */
@@ -293,6 +267,7 @@ function toSnapshot(stored: StoredReleaseSnapshot): ReleaseSnapshot {
     pages: stored.pages,
     maps: stored.maps,
     dependencies: stored.dependencies,
+    legal: stored.legal,
   };
 }
 
@@ -316,6 +291,7 @@ export function toStoredSnapshot(snapshot: ReleaseSnapshot): StoredReleaseSnapsh
       ...dependency,
       contracts: dependency.contracts.map((contract) => ({ ...contract })),
     })),
+    legal: snapshot.legal,
   };
 }
 
@@ -325,8 +301,7 @@ export function toStoredSnapshot(snapshot: ReleaseSnapshot): StoredReleaseSnapsh
  * understand) and must never be partially rendered.
  */
 export function toRelease(record: ReleaseRecord): AppResult<Release, UnexpectedAppError> {
-  const stored = readStoredSnapshot(record.snapshot);
-  return stored !== null
-    ? ok({ ...toReleaseSummary(record), snapshot: toSnapshot(stored) })
+  return isStoredSnapshot(record.snapshot)
+    ? ok({ ...toReleaseSummary(record), snapshot: toSnapshot(record.snapshot) })
     : err(releaseSnapshotCorrupted(new Error('The stored snapshot has an unexpected shape.')));
 }

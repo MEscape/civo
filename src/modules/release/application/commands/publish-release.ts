@@ -36,7 +36,7 @@ export class PublishRelease {
   constructor(private readonly deps: PublishReleaseDependencies) {}
 
   execute(input: PublishReleaseInput): AppResultAsync<ReleaseSummaryView, PublishReleaseError> {
-    const { pages, maps, components, releases, audit, clock } = this.deps;
+    const { pages, maps, legal, components, releases, audit, clock } = this.deps;
 
     return this.deps.access
       .authorizeWebsite('release.publish', input.websiteId)
@@ -48,50 +48,62 @@ export class PublishRelease {
         })),
       )
       .andThen(({ actor, website }) =>
-        combineAsync([pages.listForRelease(website.id), maps.listForRelease(website.id)] as const)
-          .andThen(([publishable, savedMaps]) =>
+        combineAsync([
+          pages.listForRelease(website.id),
+          maps.listForRelease(website.id),
+        ] as const).andThen(([publishable, savedMaps]) =>
+          combineAsync([
+            legal.buildForWebsite({
+              websiteId: website.id,
+              tenantId: actor.tenantId,
+              websiteName: website.name,
+              pages: publishable,
+            }),
             // The live release is read only to say what changed; one that cannot be read must
             // not stop the fresh release that replaces it, so it is compared against as absent.
-            releases
-              .findPublished(website.id)
-              .orElse(() => okAsync(null))
-              .andThen((live) =>
-                assembleReleaseSnapshot({
-                  website,
-                  pages: publishable,
-                  maps: savedMaps,
-                  resolveComponent: (type) => components.resolve(type),
-                }).asyncAndThen((snapshot) =>
-                  releases.publish({
-                    websiteId: website.id,
-                    snapshot,
-                    note: normalizeReleaseNote(input.note),
-                    publishedBy: actor.id,
-                    changes: pick(
-                      describeDraftChanges(live, {
-                        website,
-                        pages: publishable,
-                        maps: savedMaps,
-                      }),
-                      ['pageChanges', 'mapChanges', 'websiteChanged', 'themeChanged'],
-                    ),
-                    publishedAt: clock.now(),
-                  }),
-                ),
+            releases.findPublished(website.id).orElse(() => okAsync(null)),
+          ] as const)
+            .andThen(([{ snapshot: legalSnapshot, isPublishReady }, live]) =>
+              assembleReleaseSnapshot({
+                website,
+                pages: publishable,
+                maps: savedMaps,
+                legal: legalSnapshot,
+                legalBlocked: !isPublishReady,
+                resolveComponent: (type) => components.resolve(type),
+              }).asyncAndThen((snapshot) =>
+                releases.publish({
+                  websiteId: website.id,
+                  snapshot,
+                  note: normalizeReleaseNote(input.note),
+                  publishedBy: actor.id,
+                  changes: pick(
+                    describeDraftChanges(live, {
+                      website,
+                      pages: publishable,
+                      maps: savedMaps,
+                      legal: legalSnapshot,
+                      legalBlocked: !isPublishReady,
+                    }),
+                    ['pageChanges', 'mapChanges', 'websiteChanged', 'themeChanged', 'legalChanged'],
+                  ),
+                  publishedAt: clock.now(),
+                }),
               ),
-          )
-          .map((release) => {
-            audit.record({
-              type: 'release.published',
-              actorId: actor.id,
-              tenantId: actor.tenantId,
-              websiteId: website.id,
-              releaseId: release.id,
-              releaseNumber: release.releaseNumber,
-            });
-            return toReleaseSummaryView(release, release.id);
-          })
-          .mapErr((error) => this.reportBlocked(actor, website, error)),
+            )
+            .map((release) => {
+              audit.record({
+                type: 'release.published',
+                actorId: actor.id,
+                tenantId: actor.tenantId,
+                websiteId: website.id,
+                releaseId: release.id,
+                releaseNumber: release.releaseNumber,
+              });
+              return toReleaseSummaryView(release, release.id);
+            })
+            .mapErr((error) => this.reportBlocked(actor, website, error)),
+        ),
       );
   }
 

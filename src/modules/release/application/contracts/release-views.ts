@@ -44,6 +44,7 @@ export interface ReleaseChangesView {
   readonly mapChanges: readonly MapChangeView[];
   readonly websiteChanged: boolean;
   readonly themeChanged: boolean;
+  readonly legalChanged: boolean;
 }
 
 export interface MapChangeView {

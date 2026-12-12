@@ -19,6 +19,8 @@ interface PublishablePageBase {
   readonly pageId?: string;
   readonly path: string;
   readonly title: string;
+  /** Declarative component legal requirements reported by `@modules/builder` for ready pages. */
+  readonly legalRequirements?: readonly string[];
 }
 
 /** The page has a configuration the builder accepted. */

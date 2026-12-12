@@ -21,6 +21,8 @@ describe('assembleReleaseSnapshot domain logic', () => {
     } as any,
   };
 
+  const sampleLegal = { schemaVersion: 1, profileSummary: { organizationName: 'Testville' } };
+
   const samplePage: PublishablePage = {
     status: 'ready',
     path: '',
@@ -47,7 +49,7 @@ describe('assembleReleaseSnapshot domain logic', () => {
     return null; // unregistered
   };
 
-  it('assembles a clean release snapshot with unique dependencies', () => {
+  it('assembles a clean release snapshot with unique dependencies and frozen legal config', () => {
     const page2: PublishablePage = {
       status: 'ready',
       path: 'about',
@@ -60,6 +62,8 @@ describe('assembleReleaseSnapshot domain logic', () => {
       website,
       pages: [samplePage, page2],
       maps: [],
+      legal: sampleLegal,
+      legalBlocked: false,
       resolveComponent: mockResolver,
     });
 
@@ -74,6 +78,7 @@ describe('assembleReleaseSnapshot domain logic', () => {
       expect(result.value.pages).toHaveLength(2);
       expect(result.value.dependencies).toHaveLength(2); // hero and newsGrid, deduplicated
       expect(result.value.dependencies.map((d) => d.type).sort()).toEqual(['hero', 'newsGrid']);
+      expect(result.value.legal).toEqual(sampleLegal);
     }
   });
 
@@ -89,6 +94,8 @@ describe('assembleReleaseSnapshot domain logic', () => {
       website,
       pages: [samplePage],
       maps: [map('b'), map('a')],
+      legal: sampleLegal,
+      legalBlocked: false,
       resolveComponent: mockResolver,
     });
 
@@ -100,6 +107,8 @@ describe('assembleReleaseSnapshot domain logic', () => {
       website,
       pages: [],
       maps: [],
+      legal: sampleLegal,
+      legalBlocked: false,
       resolveComponent: mockResolver,
     });
     expect(result.isErr()).toBe(true);
@@ -124,6 +133,8 @@ describe('assembleReleaseSnapshot domain logic', () => {
       website,
       pages: [missingPage, invalidPage],
       maps: [],
+      legal: sampleLegal,
+      legalBlocked: false,
       resolveComponent: mockResolver,
     });
 
@@ -145,12 +156,30 @@ describe('assembleReleaseSnapshot domain logic', () => {
       website,
       pages: [samplePage],
       maps: [],
+      legal: sampleLegal,
+      legalBlocked: false,
       resolveComponent: incompatibleResolver,
     });
 
     expect(result.isErr()).toBe(true);
     if (result.isErr()) {
       expect(result.error.fieldErrors['pages.home.hero']).toContain(CODES.contractIncompatible);
+    }
+  });
+
+  it('blocks assembly when legal disclosures are incomplete', () => {
+    const result = assembleReleaseSnapshot({
+      website,
+      pages: [samplePage],
+      maps: [],
+      legal: sampleLegal,
+      legalBlocked: true,
+      resolveComponent: mockResolver,
+    });
+
+    expect(result.isErr()).toBe(true);
+    if (result.isErr()) {
+      expect(result.error.fieldErrors['legal']).toContain(CODES.legalIncomplete);
     }
   });
 });

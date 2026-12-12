@@ -22,6 +22,7 @@ export interface ReleaseChanges {
   /** Name, address or description differ from the earlier release. */
   readonly websiteChanged: boolean;
   readonly themeChanged: boolean;
+  readonly legalChanged: boolean;
 }
 
 /** The most a person may write about a release. */

@@ -55,6 +55,7 @@ export function toReleaseSummaryView(
             mapChanges: summary.changes.mapChanges.slice(0, PUBLICATION_CHANGE_PREVIEW),
             websiteChanged: summary.changes.websiteChanged,
             themeChanged: summary.changes.themeChanged,
+            legalChanged: summary.changes.legalChanged,
           },
     publishedAt: summary.publishedAt,
     createdAt: summary.createdAt,
@@ -89,12 +90,14 @@ export function toPublicationStatusView(input: {
     draft: {
       pageCount: changes.pageCount,
       blockedPageCount: changes.blockedPageCount,
+      legalBlocked: changes.legalBlocked,
       pageChangeCount: changes.pageChanges.length,
       pageChanges: changes.pageChanges.slice(0, PUBLICATION_CHANGE_PREVIEW),
       mapChangeCount: changes.mapChanges.length,
       mapChanges: changes.mapChanges.slice(0, PUBLICATION_CHANGE_PREVIEW),
       websiteChanged: changes.websiteChanged,
       themeChanged: changes.themeChanged,
+      legalChanged: changes.legalChanged,
       hasChanges: hasDraftChanges(changes),
     },
     componentUpdates:
@@ -141,6 +144,7 @@ export function toPublishedSnapshotView(release: Release): PublishedSnapshotView
     pages: snapshot.pages,
     maps: snapshot.maps,
     dependencies: snapshot.dependencies,
+    legal: snapshot.legal,
   };
 }
 

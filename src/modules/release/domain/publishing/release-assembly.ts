@@ -21,6 +21,7 @@ import type {
 import type {
   ReleaseComponentDependency,
   ReleaseSnapshot,
+  SnapshotLegalConfig,
   SnapshotPage,
 } from '../models/release-snapshot';
 
@@ -45,6 +46,8 @@ export interface AssembleReleaseSnapshotInput {
   readonly website: PublishableWebsite;
   readonly pages: readonly PublishablePage[];
   readonly maps: readonly PublishableMap[];
+  readonly legal: SnapshotLegalConfig;
+  readonly legalBlocked: boolean;
   readonly resolveComponent: ComponentResolver;
 }
 
@@ -126,20 +129,20 @@ function evaluatePage(page: PublishablePage, resolveComponent: ComponentResolver
 export function assembleReleaseSnapshot(
   input: AssembleReleaseSnapshotInput,
 ): AppResult<ReleaseSnapshot, ValidationAppError> {
-  const { website, pages, maps, resolveComponent } = input;
-
-  if (pages.length === 0) {
-    const bag = createReleasePublishBlockedBag();
-    bag.add('pages', CODES.noPages);
-    return err(bag.toError());
-  }
-
+  const { website, pages, maps, legal, legalBlocked, resolveComponent } = input;
   const outcomes = pages.map((page) => evaluatePage(page, resolveComponent));
   const problems = outcomes.flatMap((outcome) =>
     outcome.kind === 'blocked' ? outcome.problems : [],
   );
-  if (problems.length > 0) {
+
+  if (pages.length === 0 || legalBlocked || problems.length > 0) {
     const bag = createReleasePublishBlockedBag();
+    if (pages.length === 0) {
+      bag.add('pages', CODES.noPages);
+    }
+    if (legalBlocked) {
+      bag.add('legal', CODES.legalIncomplete);
+    }
     for (const { field, code } of problems) {
       bag.add(field, code);
     }
@@ -159,5 +162,6 @@ export function assembleReleaseSnapshot(
       accepted.flatMap((outcome) => outcome.dependencies),
       (dependency) => dependency.type,
     ),
+    legal,
   });
 }

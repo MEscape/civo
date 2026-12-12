@@ -70,6 +70,12 @@ export async function ReleasePreview({
           mayRollback={mayRollback}
         />
         <FidelityNotice fidelity={screen.fidelity} />
+        <Alert variant="info" role="status">
+          <p className="font-heading text-base font-semibold">
+            {t('preview.legalNotice.includedTitle')}
+          </p>
+          <p className="mt-1 text-sm text-copy">{t('preview.legalNotice.included')}</p>
+        </Alert>
         <div className="space-y-4">
           <LinkTabs
             label={t('preview.pagesLabel')}

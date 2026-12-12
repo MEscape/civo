@@ -1,3 +1,5 @@
+import { legalRoutes } from '@modules/legal/client';
+
 import { AlertTriangle, Check, Info } from '@components/icons/icons';
 import { Alert } from '@components/ui/alert';
 import { buttonVariants } from '@components/ui/button';
@@ -87,7 +89,7 @@ async function PendingBanner({
 }: PublicationBannerProps) {
   const t = await getTranslations({ locale, namespace: 'release' });
   const { live, draft } = status;
-  const isBlocked = draft.blockedPageCount > 0;
+  const isBlocked = draft.blockedPageCount > 0 || draft.legalBlocked;
   const updates = updatesWaiting(status, mayUpdate);
   const names = [
     ...draft.pageChanges.map((change) => change.title),
@@ -110,10 +112,22 @@ async function PendingBanner({
               ? `${names.join(' · ')}${rest > 0 ? ` · ${t('publication.morePages', { count: rest })}` : ''}`
               : t('banner.firstDescription')}
           </p>
-          {isBlocked && (
+          {draft.blockedPageCount > 0 && (
             <p className="flex items-start gap-1.5 pt-1 text-sm text-warning">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               {t('publication.blocked', { count: draft.blockedPageCount })}
+            </p>
+          )}
+          {draft.legalBlocked && (
+            <p className="flex flex-wrap items-center gap-2 pt-1 text-sm text-warning">
+              <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+              <span>{t('publication.legalBlocked')}</span>
+              <Link
+                href={legalRoutes.admin(websiteId)}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              >
+                {t('publication.configureLegal')}
+              </Link>
             </p>
           )}
         </div>

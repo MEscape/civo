@@ -41,13 +41,14 @@ const summary: ReleaseSummary = {
     mapChanges: [{ id: 'm1', name: 'Buildings', kind: 'added' }],
     websiteChanged: true,
     themeChanged: false,
+    legalChanged: false,
   },
 };
 
 const release: Release = {
   ...summary,
   snapshot: {
-    schemaVersion: 2,
+    schemaVersion: 3,
     website: { id: websiteId, name: 'My City', slug: 'my-city', description: 'Official site' },
     theme: {
       colors: { primary: '#0055aa', secondary: '#112233', accent: '#ff8800' },
@@ -58,6 +59,7 @@ const release: Release = {
     pages: [{ path: '', title: 'Home', config: { children: [] } }],
     maps: [{ id: 'm1', name: 'Buildings', description: null, settings: { isPublic: true } }],
     dependencies: [{ type: 'hero', version: 2, contracts: [] }],
+    legal: { schemaVersion: 1 },
   },
 };
 
@@ -113,10 +115,12 @@ describe('toPublicationStatusView', () => {
   const draft: DraftChanges = {
     pageCount: 3,
     blockedPageCount: 0,
+    legalBlocked: false,
     pageChanges: [{ path: 'faq', kind: 'added', title: 'FAQ' }],
     mapChanges: [],
     websiteChanged: false,
     themeChanged: true,
+    legalChanged: false,
   };
 
   it('reports the live release, the waiting changes and the components that can be updated', () => {

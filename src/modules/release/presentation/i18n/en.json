@@ -50,6 +50,7 @@
       "pageConfigMissing": "A page has no saved configuration.",
       "pageConfigInvalid": "A page has an invalid configuration.",
       "contractIncompatible": "A component needs a newer version of a content contract.",
+      "legalIncomplete": "Complete the website's legal disclosures before publishing.",
       "resolutionUnknown": "A decision refers to something that is not part of this update. Please check for updates again.",
       "resolutionActionInvalid": "This choice is not available for this setting.",
       "resolutionValueInvalid": "The value you entered is not valid or is too large."
@@ -167,10 +168,13 @@
       "morePages": "+{count} more",
       "mapLabel": "map",
       "blocked": "Publishing is blocked: {count, plural, one {# page needs} other {# pages need}} attention in the editor.",
+      "legalBlocked": "Publishing is blocked: complete the required legal disclosures first.",
+      "configureLegal": "Open legal settings",
       "allReleases": "All releases",
       "settings": {
         "website": "Website details",
         "theme": "Theme",
+        "legal": "Legal disclosures",
         "scope": "whole website"
       }
     },
@@ -298,6 +302,10 @@
       "broken": {
         "title": "This page cannot be shown",
         "description": "Its stored content no longer has a shape this version can read. Other pages of this release may still open."
+      },
+      "legalNotice": {
+        "includedTitle": "Legal disclosures snapshot included",
+        "included": "This release includes frozen legal notices, privacy statements, and accessibility disclosures as published at the time."
       }
     },
     "auditEvents": {

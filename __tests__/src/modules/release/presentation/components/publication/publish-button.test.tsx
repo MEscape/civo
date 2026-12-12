@@ -14,6 +14,7 @@ vi.mock('@modules/release/presentation/actions/publish-release-action', () => ({
 const DRAFT = {
   pageCount: 3,
   blockedPageCount: 0,
+  legalBlocked: false,
   pageChangeCount: 2,
   pageChanges: [
     { path: '', title: 'Home', kind: 'changed' },
@@ -23,6 +24,7 @@ const DRAFT = {
   mapChanges: [{ id: 'm1', name: 'Buildings', kind: 'added' }],
   websiteChanged: false,
   themeChanged: false,
+  legalChanged: false,
   hasChanges: true,
 } as const;
 
