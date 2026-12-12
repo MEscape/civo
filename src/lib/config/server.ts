@@ -21,6 +21,9 @@ export function readServerSecret(name: string): string | undefined {
 }
 
 export type { ServerEnv } from './env-schema';
+export type { LegalEnv } from './legal-env-schema';
+export type { LegalInfrastructureSummary, LegalPlatformOperatorSettings } from './legal-settings';
+export { resolveLegalInfrastructure, resolveLegalPlatformOperator } from './legal-settings';
 export type { MailEnv } from './mail-env-schema';
 export type { StorageEnv } from './storage-env-schema';
 export { resolveRateLimitSettings } from './rate-limit-settings';

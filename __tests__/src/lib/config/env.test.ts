@@ -14,6 +14,24 @@ const STORAGE = {
   STORAGE_S3_PRIVATE_BUCKET: 'civo-private',
 } as const;
 
+const PRODUCTION_LEGAL = {
+  LEGAL_HOSTING_PROVIDER: 'Hetzner Online GmbH',
+  LEGAL_HOSTING_REGION: 'fsn1',
+  LEGAL_HOSTING_COUNTRY: 'DE',
+  LEGAL_HOSTING_SAFEGUARDS: 'Art. 28 GDPR AVV',
+  LEGAL_CDN_PROVIDER: 'Cloudflare',
+  LEGAL_CDN_REGION: 'EU',
+  LEGAL_CDN_SAFEGUARDS: 'DPF & SCC',
+  LEGAL_DATABASE_PROVIDER: 'Neon Postgres',
+  LEGAL_DATABASE_REGION: 'eu-central-1',
+  LEGAL_STORAGE_PROVIDER: 'Neon S3',
+  LEGAL_STORAGE_REGION: 'eu-central-1',
+  LEGAL_REDIS_PROVIDER: 'Upstash Redis',
+  LEGAL_REDIS_REGION: 'eu-central-1',
+  LEGAL_MAIL_PROVIDER_NAME: 'Resend',
+  LEGAL_MAIL_REGION: 'eu-west-1',
+} as const;
+
 describe('serverEnvSchema', () => {
   it('applies expected defaults when optional fields are omitted', () => {
     const result = serverEnvSchema.safeParse({
@@ -146,6 +164,57 @@ describe('publicEnvSchema', () => {
   });
 });
 
+describe('publicEnvSchema: telemetry and map privacy flags', () => {
+  it('defaults all optional telemetry and external map flags to false', () => {
+    const result = publicEnvSchema.safeParse({});
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).toMatchObject({
+        NEXT_PUBLIC_EXTERNAL_MAPS_ALLOWED: false,
+        NEXT_PUBLIC_SENTRY_ENABLED: false,
+        NEXT_PUBLIC_SENTRY_REPLAY_ENABLED: false,
+        NEXT_PUBLIC_POSTHOG_ENABLED: false,
+        NEXT_PUBLIC_POSTHOG_AUTOCAPTURE_ENABLED: false,
+        NEXT_PUBLIC_CLOUDFLARE_ANALYTICS_ENABLED: false,
+      });
+    }
+  });
+
+  it.each([
+    { flag: 'NEXT_PUBLIC_EXTERNAL_MAPS_ALLOWED', deps: {} },
+    { flag: 'NEXT_PUBLIC_SENTRY_ENABLED', deps: {} },
+    { flag: 'NEXT_PUBLIC_SENTRY_REPLAY_ENABLED', deps: { NEXT_PUBLIC_SENTRY_ENABLED: 'true' } },
+    { flag: 'NEXT_PUBLIC_POSTHOG_ENABLED', deps: {} },
+    {
+      flag: 'NEXT_PUBLIC_POSTHOG_AUTOCAPTURE_ENABLED',
+      deps: { NEXT_PUBLIC_POSTHOG_ENABLED: 'true' },
+    },
+    { flag: 'NEXT_PUBLIC_CLOUDFLARE_ANALYTICS_ENABLED', deps: {} },
+  ] as const)('parses $flag boolean flags strictly', ({ flag, deps }) => {
+    expect(publicEnvSchema.safeParse({ ...deps, [flag]: 'true' }).success).toBe(true);
+    expect(publicEnvSchema.safeParse({ ...deps, [flag]: 'false' }).success).toBe(true);
+    expect(publicEnvSchema.safeParse({ ...deps, [flag]: 'yes' }).success).toBe(false);
+  });
+
+  it('rejects replay or autocapture flags when their parent SDK flag is disabled', () => {
+    const replayResult = publicEnvSchema.safeParse({
+      NEXT_PUBLIC_SENTRY_ENABLED: 'false',
+      NEXT_PUBLIC_SENTRY_REPLAY_ENABLED: 'true',
+    });
+    expect(replayResult.success).toBe(false);
+    expect(replayResult.error?.issues[0]?.path).toEqual(['NEXT_PUBLIC_SENTRY_REPLAY_ENABLED']);
+
+    const autocaptureResult = publicEnvSchema.safeParse({
+      NEXT_PUBLIC_POSTHOG_ENABLED: 'false',
+      NEXT_PUBLIC_POSTHOG_AUTOCAPTURE_ENABLED: 'true',
+    });
+    expect(autocaptureResult.success).toBe(false);
+    expect(autocaptureResult.error?.issues[0]?.path).toEqual([
+      'NEXT_PUBLIC_POSTHOG_AUTOCAPTURE_ENABLED',
+    ]);
+  });
+});
+
 describe('publicEnvSchema: map configuration', () => {
   it('works without a Mapbox token and defaults the style', () => {
     const result = publicEnvSchema.safeParse({});
@@ -189,6 +258,7 @@ describe('serverEnvSchema: authentication modes', () => {
     UPSTASH_REDIS_REST_TOKEN: 'token',
     RATE_LIMIT_SECRET: 'r'.repeat(32),
     ...STORAGE,
+    ...PRODUCTION_LEGAL,
   } as const;
   const PRODUCTION_MAIL = {
     MAIL_PROVIDER: 'resend',
@@ -268,6 +338,7 @@ describe('serverEnvSchema: authentication modes', () => {
       ...AUTH_SECRETS,
       ...PRODUCTION_MAIL,
       ...STORAGE,
+      ...PRODUCTION_LEGAL,
       RATE_LIMIT_CLIENT_ADDRESS_SOURCE: 'vercel',
       NODE_ENV: 'production',
     });
@@ -283,6 +354,7 @@ describe('serverEnvSchema: authentication modes', () => {
       ...AUTH_SECRETS,
       ...PRODUCTION_MAIL,
       ...STORAGE,
+      ...PRODUCTION_LEGAL,
       RATE_LIMIT_ENABLED: 'false',
       NODE_ENV: 'production',
     });
@@ -321,17 +393,40 @@ describe('serverEnvSchema: authentication modes', () => {
       'UPSTASH_REDIS_REST_URL',
     ]);
     expect(issuePaths({ MAIL_API_URL: 'http://api.resend.com/emails' })).toEqual(['MAIL_API_URL']);
+    expect(issuePaths({ LEGAL_OPERATOR_WEBSITE_URL: 'http://stadt.example.de' })).toEqual([
+      'LEGAL_OPERATOR_WEBSITE_URL',
+    ]);
+    expect(issuePaths({ LEGAL_OPERATOR_A11Y_URL: 'http://stadt.example.de/barriere' })).toEqual([
+      'LEGAL_OPERATOR_A11Y_URL',
+    ]);
   });
 
-  it('accepts a fully configured production start', () => {
+  it('accepts a fully configured production start (and optional https operator URLs)', () => {
     const result = serverEnvSchema.safeParse({
       ...DATABASE,
       ...AUTH_SECRETS,
       ...PRODUCTION_MAIL,
       ...PRODUCTION_SERVICES,
+      LEGAL_OPERATOR_WEBSITE_URL: 'https://stadt.example.de',
+      LEGAL_OPERATOR_A11Y_URL: 'https://stadt.example.de/barriere',
       NODE_ENV: 'production',
     });
     expect(result.success).toBe(true);
+  });
+
+  it('refuses a production start when any legal infrastructure disclosure is missing', () => {
+    const { LEGAL_HOSTING_PROVIDER: _, ...withoutHosting } = PRODUCTION_SERVICES;
+    const result = serverEnvSchema.safeParse({
+      ...DATABASE,
+      ...AUTH_SECRETS,
+      ...PRODUCTION_MAIL,
+      ...withoutHosting,
+      NODE_ENV: 'production',
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual([
+      'LEGAL_HOSTING_PROVIDER',
+    ]);
   });
 });
 
@@ -398,6 +493,7 @@ describe('serverEnvSchema: mail', () => {
         RATE_LIMIT_ENABLED: 'true',
         RATE_LIMIT_CLIENT_ADDRESS_SOURCE: 'vercel',
         ...STORAGE,
+        ...PRODUCTION_LEGAL,
         UPSTASH_REDIS_REST_URL: 'https://eu1-example.upstash.io',
         UPSTASH_REDIS_REST_TOKEN: 'token',
       }),

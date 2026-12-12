@@ -133,6 +133,21 @@ describe('serverEnvSchema: storage in production', () => {
     RATE_LIMIT_CLIENT_ADDRESS_SOURCE: 'vercel',
     UPSTASH_REDIS_REST_URL: 'https://redis.example.org',
     UPSTASH_REDIS_REST_TOKEN: 'token',
+    LEGAL_HOSTING_PROVIDER: 'Hetzner Online GmbH',
+    LEGAL_HOSTING_REGION: 'fsn1',
+    LEGAL_HOSTING_COUNTRY: 'DE',
+    LEGAL_HOSTING_SAFEGUARDS: 'Art. 28 GDPR AVV',
+    LEGAL_CDN_PROVIDER: 'Cloudflare',
+    LEGAL_CDN_REGION: 'EU',
+    LEGAL_CDN_SAFEGUARDS: 'DPF & SCC',
+    LEGAL_DATABASE_PROVIDER: 'Neon Postgres',
+    LEGAL_DATABASE_REGION: 'eu-central-1',
+    LEGAL_STORAGE_PROVIDER: 'Neon S3',
+    LEGAL_STORAGE_REGION: 'eu-central-1',
+    LEGAL_REDIS_PROVIDER: 'Upstash Redis',
+    LEGAL_REDIS_REGION: 'eu-central-1',
+    LEGAL_MAIL_PROVIDER_NAME: 'Resend',
+    LEGAL_MAIL_REGION: 'eu-west-1',
   };
   const issuePaths = (source: Source) => {
     const result = serverEnvSchema.safeParse({ ...PRODUCTION, ...source });

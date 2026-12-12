@@ -3,12 +3,14 @@ import { z } from 'zod';
 import { authEnvSchema } from './auth-env-schema';
 import { httpUrl, integerSetting, postgresUrl } from './env-primitives';
 import { refineEnv } from './env-rules';
+import { LEGAL_INFRASTRUCTURE_ENV_KEYS, legalEnvSchema } from './legal-env-schema';
 import { mailEnvSchema } from './mail-env-schema';
 import { nonEmpty, rateLimitEnvSchema } from './rate-limit-env-schema';
 import { storageEnvSchema } from './storage-env-schema';
 
 import type { AuthEnv } from './auth-env-schema';
 import type { EnvRule } from './env-rules';
+import type { LegalEnv } from './legal-env-schema';
 import type { MailEnv } from './mail-env-schema';
 import type { RateLimitEnv } from './rate-limit-env-schema';
 import type { StorageEnv } from './storage-env-schema';
@@ -56,11 +58,22 @@ const serverEnvBaseSchema = z.object({
 /** Everything the server schema validates, as one value: what the rules below read. */
 type ServerEnvShape = z.infer<typeof serverEnvBaseSchema> &
   AuthEnv &
+  LegalEnv &
   MailEnv &
   RateLimitEnv &
   StorageEnv;
 
 const isProduction = (env: ServerEnvShape) => env.NODE_ENV === 'production';
+
+function isPlainHttpInProduction(env: ServerEnvShape, rawUrl: string | undefined): boolean {
+  const url = nonEmpty(rawUrl);
+  return (
+    isProduction(env) &&
+    url !== undefined &&
+    httpUrl.safeParse(url).success &&
+    new URL(url).protocol !== 'https:'
+  );
+}
 
 /** What production demands of the domains together; a domain's own requirements stay in its file. */
 const productionRules: ReadonlyArray<EnvRule<ServerEnvShape>> = [
@@ -98,17 +111,19 @@ const productionRules: ReadonlyArray<EnvRule<ServerEnvShape>> = [
     path: 'UPSTASH_REDIS_REST_URL',
     // Every request carries UPSTASH_REDIS_REST_TOKEN as a bearer credential. The guards only keep
     // this rule quiet where the rate-limit rules already report a missing or malformed URL.
-    violated: (env) => {
-      const url = nonEmpty(env.UPSTASH_REDIS_REST_URL);
-      return (
-        isProduction(env) &&
-        env.RATE_LIMIT_ENABLED &&
-        url !== undefined &&
-        httpUrl.safeParse(url).success &&
-        new URL(url).protocol !== 'https:'
-      );
-    },
+    violated: (env) =>
+      env.RATE_LIMIT_ENABLED && isPlainHttpInProduction(env, env.UPSTASH_REDIS_REST_URL),
     message: 'UPSTASH_REDIS_REST_URL must be an https URL in production.',
+  },
+  {
+    path: 'LEGAL_OPERATOR_WEBSITE_URL',
+    violated: (env) => isPlainHttpInProduction(env, env.LEGAL_OPERATOR_WEBSITE_URL),
+    message: 'LEGAL_OPERATOR_WEBSITE_URL must be an https URL in production when set.',
+  },
+  {
+    path: 'LEGAL_OPERATOR_A11Y_URL',
+    violated: (env) => isPlainHttpInProduction(env, env.LEGAL_OPERATOR_A11Y_URL),
+    message: 'LEGAL_OPERATOR_A11Y_URL must be an https URL in production when set.',
   },
   {
     path: 'STORAGE_S3_ENDPOINT',
@@ -125,6 +140,11 @@ const productionRules: ReadonlyArray<EnvRule<ServerEnvShape>> = [
       new URL(env.STORAGE_PUBLIC_BASE_URL).protocol !== 'https:',
     message: 'STORAGE_PUBLIC_BASE_URL must be an https URL in production.',
   },
+  ...LEGAL_INFRASTRUCTURE_ENV_KEYS.map((key): EnvRule<ServerEnvShape> => ({
+    path: key,
+    violated: (env) => isProduction(env) && nonEmpty(env[key]) === undefined,
+    message: `${key} must be explicitly configured in production.`,
+  })),
 ];
 
 /**
@@ -138,6 +158,7 @@ const productionRules: ReadonlyArray<EnvRule<ServerEnvShape>> = [
  */
 export const serverEnvSchema = serverEnvBaseSchema
   .and(authEnvSchema)
+  .and(legalEnvSchema)
   .and(mailEnvSchema)
   .and(rateLimitEnvSchema)
   .and(storageEnvSchema)
