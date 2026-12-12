@@ -60,7 +60,7 @@ export function DataSourcePaginationFields({
         id={`${idPrefix}-records-path`}
         label={t('sourceForm.pagination.recordsPath')}
         hint={t('sourceForm.pagination.recordsPathHint')}
-        placeholder="data.items"
+        placeholder={t('sourceForm.pagination.recordsPathPlaceholder')}
         autoComplete="off"
         error={errorText(errors.recordsPath?.message)}
         {...register('recordsPath')}

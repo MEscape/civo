@@ -105,6 +105,7 @@ describe('mapping wizard', () => {
       wrapper: DataSourceIntl,
     });
     await screen.findByText('title');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Next:/ })).toBeEnabled());
     rerender(<MappingWizard {...target} step="review" />);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save mapping' })).toBeEnabled());
 

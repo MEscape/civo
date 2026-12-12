@@ -4,7 +4,7 @@ import { db, createPersistenceFailures, dateToInstant, retryTransient } from '@l
 import type { InfrastructureAppError, NotFoundAppError } from '@lib/errors';
 import { offsetOf, toPage } from '@lib/pagination';
 import type { Page } from '@lib/pagination';
-import { fromThrowableAsync, okAsync } from '@lib/result';
+import { errAsync, fromThrowableAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import {
@@ -266,18 +266,15 @@ export class PrismaDataSourceRepository implements DataSourceRepository {
     outcome: TestOutcome,
   ): AppResultAsync<void, NotFoundAppError | InfrastructureAppError> {
     return fromThrowableAsync(
-      async () =>
+      () =>
         dataSourcesOf(tenantId)
           .where({ id })
-          .select('id')
-          .update({
+          .updateAndCount({
             status: outcome.status,
             lastError: outcome.errorCode,
             lastCheckedAt: dateToInstant(outcome.checkedAt),
           }),
       failures.infraOnly('recordTestResult'),
-    )
-      .andThen(failures.requireRow(dataSourceNotFound))
-      .map(() => undefined);
+    ).andThen((count) => (count > 0 ? okAsync(undefined) : errAsync(dataSourceNotFound())));
   }
 }

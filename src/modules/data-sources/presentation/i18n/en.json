@@ -38,6 +38,7 @@
       "pagination": {
         "legend": "Records and pagination",
         "recordsPath": "Records path (optional)",
+        "recordsPathPlaceholder": "e.g. data.items",
         "recordsPathHint": "Where the list of records sits in the response, as a dot path such as data.items. Leave empty to detect common layouts.",
         "kind": "Pagination",
         "kinds": {

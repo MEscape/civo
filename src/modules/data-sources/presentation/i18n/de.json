@@ -38,6 +38,7 @@
       "pagination": {
         "legend": "Datensätze und Paginierung",
         "recordsPath": "Datensatzpfad (optional)",
+        "recordsPathPlaceholder": "z. B. data.items",
         "recordsPathHint": "Wo die Datensatzliste in der Antwort liegt, als Punktpfad wie data.items. Leer lassen, um gängige Strukturen zu erkennen.",
         "kind": "Paginierung",
         "kinds": {
