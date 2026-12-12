@@ -11,6 +11,7 @@ export const SOURCE_MESSAGE_KEYS = {
   auth: 'sources.auth',
   media: 'sources.media',
   map: 'sources.map',
+  legal: 'sources.legal',
 } as const satisfies Record<AuditSource, `sources.${string}`>;
 
 /**

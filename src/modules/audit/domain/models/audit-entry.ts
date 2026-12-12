@@ -10,6 +10,7 @@ export const AUDIT_SOURCES = [
   'auth',
   'media',
   'map',
+  'legal',
 ] as const;
 export type AuditSource = (typeof AUDIT_SOURCES)[number];
 

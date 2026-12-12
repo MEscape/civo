@@ -13,6 +13,7 @@ const NAMESPACE_OF_KIND: Readonly<Record<string, string>> = {
   page: 'builder',
   data_source: 'dataSources',
   dataset: 'dataSources',
+  legal: 'legal',
   media: 'media',
   map: 'map',
   release: 'release',

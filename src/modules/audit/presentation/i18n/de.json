@@ -13,7 +13,8 @@
       "dataSources": "Datenquellen",
       "auth": "Benutzer & Zugriff",
       "media": "Medien",
-      "map": "Karten"
+      "map": "Karten",
+      "legal": "Recht & Compliance"
     },
     "filters": {
       "membersTruncated": "Im Filter wird nur ein Teil der Personen aus diesem Protokoll angeboten.",
@@ -129,7 +130,10 @@
         "parts": "Geändert",
         "memberId": "Teammitglied",
         "scope": "Gilt für",
-        "cancelled": "Stornierte Buchungen"
+        "cancelled": "Stornierte Buchungen",
+        "country": "Land",
+        "bundesland": "Bundesland",
+        "entityKind": "Organisationsart"
       },
       "values": {
         "outcome": {
@@ -184,6 +188,10 @@
           "setup": "Einrichtung",
           "absences": "Abwesenheiten",
           "qualifications": "Qualifikationen"
+        },
+        "entityKind": {
+          "publicBody": "Öffentliche Stelle",
+          "privateOrganization": "Privates Unternehmen"
         }
       },
       "changed": {

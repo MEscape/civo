@@ -13,7 +13,8 @@
       "dataSources": "Data sources",
       "auth": "Users & access",
       "media": "Media",
-      "map": "Maps"
+      "map": "Maps",
+      "legal": "Legal & compliance"
     },
     "filters": {
       "membersTruncated": "Only some of the people in this log are offered in the filter.",
@@ -129,7 +130,10 @@
         "parts": "Changed",
         "memberId": "Team member",
         "scope": "Applies to",
-        "cancelled": "Bookings cancelled"
+        "cancelled": "Bookings cancelled",
+        "country": "Country",
+        "bundesland": "Federal state",
+        "entityKind": "Organization type"
       },
       "values": {
         "outcome": {
@@ -184,6 +188,10 @@
           "setup": "Set-up",
           "absences": "Absences",
           "qualifications": "Qualifications"
+        },
+        "entityKind": {
+          "publicBody": "Public body",
+          "privateOrganization": "Private organization"
         }
       },
       "changed": {

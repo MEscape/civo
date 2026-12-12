@@ -63,6 +63,9 @@ export const DETAIL_FIELD_KEYS = {
   memberId: 'details.fields.memberId',
   scope: 'details.fields.scope',
   cancelled: 'details.fields.cancelled',
+  country: 'details.fields.country',
+  bundesland: 'details.fields.bundesland',
+  entityKind: 'details.fields.entityKind',
 } as const satisfies Readonly<Record<string, Extract<ValidKeys, `details.fields.${string}`>>>;
 
 type ValueTone = 'success' | 'danger' | null;
@@ -111,6 +114,10 @@ const DETAIL_VALUE_KEYS = {
   scope: {
     location: { key: 'details.values.scope.location', tone: null },
     all: { key: 'details.values.scope.all', tone: null },
+  },
+  entityKind: {
+    public_body: { key: 'details.values.entityKind.publicBody', tone: null },
+    private_organization: { key: 'details.values.entityKind.privateOrganization', tone: null },
   },
 } as const satisfies Readonly<
   Record<string, Readonly<Record<string, { key: ValueKey; tone: ValueTone }>>>
