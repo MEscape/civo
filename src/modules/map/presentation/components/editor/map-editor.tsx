@@ -4,7 +4,7 @@ import type { Locale } from '@i18n';
 
 import { getTranslations } from '@i18n/server';
 
-import { publicEnv } from '@lib/config';
+import { mapTiles } from '@lib/config';
 
 import { getMapQueries } from '../../../composition';
 import { CREATED_PARAM, parseMapEditorStep } from '../../forms/map-editor-steps';
@@ -18,15 +18,6 @@ import { MapEditorForm } from './map-editor-form.client';
 
 import type { DeleteMapAction } from '../../hooks/use-delete-map';
 import type { MapUsageReaders } from '../../loaders/load-map-usage';
-
-function mapTiles() {
-  const accessToken = publicEnv.NEXT_PUBLIC_EXTERNAL_MAPS_ALLOWED
-    ? publicEnv.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
-    : undefined;
-  return accessToken === undefined
-    ? null
-    : { accessToken, styleUrl: publicEnv.NEXT_PUBLIC_MAPBOX_STYLE_URL };
-}
 
 interface MapEditorProps {
   readonly builderHref: string;

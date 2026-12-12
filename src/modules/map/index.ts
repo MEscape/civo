@@ -21,7 +21,7 @@ export { MapsAdministration } from './presentation/components/management/maps-ad
 export { MapEditor } from './presentation/components/editor/map-editor';
 export { mapRoutes } from './presentation/routes';
 export { invalidateMapScreens } from './presentation/cache/invalidate';
-export type { SavedMapView } from './application/contracts/saved-map-views';
+export type { SavedMapDraft, SavedMapView } from './application/contracts/saved-map-views';
 
 export { default as enMap } from './presentation/i18n/en.json';
 export { default as deMap } from './presentation/i18n/de.json';

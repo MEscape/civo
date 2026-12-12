@@ -13,6 +13,8 @@ import type {
   RendererOptions,
 } from '@modules/map/presentation/mapbox/create-mapbox-renderer';
 
+import { CONSENT_STORAGE_KEY, buildConsentRecord, serializeConsentRecord } from '@lib/privacy';
+
 import { districtsLayer, layer, parkingLayer, point, prepareMap } from './fixtures';
 
 const assign = vi.fn();
@@ -100,6 +102,32 @@ async function ready(fake: ReturnType<typeof fakeRenderer>) {
 beforeEach(() => {
   assign.mockClear();
   vi.spyOn(window.location, 'assign').mockImplementation(assign);
+  window.localStorage.setItem(
+    CONSENT_STORAGE_KEY,
+    serializeConsentRecord(
+      buildConsentRecord(
+        { analytics: false, externalMedia: true, telemetryReplay: false, marketing: false },
+        'preferences_save',
+        { updatedAt: new Date().toISOString() },
+      ),
+    ),
+  );
+});
+
+describe('TDDDG § 25 external map consent gate', () => {
+  it('blocks Mapbox rendering with first-party VectorMap until visitor clicks opt-in', async () => {
+    window.localStorage.clear();
+    const { fake } = renderMap();
+
+    expect(screen.getByText(enMap.map.canvas.externalConsentTitle)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Map: Parking' })).toBeInTheDocument();
+    expect(fake.box.options).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: enMap.map.canvas.externalConsentAction }));
+
+    await ready(fake);
+    expect(screen.queryByText(enMap.map.canvas.externalConsentTitle)).not.toBeInTheDocument();
+  });
 });
 
 describe('loading, ready and failure states', () => {

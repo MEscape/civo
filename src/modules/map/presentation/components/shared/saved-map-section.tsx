@@ -3,12 +3,12 @@ import { Alert } from '@components/ui/alert';
 
 import { getTranslations } from '@i18n/server';
 
-import { mapTiles } from '@lib/config';
-
 import { getMapQueries } from '../../../composition';
 import { loadSavedMap } from '../../loaders/load-saved-map';
 
 import { SavedMapViewer } from './saved-map-viewer.client';
+
+import type { MapTiles } from '../canvas/map-canvas.client';
 
 export interface SavedMapTarget {
   readonly websiteId: string;
@@ -20,7 +20,11 @@ export interface SavedMapTarget {
  * release freezes it, so a published page never reads this table; it draws the frozen copy
  * through the signed inline binding.
  */
-export async function SavedMapSection({ websiteId, mapId }: SavedMapTarget) {
+export async function SavedMapSection({
+  websiteId,
+  mapId,
+  tiles,
+}: SavedMapTarget & { readonly tiles: MapTiles | null }) {
   const t = await getTranslations('map');
   const loaded = await loadSavedMap(getMapQueries(), websiteId, mapId);
   if (loaded === null) {
@@ -37,7 +41,7 @@ export async function SavedMapSection({ websiteId, mapId }: SavedMapTarget) {
         key={`${websiteId}:${map.id}:${String(map.version)}`}
         map={map}
         model={model}
-        tiles={mapTiles()}
+        tiles={tiles}
       />
     </I18nProvider>
   );

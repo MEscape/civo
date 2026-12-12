@@ -6,7 +6,10 @@
       "loading": "Loading map…",
       "vectorDescription": "Geographic overview without external map services. Only the supplied data is shown; this is not a street map.",
       "vectorSelection": "Select a place in the list to highlight it on the map.",
-      "north": "North"
+      "north": "North",
+      "externalConsentTitle": "External street map blocked until consent (TDDDG § 25 / Art. 6(1)(a) GDPR)",
+      "externalConsentDescription": "To protect your privacy, no requests or tiles are transmitted to external map services (Mapbox, USA) until you opt in. The first-party overview map and accessible location list work without third-party transfers.",
+      "externalConsentAction": "Enable external street map"
     },
     "controls": {
       "zoomIn": "Zoom in",

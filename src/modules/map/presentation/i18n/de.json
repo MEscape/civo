@@ -6,7 +6,10 @@
       "loading": "Karte wird geladen …",
       "vectorDescription": "Geografische Übersicht der eingebundenen Daten ohne Straßenhintergrund.",
       "vectorSelection": "Wählen Sie einen Ort in der Liste, um ihn in der Karte hervorzuheben.",
-      "north": "Norden"
+      "north": "Norden",
+      "externalConsentTitle": "Externe Straßenkarte erst nach Einwilligung (§ 25 TDDDG / Art. 6 Abs. 1 lit. a DSGVO)",
+      "externalConsentDescription": "Zum Schutz Ihrer Daten werden keine Kacheln oder Anfragen an externe Kartendienste (Mapbox, USA) geladen, solange Sie nicht ausdrücklich einwilligen. Die datensparsame Übersichtskarte und die vollständige Ortsliste stehen ohne Übertragung bereit.",
+      "externalConsentAction": "Externe Straßenkarte laden"
     },
     "controls": {
       "zoomIn": "Vergrößern",

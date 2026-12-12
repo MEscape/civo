@@ -1,5 +1,12 @@
-﻿import type { Clock } from '@lib/clock';
-import { advisoryLock, createPersistenceFailures, dateToInstant, db, toJsonValue } from '@lib/db';
+import type { Clock } from '@lib/clock';
+import {
+  advisoryLock,
+  createPersistenceFailures,
+  dateToInstant,
+  db,
+  retryTransient,
+  toJsonValue,
+} from '@lib/db';
 import { offsetOf, toPage } from '@lib/pagination';
 import type { PageRequest } from '@lib/pagination';
 import { combine, err, fromThrowableAsync, ok } from '@lib/result';
@@ -53,22 +60,24 @@ export class PrismaSavedMapRepository implements SavedMapRepository {
   create(websiteId: WebsiteId, draft: SavedMapDraft) {
     return fromThrowableAsync(
       () =>
-        db.transaction(async (tx) => {
-          await advisoryLock(tx, `map:create:${websiteId}`);
-          const count = await tx.orm.public.SavedMap.where({ websiteId }).aggregate((a) => ({
-            total: a.count(),
-          }));
-          if (count.total >= SAVED_MAP_LIMITS.mapsPerWebsite) {
-            return null;
-          }
-          return tx.orm.public.SavedMap.create({
-            websiteId,
-            name: draft.name,
-            description: draft.description,
-            settings: toJsonValue(draft.settings),
-            updatedAt: dateToInstant(this.clock.now()),
-          });
-        }),
+        retryTransient(() =>
+          db.transaction(async (tx) => {
+            await advisoryLock(tx, `map:create:${websiteId}`);
+            const count = await tx.orm.public.SavedMap.where({ websiteId }).aggregate((a) => ({
+              total: a.count(),
+            }));
+            if (count.total >= SAVED_MAP_LIMITS.mapsPerWebsite) {
+              return null;
+            }
+            return tx.orm.public.SavedMap.create({
+              websiteId,
+              name: draft.name,
+              description: draft.description,
+              settings: toJsonValue(draft.settings),
+              updatedAt: dateToInstant(this.clock.now()),
+            });
+          }),
+        ),
       failures.infraOnly('create'),
     ).andThen((record) => (record === null ? err(mapLimitReached()) : toSavedMap(record)));
   }
@@ -93,24 +102,26 @@ export class PrismaSavedMapRepository implements SavedMapRepository {
   }) {
     return fromThrowableAsync(
       () =>
-        db.transaction(async (tx) => {
-          const count = await tx.orm.public.SavedMap.where({
-            websiteId,
-            id,
-            version,
-          }).updateAndCount({
-            name: draft.name,
-            description: draft.description,
-            settings: toJsonValue(draft.settings),
-            version: version + 1,
-            updatedAt: dateToInstant(this.clock.now()),
-          });
-          return count === 0
-            ? null
-            : tx.orm.public.SavedMap.where({ websiteId, id })
-                .select(...SAVED_MAP_SELECT)
-                .first();
-        }),
+        retryTransient(() =>
+          db.transaction(async (tx) => {
+            const count = await tx.orm.public.SavedMap.where({
+              websiteId,
+              id,
+              version,
+            }).updateAndCount({
+              name: draft.name,
+              description: draft.description,
+              settings: toJsonValue(draft.settings),
+              version: version + 1,
+              updatedAt: dateToInstant(this.clock.now()),
+            });
+            return count === 0
+              ? null
+              : tx.orm.public.SavedMap.where({ websiteId, id })
+                  .select(...SAVED_MAP_SELECT)
+                  .first();
+          }),
+        ),
       failures.infraOnly('update'),
     ).andThen((record) => (record === null ? err(mapVersionConflict()) : toSavedMap(record)));
   }

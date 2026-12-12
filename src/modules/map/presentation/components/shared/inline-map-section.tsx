@@ -3,14 +3,13 @@ import { Alert } from '@components/ui/alert';
 
 import { getTranslations } from '@i18n/server';
 
-import { mapTiles } from '@lib/config';
-
 import { getMapQueries } from '../../../composition';
 import { loadInlineMap } from '../../loaders/load-inline-map';
 
 import { InlineMapViewer } from './inline-map-viewer.client';
 
 import type { SavedMapDraft } from '../../../application/contracts/saved-map-views';
+import type { MapTiles } from '../canvas/map-canvas.client';
 
 export interface InlineMapTarget {
   readonly websiteId: string;
@@ -18,10 +17,14 @@ export interface InlineMapTarget {
   readonly draft: SavedMapDraft;
 }
 
+interface InlineMapSectionProps extends InlineMapTarget {
+  readonly tiles: MapTiles | null;
+}
+
 /** Only this server-rendered binding can mint a capability. The public action cannot choose website or datasets. */
-export async function InlineMapSection(target: InlineMapTarget) {
+export async function InlineMapSection({ websiteId, mode, draft, tiles }: InlineMapSectionProps) {
   const t = await getTranslations('map');
-  const loaded = await loadInlineMap(getMapQueries(), target);
+  const loaded = await loadInlineMap(getMapQueries(), { websiteId, mode, draft });
   if (loaded === null) {
     return (
       <Alert variant="warning" role="status">
@@ -34,9 +37,9 @@ export async function InlineMapSection(target: InlineMapTarget) {
       <InlineMapViewer
         key={loaded.token}
         token={loaded.token}
-        draft={target.draft}
+        draft={draft}
         model={loaded.model}
-        tiles={mapTiles()}
+        tiles={tiles}
       />
     </I18nProvider>
   );

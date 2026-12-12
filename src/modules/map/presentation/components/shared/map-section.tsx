@@ -29,6 +29,7 @@ export interface MapSectionProps {
   /** Datasets the host could not load, so visitors learn the map is incomplete. */
   readonly unavailableLayers: number;
   readonly isTruncated?: boolean | undefined;
+  readonly externalMapsEnabled?: boolean | undefined;
 }
 
 export interface MapSectionDependencies {
@@ -57,12 +58,14 @@ export function createMapSection({ buildMapModel }: MapSectionDependencies) {
     isTruncated,
     savedMap,
     inlineMap,
+    externalMapsEnabled,
   }: MapSectionProps) {
+    const tiles = externalMapsEnabled === false ? null : mapTiles();
     if (savedMap !== undefined) {
-      return <SavedMapSection {...savedMap} />;
+      return <SavedMapSection {...savedMap} tiles={tiles} />;
     }
     if (inlineMap !== undefined) {
-      return <InlineMapSection {...inlineMap} />;
+      return <InlineMapSection {...inlineMap} tiles={tiles} />;
     }
     const result = buildMapModel({ layers, config, isTruncated });
     if (result.isErr()) {
@@ -78,7 +81,7 @@ export function createMapSection({ buildMapModel }: MapSectionDependencies) {
           interaction={config.interaction}
           showLegend={config.showLegend}
           height={height}
-          tiles={mapTiles()}
+          tiles={tiles}
           unavailableLayers={unavailableLayers}
         />
       </I18nProvider>

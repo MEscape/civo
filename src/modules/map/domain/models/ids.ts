@@ -1,5 +1,5 @@
-﻿import { createIdParser } from '@lib/result';
-import type { Brand } from '@lib/utils';
+import { createIdParser } from '@lib/result';
+import { isUuid, type Brand } from '@lib/utils';
 
 import { mapInvalidInput } from '../errors/map-errors';
 
@@ -7,7 +7,6 @@ export type MapId = Brand<string, 'MapId'>;
 export type WebsiteId = Brand<string, 'WebsiteId'>;
 export type DatasetId = Brand<string, 'DatasetId'>;
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Website and dataset identities are opaque strings owned by their respective modules. */
 export const EXTERNAL_MAP_ID_MAX_LENGTH = 128;
 const isExternalId = (value: string) =>
@@ -17,7 +16,7 @@ export const toMapId = (value: string): MapId => value as MapId;
 export const toWebsiteId = (value: string): WebsiteId => value as WebsiteId;
 export const toDatasetId = (value: string): DatasetId => value as DatasetId;
 export const parseMapId = createIdParser({
-  isValid: (value) => UUID_PATTERN.test(value),
+  isValid: isUuid,
   brand: toMapId,
   mapError: () => mapInvalidInput(),
 });

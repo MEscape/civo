@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { useForm } from 'react-hook-form';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MapLocationsEditor } from '@modules/map/presentation/components/editor/map-locations-editor';
 import en from '@modules/map/presentation/i18n/en.json';
@@ -11,6 +11,10 @@ import type { MapEditorValues } from '@modules/map/presentation/schemas/saved-ma
 
 import { Button } from '@components/ui/button';
 
+import enApp from '@i18n/messages/en.json';
+
+import { CONSENT_STORAGE_KEY, buildConsentRecord, serializeConsentRecord } from '@lib/privacy';
+
 import { mapDraft } from '../../../support/map-fakes';
 
 const HITS = [
@@ -18,15 +22,31 @@ const HITS = [
   { id: 'h2', label: 'Bibliothek, Schulweg 2, Musterstadt', lng: 12, lat: 53 },
 ];
 vi.mock('@hooks/use-address-search', () => ({
-  useAddressSearch: () => ({ hits: HITS, isSearching: false }),
+  useAddressSearch: ({ isEnabled }: { isEnabled: boolean }) => ({
+    hits: isEnabled ? HITS : [],
+    isSearching: false,
+  }),
 }));
 
 const HALL = { id: 'hall-original', label: 'Town hall', longitude: 10, latitude: 51 };
 
 const messages = {
   ...en,
-  app: { autocomplete: { searching: 'Searching' } },
+  app: enApp,
 };
+
+beforeEach(() => {
+  window.localStorage.setItem(
+    CONSENT_STORAGE_KEY,
+    serializeConsentRecord(
+      buildConsentRecord(
+        { analytics: false, externalMedia: true, telemetryReplay: false, marketing: false },
+        'preferences_save',
+        { updatedAt: new Date().toISOString() },
+      ),
+    ),
+  );
+});
 
 function LocationsForm({
   locations = [HALL],
@@ -139,5 +159,16 @@ describe('MapLocationsEditor', () => {
       description: 'Opening hours at the desk.',
       href: '/contact',
     });
+  });
+
+  it('keeps address search disabled until external-media consent is granted', () => {
+    window.localStorage.clear();
+    render(<LocationsForm onSave={vi.fn()} />);
+
+    const search = screen.getByRole('combobox', { name: 'Add a location by address' });
+    expect(search).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: enApp.privacy.externalMapPrompt.enable }));
+    expect(search).toBeEnabled();
   });
 });

@@ -11,6 +11,7 @@ import { MapCanvas } from '../canvas/map-canvas.client';
 import { MAP_FRAME_CLASS, MAP_HEIGHT_CLASSES } from '../canvas/map-frame';
 import { VectorMap } from '../canvas/vector-map.client';
 
+import { ExternalMapConsentBanner } from './external-map-consent-banner';
 import { FeatureDetails } from './feature-details';
 import { FeatureList } from './feature-list';
 import { MapNotes } from './map-notes';
@@ -48,6 +49,25 @@ const loadMapboxRenderer: CreateMapRenderer = async (options) => {
   return createMapboxRenderer(options);
 };
 
+function SelectedFeatureRegion({
+  selected,
+  onClose,
+}: {
+  readonly selected: ReturnType<typeof useMapExplorer>['selected'];
+  readonly onClose: () => void;
+}) {
+  const t = useTranslations('map');
+  return (
+    <>
+      {/* Always mounted, so a new selection has a live region to land in. */}
+      <p role="status" className="sr-only">
+        {selected === undefined ? '' : t('details.announce', { name: selected.label })}
+      </p>
+      {selected !== undefined && <FeatureDetails feature={selected} onClose={onClose} />}
+    </>
+  );
+}
+
 /**
  * The interactive part of the map: canvas, filters, legend, details and the
  * list alternative. All state is local and small (filters, selection); the
@@ -82,6 +102,8 @@ export function MapExplorer({
     focusKey,
     isSelectable,
     hasCanvasFailed,
+    needsExternalMapConsent,
+    allowExternalMaps,
     canvasTiles,
     hasLegend,
     hasMapContent,
@@ -120,6 +142,14 @@ export function MapExplorer({
       {hasMapContent && (
         <div className={cn('grid gap-4', layout.grid)}>
           <div className={cn('min-w-0 space-y-4', layout.main)}>
+            {needsExternalMapConsent && (
+              <ExternalMapConsentBanner
+                title={t('canvas.externalConsentTitle')}
+                description={t('canvas.externalConsentDescription')}
+                actionLabel={t('canvas.externalConsentAction')}
+                onAllow={allowExternalMaps}
+              />
+            )}
             {vectorBounds !== null && (
               <div
                 ref={mapRef}
@@ -168,11 +198,7 @@ export function MapExplorer({
               {t('canvas.hint')}
             </p>
             <MapSummary shown={shown} total={model.featureCount} />
-            {/* Always mounted, so a new selection has a live region to land in. */}
-            <p role="status" className="sr-only">
-              {selected === undefined ? '' : t('details.announce', { name: selected.label })}
-            </p>
-            {selected !== undefined && <FeatureDetails feature={selected} onClose={closeDetails} />}
+            <SelectedFeatureRegion selected={selected} onClose={closeDetails} />
           </div>
 
           {layout.hasSidebar && (
