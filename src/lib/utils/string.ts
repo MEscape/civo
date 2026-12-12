@@ -230,6 +230,13 @@ export function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** True for canonical 36-character hexadecimal UUID strings (any version, case-insensitive). */
+export function isUuid(text: string): boolean {
+  return UUID_PATTERN.test(text);
+}
+
 /** True for `null`, `undefined`, the empty string and a string of whitespace only. */
 export function isBlank(text: string | null | undefined): boolean {
   return text === null || text === undefined || text.trim().length === 0;

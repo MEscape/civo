@@ -1,3 +1,5 @@
+import { isUuid } from '@lib/utils';
+
 /**
  * The request header that carries the website a request is about.
  *
@@ -10,8 +12,6 @@
  */
 export const TENANT_HINT_HEADER = 'x-civo-tenant';
 
-const WEBSITE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * Whether a value has the shape of a website id. A website is issued a UUID, as `randomUUID()` and
  * the database default both produce, and a website is its tenant. Requiring that exact shape, not
@@ -20,7 +20,7 @@ const WEBSITE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  * header use it: the proxy that writes it and the actor provider that reads it.
  */
 export function isWebsiteId(value: string): boolean {
-  return WEBSITE_ID.test(value);
+  return isUuid(value);
 }
 
 /**

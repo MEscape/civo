@@ -106,7 +106,16 @@ export {
   type Guard,
 } from './shape';
 
-export { escapeHtml, isBlank, slugify, stripHtml, trimToNull, truncate } from './string';
+export {
+  escapeHtml,
+  isBlank,
+  isUuid,
+  slugify,
+  stripHtml,
+  trimToNull,
+  truncate,
+  UUID_PATTERN,
+} from './string';
 
 export {
   countNodes,
