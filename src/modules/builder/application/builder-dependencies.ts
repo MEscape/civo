@@ -1,9 +1,12 @@
+import type { ComponentLegalRequirementId } from '@modules/component-platform';
+
 import type { RateLimiter } from '@lib/rate-limit';
 
 import type { ComponentCatalog } from '../domain/models/component-catalog';
 import type { BuilderAccess } from '../domain/ports/builder-access.port';
 import type { BuilderAuditLog } from '../domain/ports/builder-audit-log.port';
 import type { DraftPageRenderer } from '../domain/ports/draft-page-renderer.port';
+import type { PageLegalInspector } from '../domain/ports/page-legal-inspector.port';
 import type { PageRepository } from '../domain/ports/page.repository';
 
 /** What every operation on an existing page needs to authorize and load it. */
@@ -42,7 +45,8 @@ export interface SystemPageDependencies {
   readonly audit: BuilderAuditLog;
 }
 
-/** Readers without an actor (the public site, a trusted publisher) only read pages. */
+/** Readers without an actor (the public site, a trusted publisher) read pages and their legal requirements. */
 export interface PageReaderDependencies {
   readonly pages: PageRepository;
+  readonly legalInspector: PageLegalInspector<ComponentLegalRequirementId>;
 }

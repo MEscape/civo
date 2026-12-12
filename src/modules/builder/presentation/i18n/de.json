@@ -32,7 +32,8 @@
       "titleTooShort": "Der Titel muss mindestens {titleMin} Zeichen lang sein.",
       "titleTooLong": "Der Titel darf höchstens {titleMax} Zeichen lang sein.",
       "pathInvalid": "Der Pfad darf nur Kleinbuchstaben, Ziffern, Bindestriche und Schrägstriche enthalten.",
-      "pathTooLong": "Der Pfad darf höchstens {pathMax} Zeichen lang sein."
+      "pathTooLong": "Der Pfad darf höchstens {pathMax} Zeichen lang sein.",
+      "pathReserved": "Dieser Pfad ist für automatisch erzeugte gesetzliche Pflichtseiten reserviert."
     },
     "toolbar": {
       "breadcrumb": "Navigationspfad",

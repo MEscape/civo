@@ -13,6 +13,8 @@ import deBuilder from '@modules/builder/presentation/i18n/de.json';
 import enBuilder from '@modules/builder/presentation/i18n/en.json';
 import dePlatform from '@modules/component-platform/presentation/i18n/de.json';
 import enPlatform from '@modules/component-platform/presentation/i18n/en.json';
+import deMap from '@modules/map/presentation/i18n/de.json';
+import enMap from '@modules/map/presentation/i18n/en.json';
 import deMedia from '@modules/media/presentation/i18n/de.json';
 import enMedia from '@modules/media/presentation/i18n/en.json';
 
@@ -24,8 +26,8 @@ import { okAsync } from '@lib/result';
 import { resolveServerComponents } from '../../../../support/server-components';
 
 const catalogs = {
-  en: { ...enApp, ...enBuilder, ...enPlatform, ...enMedia },
-  de: { ...deApp, ...deBuilder, ...dePlatform, ...deMedia },
+  en: { ...enApp, ...enBuilder, ...enPlatform, ...enMap, ...enMedia },
+  de: { ...deApp, ...deBuilder, ...dePlatform, ...deMap, ...deMedia },
 };
 vi.mock('@i18n/server', () => ({
   getMessages: async ({ locale }: { locale: 'en' | 'de' }) => catalogs[locale],

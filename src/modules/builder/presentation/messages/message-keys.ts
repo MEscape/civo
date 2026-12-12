@@ -57,6 +57,7 @@ export const MESSAGE_KEY_BY_CODE = {
   [VALIDATION.titleTooLong]: fieldPath('validation', 'titleTooLong'),
   [VALIDATION.pathInvalid]: fieldPath('validation', 'pathInvalid'),
   [VALIDATION.pathTooLong]: fieldPath('validation', 'pathTooLong'),
+  [VALIDATION.pathReserved]: fieldPath('validation', 'pathReserved'),
   [VALIDATION.configTooLarge]: fieldPath('validation', 'contentTooLarge'),
   [VALIDATION.nodeTypeUnknown]: fieldPath('validation', 'componentUnknown'),
   [VALIDATION.nodeLimitExceeded]: fieldPath('validation', 'nodeLimit'),

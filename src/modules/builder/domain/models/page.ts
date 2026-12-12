@@ -34,6 +34,15 @@ export const PAGE_REVISION_LIMIT = 50;
 /** Paths become URL segments: lowercase, digits, single hyphens, `/` between segments. */
 export const PAGE_PATH_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/;
 
+/** Canonical statutory legal subpaths reserved for dynamically composed release disclosures. */
+export const RESERVED_LEGAL_PAGE_PATHS: ReadonlySet<string> = new Set([
+  'privacy',
+  'legal-notice',
+  'accessibility',
+  'cookie-policy',
+  'terms',
+]);
+
 /** What a list needs; carries no config, so lists never load page JSON. */
 export interface PageSummary {
   readonly id: PageId;
@@ -92,7 +101,10 @@ function pathViolation(path: string): string | null {
   if (path.length > PAGE_LIMITS.pathMax) {
     return CODES.pathTooLong;
   }
-  return PAGE_PATH_PATTERN.test(path) ? null : CODES.pathInvalid;
+  if (!PAGE_PATH_PATTERN.test(path)) {
+    return CODES.pathInvalid;
+  }
+  return RESERVED_LEGAL_PAGE_PATHS.has(path.toLowerCase()) ? CODES.pathReserved : null;
 }
 
 function checkTitle(title: string, bag: FieldErrorBag): void {

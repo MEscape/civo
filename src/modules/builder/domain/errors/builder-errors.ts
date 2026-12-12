@@ -54,6 +54,7 @@ export const BUILDER_VALIDATION_CODES = {
   titleTooLong: 'builder.validation.title_too_long',
   pathInvalid: 'builder.validation.path_invalid',
   pathTooLong: 'builder.validation.path_too_long',
+  pathReserved: 'builder.validation.path_reserved',
   configInvalid: 'builder.validation.config_invalid',
   configTooLarge: 'builder.validation.config_too_large',
   nodeInvalid: 'builder.validation.node_invalid',

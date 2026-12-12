@@ -1,8 +1,10 @@
+import type { ComponentLegalRequirementId } from '@modules/component-platform';
+
 import type { PageConfigJson } from '../../domain/models/page-config';
 
 /**
  * A page as a publisher sees it: either usable, with its config as plain
- * JSON plus the component types it uses, or the reason it is not.
+ * JSON, component types, and legal requirements, or the reason it is not.
  */
 export type ReleasePageView =
   | {
@@ -13,6 +15,7 @@ export type ReleasePageView =
       readonly title: string;
       readonly config: PageConfigJson;
       readonly componentTypes: readonly string[];
+      readonly legalRequirements: readonly ComponentLegalRequirementId[];
     }
   | {
       readonly status: 'config_missing' | 'config_invalid';

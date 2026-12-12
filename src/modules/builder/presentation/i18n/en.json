@@ -32,7 +32,8 @@
       "titleTooShort": "The title must be at least {titleMin} characters long.",
       "titleTooLong": "The title may be at most {titleMax} characters long.",
       "pathInvalid": "The path may only contain lowercase letters, digits, hyphens and slashes.",
-      "pathTooLong": "The path may be at most {pathMax} characters long."
+      "pathTooLong": "The path may be at most {pathMax} characters long.",
+      "pathReserved": "This path is reserved for automatically generated statutory legal disclosures."
     },
     "toolbar": {
       "breadcrumb": "Breadcrumb",

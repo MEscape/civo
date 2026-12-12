@@ -5,7 +5,11 @@ import type { ReactNode } from 'react';
 
 import { withAuditTrail } from '@modules/audit';
 import { getAccessControl, getAuthQueries } from '@modules/auth';
-import { getComponentPlatformQueries, renderPageNodes } from '@modules/component-platform';
+import {
+  collectNodesLegalRequirements,
+  getComponentPlatformQueries,
+  renderPageNodes,
+} from '@modules/component-platform';
 
 import { systemClock } from '@lib/clock';
 import type { UnexpectedAppError } from '@lib/errors';
@@ -35,6 +39,7 @@ import {
 } from './infrastructure/audit/logger-builder-audit-log';
 import { ComponentPlatformDescriptorProvider } from './infrastructure/component-platform/component-platform-descriptor-provider';
 import { ComponentPlatformDraftRenderer } from './infrastructure/component-platform/component-platform-draft-renderer';
+import { ComponentPlatformLegalInspector } from './infrastructure/component-platform/component-platform-legal-inspector';
 import { PrismaPageRepository } from './infrastructure/prisma/prisma-page.repository';
 
 import type { BuilderDependencies } from './application/builder-dependencies';
@@ -141,7 +146,13 @@ export const loadEditorSession = cache((websiteId: string, pageId: string) =>
 const getCreateSystemPage = once(
   () => new CreateSystemPage({ pages: getPages(), components: getComponents(), audit: auditLog }),
 );
-const getListPagesForRelease = once(() => new ListPagesForRelease({ pages: getPages() }));
+const getListPagesForRelease = once(
+  () =>
+    new ListPagesForRelease({
+      pages: getPages(),
+      legalInspector: new ComponentPlatformLegalInspector(collectNodesLegalRequirements),
+    }),
+);
 
 /*
  * Module-to-module entry points (re-exported by `index.ts`). The two page

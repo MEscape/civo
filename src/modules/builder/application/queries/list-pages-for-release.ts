@@ -40,6 +40,6 @@ export class ListPagesForRelease {
         ): AppResultAsync<readonly ReleasePage[], ConflictAppError> =>
           pages.length > MAX_RELEASE_PAGES ? errAsync(pageLimitExceeded()) : okAsync(pages),
       )
-      .map((pages) => pages.map(toReleasePageView));
+      .map((pages) => pages.map((page) => toReleasePageView(page, this.deps.legalInspector)));
   }
 }

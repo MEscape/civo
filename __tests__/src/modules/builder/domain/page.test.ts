@@ -4,6 +4,7 @@ import { BUILDER_VALIDATION_CODES as CODES } from '@modules/builder/domain/error
 import {
   HOME_PAGE_PATH,
   PAGE_LIMITS,
+  RESERVED_LEGAL_PAGE_PATHS,
   createPageDraft,
   createSystemPageDraft,
   parsePageVersion,
@@ -103,6 +104,18 @@ describe('page domain logic', () => {
         expect(res.isErr()).toBe(true);
         if (res.isErr()) {
           expect(res.error.fieldErrors['path']).toContain(CODES.pathInvalid);
+        }
+      }
+
+      for (const reservedPath of RESERVED_LEGAL_PAGE_PATHS) {
+        const res = createPageDraft({
+          websiteId: 'website-123',
+          title: 'Reserved Legal Path',
+          path: reservedPath,
+        });
+        expect(res.isErr()).toBe(true);
+        if (res.isErr()) {
+          expect(res.error.fieldErrors['path']).toContain(CODES.pathReserved);
         }
       }
     });

@@ -1,3 +1,5 @@
+import type { ComponentLegalRequirementId } from '@modules/component-platform';
+
 import { serializePageConfig } from '../domain/models/page-config';
 import { collectNodeTypes } from '../domain/tree/tree-queries';
 
@@ -12,6 +14,7 @@ import type { ComponentCatalog } from '../domain/models/component-catalog';
 import type { Page, PageSummary } from '../domain/models/page';
 import type { SavedRevision } from '../domain/models/page-revision';
 import type { ReleasePage } from '../domain/models/release-page';
+import type { PageLegalInspector } from '../domain/ports/page-legal-inspector.port';
 
 // Fields are copied one by one on purpose: spreading a stored page would leak `tenantId`.
 export function toPageSummaryView(summary: PageSummary): PageSummaryView {
@@ -40,7 +43,10 @@ export function toSavedRevisionView(revision: SavedRevision, page: PageSummary):
   };
 }
 
-export function toReleasePageView(page: ReleasePage): ReleasePageView {
+export function toReleasePageView(
+  page: ReleasePage,
+  legalInspector: PageLegalInspector<ComponentLegalRequirementId>,
+): ReleasePageView {
   const { pageId, version, path, title, state } = page;
   if (state.status !== 'ready') {
     return { status: state.status, pageId, version, path, title };
@@ -53,6 +59,7 @@ export function toReleasePageView(page: ReleasePage): ReleasePageView {
     title,
     config: serializePageConfig(state.config),
     componentTypes: collectNodeTypes(state.config.children),
+    legalRequirements: legalInspector.inspect(state.config.children),
   };
 }
 

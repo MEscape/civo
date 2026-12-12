@@ -4,7 +4,7 @@ import type {
   ContentKind,
   PropControl,
   PropGroup,
-} from '@modules/component-platform/client';
+} from '@modules/component-platform';
 
 import type { JsonValue } from '@lib/utils';
 
