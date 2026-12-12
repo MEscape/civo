@@ -63470,18 +63470,6 @@
                 {
                   "label": "Termin vereinbaren",
                   "href": "/de/s/wuerzburg/buergerservice/termine"
-                },
-                {
-                  "label": "Barrierefreiheit",
-                  "href": "/de/s/wuerzburg/barrierefreiheit"
-                },
-                {
-                  "label": "Datenschutz",
-                  "href": "/de/s/wuerzburg/datenschutz"
-                },
-                {
-                  "label": "Impressum",
-                  "href": "/de/s/wuerzburg/impressum"
                 }
               ]
             },
@@ -63641,18 +63629,6 @@
                 {
                   "label": "Termin vereinbaren",
                   "href": "/de/s/wuerzburg/buergerservice/termine"
-                },
-                {
-                  "label": "Barrierefreiheit",
-                  "href": "/de/s/wuerzburg/barrierefreiheit"
-                },
-                {
-                  "label": "Datenschutz",
-                  "href": "/de/s/wuerzburg/datenschutz"
-                },
-                {
-                  "label": "Impressum",
-                  "href": "/de/s/wuerzburg/impressum"
                 }
               ]
             },
@@ -63776,18 +63752,6 @@
                 {
                   "label": "Termin vereinbaren",
                   "href": "/de/s/wuerzburg/buergerservice/termine"
-                },
-                {
-                  "label": "Barrierefreiheit",
-                  "href": "/de/s/wuerzburg/barrierefreiheit"
-                },
-                {
-                  "label": "Datenschutz",
-                  "href": "/de/s/wuerzburg/datenschutz"
-                },
-                {
-                  "label": "Impressum",
-                  "href": "/de/s/wuerzburg/impressum"
                 }
               ]
             },
@@ -63891,18 +63855,6 @@
                 {
                   "label": "Termin vereinbaren",
                   "href": "/de/s/wuerzburg/buergerservice/termine"
-                },
-                {
-                  "label": "Barrierefreiheit",
-                  "href": "/de/s/wuerzburg/barrierefreiheit"
-                },
-                {
-                  "label": "Datenschutz",
-                  "href": "/de/s/wuerzburg/datenschutz"
-                },
-                {
-                  "label": "Impressum",
-                  "href": "/de/s/wuerzburg/impressum"
                 }
               ]
             },
@@ -64129,18 +64081,6 @@
                 {
                   "label": "Termin vereinbaren",
                   "href": "/de/s/wuerzburg/buergerservice/termine"
-                },
-                {
-                  "label": "Barrierefreiheit",
-                  "href": "/de/s/wuerzburg/barrierefreiheit"
-                },
-                {
-                  "label": "Datenschutz",
-                  "href": "/de/s/wuerzburg/datenschutz"
-                },
-                {
-                  "label": "Impressum",
-                  "href": "/de/s/wuerzburg/impressum"
                 }
               ]
             },
@@ -64298,18 +64238,6 @@
                 {
                   "label": "Termin vereinbaren",
                   "href": "/de/s/wuerzburg/buergerservice/termine"
-                },
-                {
-                  "label": "Barrierefreiheit",
-                  "href": "/de/s/wuerzburg/barrierefreiheit"
-                },
-                {
-                  "label": "Datenschutz",
-                  "href": "/de/s/wuerzburg/datenschutz"
-                },
-                {
-                  "label": "Impressum",
-                  "href": "/de/s/wuerzburg/impressum"
                 }
               ]
             },
@@ -64516,18 +64444,6 @@
                 {
                   "label": "Termin vereinbaren",
                   "href": "/de/s/wuerzburg/buergerservice/termine"
-                },
-                {
-                  "label": "Barrierefreiheit",
-                  "href": "/de/s/wuerzburg/barrierefreiheit"
-                },
-                {
-                  "label": "Datenschutz",
-                  "href": "/de/s/wuerzburg/datenschutz"
-                },
-                {
-                  "label": "Impressum",
-                  "href": "/de/s/wuerzburg/impressum"
                 }
               ]
             },
@@ -64679,18 +64595,6 @@
                 {
                   "label": "Termin vereinbaren",
                   "href": "/de/s/wuerzburg/buergerservice/termine"
-                },
-                {
-                  "label": "Barrierefreiheit",
-                  "href": "/de/s/wuerzburg/barrierefreiheit"
-                },
-                {
-                  "label": "Datenschutz",
-                  "href": "/de/s/wuerzburg/datenschutz"
-                },
-                {
-                  "label": "Impressum",
-                  "href": "/de/s/wuerzburg/impressum"
                 }
               ]
             },
@@ -64853,327 +64757,6 @@
                 {
                   "label": "Termin vereinbaren",
                   "href": "/de/s/wuerzburg/buergerservice/termine"
-                },
-                {
-                  "label": "Barrierefreiheit",
-                  "href": "/de/s/wuerzburg/barrierefreiheit"
-                },
-                {
-                  "label": "Datenschutz",
-                  "href": "/de/s/wuerzburg/datenschutz"
-                },
-                {
-                  "label": "Impressum",
-                  "href": "/de/s/wuerzburg/impressum"
-                }
-              ]
-            },
-            "children": []
-          }
-        ]
-      }
-    },
-    {
-      "path": "impressum",
-      "title": "Impressum",
-      "provenance": {
-        "kind": "snapshot",
-        "sourceId": "city-service-home",
-        "sourceUrl": "https://www.wuerzburg.de/rathaus/buergerbuero/index.html",
-        "fetchedAt": "2026-11-09T19:18:15.132Z",
-        "validUntil": null,
-        "license": "Keine offene Lizenz ausgewiesen; ausschließlich sachliche Zusammenfassung und Verweise, keine Übernahme von Artikeln oder Medien.",
-        "licenseUrl": null,
-        "attribution": "Quelle: Stadt Würzburg · Bürgerbüro"
-      },
-      "config": {
-        "type": "page",
-        "children": [
-          {
-            "id": "wuerzburg-civic-87",
-            "type": "quickLinks",
-            "props": {
-              "heading": "Würzburg",
-              "placement": "header",
-              "links": [
-                {
-                  "label": "Start",
-                  "href": "/de/s/wuerzburg"
-                },
-                {
-                  "label": "Bürgerservice",
-                  "href": "/de/s/wuerzburg/buergerservice"
-                },
-                {
-                  "label": "Mobilität",
-                  "href": "/de/s/wuerzburg/mobilitaet"
-                },
-                {
-                  "label": "Umwelt & Klima",
-                  "href": "/de/s/wuerzburg/umwelt-klima"
-                },
-                {
-                  "label": "Stadt in Zahlen",
-                  "href": "/de/s/wuerzburg/stadt-in-zahlen"
-                },
-                {
-                  "label": "Rathaus",
-                  "href": "/de/s/wuerzburg/rathaus-politik"
-                }
-              ]
-            },
-            "children": []
-          },
-          {
-            "id": "wuerzburg-civic-88",
-            "type": "hero",
-            "props": {
-              "title": "Impressum",
-              "subtitle": "Wer diese Website betreibt und verantwortet."
-            },
-            "children": []
-          },
-          {
-            "id": "wuerzburg-civic-86",
-            "type": "richText",
-            "props": {
-              "heading": "Angaben zum Betreiber stehen noch aus",
-              "body": "Für diese Bereitstellung liegen noch keine freigegebenen Angaben zum verantwortlichen Betreiber vor. Vor einer öffentlichen Inbetriebnahme müssen die Angaben zum Betreiber ergänzt und geprüft werden."
-            },
-            "children": []
-          },
-          {
-            "id": "wuerzburg-civic-89",
-            "type": "quickLinks",
-            "props": {
-              "heading": "Würzburg · Stadt und Service",
-              "placement": "footer",
-              "links": [
-                {
-                  "label": "Kontakt & Anfahrt",
-                  "href": "/de/s/wuerzburg/kontakt"
-                },
-                {
-                  "label": "Termin vereinbaren",
-                  "href": "/de/s/wuerzburg/buergerservice/termine"
-                },
-                {
-                  "label": "Barrierefreiheit",
-                  "href": "/de/s/wuerzburg/barrierefreiheit"
-                },
-                {
-                  "label": "Datenschutz",
-                  "href": "/de/s/wuerzburg/datenschutz"
-                },
-                {
-                  "label": "Impressum",
-                  "href": "/de/s/wuerzburg/impressum"
-                }
-              ]
-            },
-            "children": []
-          }
-        ]
-      }
-    },
-    {
-      "path": "datenschutz",
-      "title": "Datenschutz",
-      "provenance": {
-        "kind": "snapshot",
-        "sourceId": "city-service-home",
-        "sourceUrl": "https://www.wuerzburg.de/rathaus/buergerbuero/index.html",
-        "fetchedAt": "2026-11-09T19:18:15.132Z",
-        "validUntil": null,
-        "license": "Keine offene Lizenz ausgewiesen; ausschließlich sachliche Zusammenfassung und Verweise, keine Übernahme von Artikeln oder Medien.",
-        "licenseUrl": null,
-        "attribution": "Quelle: Stadt Würzburg · Bürgerbüro"
-      },
-      "config": {
-        "type": "page",
-        "children": [
-          {
-            "id": "wuerzburg-civic-91",
-            "type": "quickLinks",
-            "props": {
-              "heading": "Würzburg",
-              "placement": "header",
-              "links": [
-                {
-                  "label": "Start",
-                  "href": "/de/s/wuerzburg"
-                },
-                {
-                  "label": "Bürgerservice",
-                  "href": "/de/s/wuerzburg/buergerservice"
-                },
-                {
-                  "label": "Mobilität",
-                  "href": "/de/s/wuerzburg/mobilitaet"
-                },
-                {
-                  "label": "Umwelt & Klima",
-                  "href": "/de/s/wuerzburg/umwelt-klima"
-                },
-                {
-                  "label": "Stadt in Zahlen",
-                  "href": "/de/s/wuerzburg/stadt-in-zahlen"
-                },
-                {
-                  "label": "Rathaus",
-                  "href": "/de/s/wuerzburg/rathaus-politik"
-                }
-              ]
-            },
-            "children": []
-          },
-          {
-            "id": "wuerzburg-civic-92",
-            "type": "hero",
-            "props": {
-              "title": "Datenschutz",
-              "subtitle": "Welche Daten beim Besuch dieser Website verarbeitet werden."
-            },
-            "children": []
-          },
-          {
-            "id": "wuerzburg-civic-90",
-            "type": "richText",
-            "props": {
-              "heading": "Was bereits feststeht",
-              "body": "Die Kartenansicht lädt keine externen Kartendienste. Eine verbindliche Datenschutzerklärung für Hosting, Protokollierung und Kontaktwege muss der Betreiber vor der öffentlichen Inbetriebnahme bereitstellen."
-            },
-            "children": []
-          },
-          {
-            "id": "wuerzburg-civic-93",
-            "type": "quickLinks",
-            "props": {
-              "heading": "Würzburg · Stadt und Service",
-              "placement": "footer",
-              "links": [
-                {
-                  "label": "Kontakt & Anfahrt",
-                  "href": "/de/s/wuerzburg/kontakt"
-                },
-                {
-                  "label": "Termin vereinbaren",
-                  "href": "/de/s/wuerzburg/buergerservice/termine"
-                },
-                {
-                  "label": "Barrierefreiheit",
-                  "href": "/de/s/wuerzburg/barrierefreiheit"
-                },
-                {
-                  "label": "Datenschutz",
-                  "href": "/de/s/wuerzburg/datenschutz"
-                },
-                {
-                  "label": "Impressum",
-                  "href": "/de/s/wuerzburg/impressum"
-                }
-              ]
-            },
-            "children": []
-          }
-        ]
-      }
-    },
-    {
-      "path": "barrierefreiheit",
-      "title": "Barrierefreiheit",
-      "provenance": {
-        "kind": "snapshot",
-        "sourceId": "city-service-home",
-        "sourceUrl": "https://www.wuerzburg.de/rathaus/buergerbuero/index.html",
-        "fetchedAt": "2026-11-09T19:18:15.132Z",
-        "validUntil": null,
-        "license": "Keine offene Lizenz ausgewiesen; ausschließlich sachliche Zusammenfassung und Verweise, keine Übernahme von Artikeln oder Medien.",
-        "licenseUrl": null,
-        "attribution": "Quelle: Stadt Würzburg · Bürgerbüro"
-      },
-      "config": {
-        "type": "page",
-        "children": [
-          {
-            "id": "wuerzburg-civic-95",
-            "type": "quickLinks",
-            "props": {
-              "heading": "Würzburg",
-              "placement": "header",
-              "links": [
-                {
-                  "label": "Start",
-                  "href": "/de/s/wuerzburg"
-                },
-                {
-                  "label": "Bürgerservice",
-                  "href": "/de/s/wuerzburg/buergerservice"
-                },
-                {
-                  "label": "Mobilität",
-                  "href": "/de/s/wuerzburg/mobilitaet"
-                },
-                {
-                  "label": "Umwelt & Klima",
-                  "href": "/de/s/wuerzburg/umwelt-klima"
-                },
-                {
-                  "label": "Stadt in Zahlen",
-                  "href": "/de/s/wuerzburg/stadt-in-zahlen"
-                },
-                {
-                  "label": "Rathaus",
-                  "href": "/de/s/wuerzburg/rathaus-politik"
-                }
-              ]
-            },
-            "children": []
-          },
-          {
-            "id": "wuerzburg-civic-96",
-            "type": "hero",
-            "props": {
-              "title": "Barrierefreiheit",
-              "subtitle": "Wie barrierefrei diese Website ist und wo Sie Barrieren melden."
-            },
-            "children": []
-          },
-          {
-            "id": "wuerzburg-civic-94",
-            "type": "richText",
-            "props": {
-              "heading": "Stand der Prüfung",
-              "body": "Karten bieten eine Liste; Diagramme bieten Datentabellen. Eine verbindliche Erklärung nach Prüfung des vollständigen Angebots und ein freigegebener Kontaktweg für Rückmeldungen stehen noch aus."
-            },
-            "children": []
-          },
-          {
-            "id": "wuerzburg-civic-97",
-            "type": "quickLinks",
-            "props": {
-              "heading": "Würzburg · Stadt und Service",
-              "placement": "footer",
-              "links": [
-                {
-                  "label": "Kontakt & Anfahrt",
-                  "href": "/de/s/wuerzburg/kontakt"
-                },
-                {
-                  "label": "Termin vereinbaren",
-                  "href": "/de/s/wuerzburg/buergerservice/termine"
-                },
-                {
-                  "label": "Barrierefreiheit",
-                  "href": "/de/s/wuerzburg/barrierefreiheit"
-                },
-                {
-                  "label": "Datenschutz",
-                  "href": "/de/s/wuerzburg/datenschutz"
-                },
-                {
-                  "label": "Impressum",
-                  "href": "/de/s/wuerzburg/impressum"
                 }
               ]
             },
@@ -65199,7 +64782,7 @@
         "type": "page",
         "children": [
           {
-            "id": "wuerzburg-civic-98",
+            "id": "wuerzburg-civic-86",
             "type": "richText",
             "props": {
               "heading": "Prüfbereich",
@@ -65208,7 +64791,7 @@
             "children": []
           },
           {
-            "id": "wuerzburg-civic-99",
+            "id": "wuerzburg-civic-87",
             "type": "map",
             "props": {
               "primaryDatasetId": "wuerzburg-dataset-districts",
@@ -65222,7 +64805,7 @@
             "children": []
           },
           {
-            "id": "wuerzburg-civic-100",
+            "id": "wuerzburg-civic-88",
             "type": "metricTrendChart",
             "props": {
               "datasetId": "wuerzburg-dataset-water-history",
@@ -65232,7 +64815,7 @@
             "children": []
           },
           {
-            "id": "wuerzburg-civic-101",
+            "id": "wuerzburg-civic-89",
             "type": "map",
             "props": {
               "primaryDatasetId": "wuerzburg-dataset-trees",
@@ -65247,7 +64830,7 @@
             "children": []
           },
           {
-            "id": "wuerzburg-civic-102",
+            "id": "wuerzburg-civic-90",
             "type": "metricTrendChart",
             "props": {
               "datasetId": "wuerzburg-dataset-weather-history",
@@ -65257,7 +64840,7 @@
             "children": []
           },
           {
-            "id": "wuerzburg-civic-103",
+            "id": "wuerzburg-civic-91",
             "type": "booking",
             "props": {
               "heading": "Terminverwaltung: interner Prüfbereich"
@@ -65367,7 +64950,7 @@
     }
   ],
   "limitations": [
-    "Öffentliche Inbetriebnahme erfordert freigegebene Betreiber- und Rechtstexte.",
+    "Rechts-, Datenschutz- und Barrierefreiheitsangaben bilden das Referenzprofil der Stadt Würzburg (DE-BY) ab; Produktivschaltung erfordert eine finale Freigabe durch den behördlichen Datenschutzbeauftragten.",
     "Daten sind datierte Momentaufnahmen; automatischer Abruf ist noch nicht eingerichtet.",
     "Die Kartenübersicht zeigt Quelldaten ohne Straßenhintergrund.",
     "Die öffentliche Terminseite führt zur städtischen Vergabe; lokale Prüf-Buchungen sind kein städtischer Termin.",

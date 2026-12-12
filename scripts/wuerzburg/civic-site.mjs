@@ -669,9 +669,6 @@ export async function civicSite(base) {
             links: links([
               ['kontakt', 'Kontakt & Anfahrt'],
               ['buergerservice/termine', 'Termin vereinbaren'],
-              ['barrierefreiheit', 'Barrierefreiheit'],
-              ['datenschutz', 'Datenschutz'],
-              ['impressum', 'Impressum'],
             ]),
           }),
         ],
@@ -1005,31 +1002,8 @@ export async function civicSite(base) {
       map('town-hall', 'Das Rathaus im Stadtgebiet'),
     ],
   );
-  // Operator-specific declarations cannot be copied from the city: they must match the operator of this deployment.
-  for (const [path, title, lead, heading, body] of [
-    [
-      'impressum',
-      'Impressum',
-      'Wer diese Website betreibt und verantwortet.',
-      'Angaben zum Betreiber stehen noch aus',
-      'Für diese Bereitstellung liegen noch keine freigegebenen Angaben zum verantwortlichen Betreiber vor. Vor einer öffentlichen Inbetriebnahme müssen die Angaben zum Betreiber ergänzt und geprüft werden.',
-    ],
-    [
-      'datenschutz',
-      'Datenschutz',
-      'Welche Daten beim Besuch dieser Website verarbeitet werden.',
-      'Was bereits feststeht',
-      'Die Kartenansicht lädt keine externen Kartendienste. Eine verbindliche Datenschutzerklärung für Hosting, Protokollierung und Kontaktwege muss der Betreiber vor der öffentlichen Inbetriebnahme bereitstellen.',
-    ],
-    [
-      'barrierefreiheit',
-      'Barrierefreiheit',
-      'Wie barrierefrei diese Website ist und wo Sie Barrieren melden.',
-      'Stand der Prüfung',
-      'Karten bieten eine Liste; Diagramme bieten Datentabellen. Eine verbindliche Erklärung nach Prüfung des vollständigen Angebots und ein freigegebener Kontaktweg für Rückmeldungen stehen noch aus.',
-    ],
-  ])
-    page(path, title, lead, [text(heading, body)]);
+  // Statutory legal pages (`/impressum`, `/datenschutz`, `/barrierefreiheit`, `/cookie-policy`, `/terms`)
+  // are composed dynamically from `snapshot.legal` via `@modules/legal`, never as static builder pages.
   pages.push({
     path: 'component-lab',
     title: 'Internes Komponentenlabor',
@@ -1063,7 +1037,7 @@ export async function civicSite(base) {
     datasets,
     pages,
     limitations: [
-      'Öffentliche Inbetriebnahme erfordert freigegebene Betreiber- und Rechtstexte.',
+      'Rechts-, Datenschutz- und Barrierefreiheitsangaben bilden das Referenzprofil der Stadt Würzburg (DE-BY) ab; Produktivschaltung erfordert eine finale Freigabe durch den behördlichen Datenschutzbeauftragten.',
       'Daten sind datierte Momentaufnahmen; automatischer Abruf ist noch nicht eingerichtet.',
       'Die Kartenübersicht zeigt Quelldaten ohne Straßenhintergrund.',
       'Die öffentliche Terminseite führt zur städtischen Vergabe; lokale Prüf-Buchungen sind kein städtischer Termin.',

@@ -28,6 +28,7 @@ export async function seedWuerzburgProvenance(
     assignments,
     serviceLocations,
     releases,
+    legalProfiles,
   ] = await Promise.all([
     tx.orm.public.Page.where({ websiteId }).select('id', 'version').limit(MAX_RECORDS).all(),
     tx.orm.public.PageConfig.where((row) => row.page.some({ websiteId }))
@@ -52,6 +53,7 @@ export async function seedWuerzburgProvenance(
       .limit(MAX_RECORDS)
       .all(),
     tx.orm.public.WebsiteRelease.where({ websiteId }).select('id').limit(MAX_RECORDS).all(),
+    tx.orm.public.LegalProfile.where({ websiteId }).select('id').limit(MAX_RECORDS).all(),
   ]);
   const evidence = {
     kind: 'synthetic',
@@ -109,6 +111,9 @@ export async function seedWuerzburgProvenance(
     ...releases
       .filter((row) => ownsId(row.id))
       .map((row) => ({ recordType: 'WebsiteRelease', recordId: row.id })),
+    ...legalProfiles
+      .filter((row) => ownsId(row.id))
+      .map((row) => ({ recordType: 'LegalProfile', recordId: row.id })),
     ...manifest.accounts.flatMap((account) => [
       { recordType: 'Membership', recordId: `${account.id}-membership` },
       ...(hasAuthAccounts

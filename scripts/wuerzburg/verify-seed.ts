@@ -15,6 +15,7 @@ const MAX_ROWS = 10_000;
 const TABLES = [
   'Website',
   'WebsiteTheme',
+  'legal_profiles',
   'Page',
   'PageConfig',
   'DataSource',
