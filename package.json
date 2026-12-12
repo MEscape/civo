@@ -32,7 +32,7 @@
     "seed:wuerzburg:prepare": "node scripts/wuerzburg/build-manifest.mjs",
     "seed:wuerzburg:reset": "tsx --import ./scripts/lib/server-runtime.ts scripts/wuerzburg/reset.ts",
     "db:studio": "prisma studio",
-    "i18n:check": "vitest run __tests__/architecture/i18n-catalogs.test.ts __tests__/architecture/component-catalog-translations.test.ts __tests__/src/modules/builder/presentation/components/builder-editor-i18n.test.tsx",
+    "i18n:check": "vitest run __tests__/architecture/i18n-catalogs.test.ts __tests__/architecture/component-catalog-translations.test.ts __tests__/architecture/messages.test.ts __tests__/src/modules/builder/presentation/components/builder-editor-i18n.test.tsx",
     "gen": "tsx scripts/gen.ts",
     "components:lock": "tsx scripts/gen.ts component-lock",
     "dead-code": "tsx scripts/dead-code.ts",

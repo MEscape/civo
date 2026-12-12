@@ -63,12 +63,12 @@ Also set, under Settings, Actions, General: workflow permissions "Read repositor
 
 ### On the host (never in GitHub)
 
-| File                                    | Contents                                                                |
-| --------------------------------------- | ----------------------------------------------------------------------- |
-| `/opt/civo/etc/host.conf`               | Image repository, hostnames, limits. No secrets.                        |
-| `/opt/civo/env/prod.env`                | Runtime configuration of production (see `deploy/env/prod.env.example`) |
-| `/opt/civo/env/preview.env`             | Runtime configuration shared by previews, no production values          |
-| `/opt/civo/edge/certs/origin.{pem,key}` | Cloudflare Origin CA certificate and key                                |
+| File                                    | Contents                                                                                                                                                                                              |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/opt/civo/etc/host.conf`               | Image repository, hostnames, limits. No secrets.                                                                                                                                                      |
+| `/opt/civo/env/prod.env`                | Runtime configuration and `LEGAL_*` / `NEXT_PUBLIC_COOKIE_CONSENT_VERSION` disclosures (see `deploy/env/prod.env.example`; `LEGAL_OPERATOR_*` URLs must use `https://` in production when configured) |
+| `/opt/civo/env/preview.env`             | Runtime configuration and `LEGAL_*` / `NEXT_PUBLIC_COOKIE_CONSENT_VERSION` disclosures shared by previews, no production values                                                                       |
+| `/opt/civo/edge/certs/origin.{pem,key}` | Cloudflare Origin CA certificate and key                                                                                                                                                              |
 
 Each preview's two database URLs are added by the deploy call, from the Neon branch of that pull request.
 
