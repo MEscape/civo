@@ -3,7 +3,7 @@ import 'server-only';
 import { headers } from 'next/headers';
 
 import { withAuditTrail } from '@modules/audit';
-import { getAccessControl, getAuthQueries } from '@modules/auth';
+import { getAccessControl, getAuthQueries, isAuthEnabled } from '@modules/auth';
 
 import type { Locale } from '@i18n';
 
@@ -86,13 +86,13 @@ import { PreviewTeamMemberChange } from './application/queries/preview-team-memb
 import { PreviewTeamMemberRemoval } from './application/queries/preview-team-member-removal';
 import { pruneBookings } from './application/services/prune-bookings';
 import { AuthBookingAccess } from './infrastructure/access/auth-booking-access';
-import { authBookingWorkspaces } from './infrastructure/access/auth-booking-workspaces';
+import { createAuthBookingWorkspaces } from './infrastructure/access/auth-booking-workspaces';
 import {
   LEVEL_BY_EVENT,
   TRAIL_BY_EVENT,
   loggerBookingAuditLog,
 } from './infrastructure/audit/logger-booking-audit-log';
-import { authTeamDirectory } from './infrastructure/identity/auth-team-directory';
+import { createAuthTeamDirectory } from './infrastructure/identity/auth-team-directory';
 import { randomBookingIdentityGenerator } from './infrastructure/identity/random-booking-identity-generator';
 import { startDailyRetention } from './infrastructure/jobs/daily-retention';
 import { EmailBookingNotifier } from './infrastructure/notification/email-booking-notifier';
@@ -231,7 +231,7 @@ const getResourceDependencies = once((): ResourceAdminDependencies => ({
 const getTeamDependencies = once((): TeamDependencies => ({
   ...getAdminBase(),
   team: prismaTeamRepository,
-  directory: authTeamDirectory,
+  directory: createAuthTeamDirectory({ isEnabled: isAuthEnabled, getQueries: getAuthQueries }),
   locations: prismaLocationAdminRepository,
 }));
 
@@ -241,18 +241,22 @@ const getFlowDependencies = once((): BookingFlowDependencies => ({
   clientAddress: getClientAddressProvider(() => headers()),
 }));
 
+const getDependencySets = once(() => ({
+  flow: getFlowDependencies(),
+  staff: getDependencies(),
+  employee: getEmployeeDependencies(),
+  location: getLocationDependencies(),
+  service: getServiceDependencies(),
+  resource: getResourceDependencies(),
+  team: getTeamDependencies(),
+}));
+
 /**
  * Commands authorize the named website themselves (the protected ones) or work from the website's
  * own record (the public flow), and record their outcome in the audit trail.
  */
 export const getBookingCommands = once(() => {
-  const flow = getFlowDependencies();
-  const staff = getDependencies();
-  const employee = getEmployeeDependencies();
-  const location = getLocationDependencies();
-  const service = getServiceDependencies();
-  const resource = getResourceDependencies();
-  const team = getTeamDependencies();
+  const { flow, staff, employee, location, service, resource, team } = getDependencySets();
   return {
     holdSlot: new HoldSlot(flow),
     confirmBooking: new ConfirmBooking(flow),
@@ -290,13 +294,7 @@ export const getBookingCommands = once(() => {
 });
 
 export const getBookingQueries = once(() => {
-  const flow = getFlowDependencies();
-  const staff = getDependencies();
-  const employee = getEmployeeDependencies();
-  const location = getLocationDependencies();
-  const service = getServiceDependencies();
-  const resource = getResourceDependencies();
-  const team = getTeamDependencies();
+  const { flow, staff, employee, location, service, resource, team } = getDependencySets();
   return {
     getAvailableSlots: new GetAvailableSlots(flow),
     getPublicBooking: new GetPublicBooking(flow),
@@ -314,7 +312,7 @@ export const getBookingQueries = once(() => {
     listMessages: new ListMessages(employee),
     countUnreadMessages: new CountUnreadMessages(employee),
     getAssignmentCandidates: new GetAssignmentCandidates(staff),
-    listWorkspaces: new ListWorkspaces({ workspaces: authBookingWorkspaces }),
+    listWorkspaces: new ListWorkspaces({ workspaces: createAuthBookingWorkspaces(getAuthQueries) }),
     listLocations: new ListLocations(location),
     getLocation: new GetLocation(location),
     previewLocationChange: new PreviewLocationChange(location),
@@ -341,9 +339,13 @@ export const getBookingQueries = once(() => {
 /** Keeps the bookings to their retention: at server start, then daily, as the audit trail does (see `startAuditRetention`). */
 export const startBookingRetention = once((): void => {
   const retentionDays = serverEnv.BOOKING_RETENTION_DAYS;
-  const retention = prismaBookingRetentionRepository;
   startDailyRetention(
-    () => pruneBookings({ retention, clock: systemClock, retentionDays }),
+    () =>
+      pruneBookings({
+        retention: prismaBookingRetentionRepository,
+        clock: systemClock,
+        retentionDays,
+      }),
     retentionDays,
   );
 });

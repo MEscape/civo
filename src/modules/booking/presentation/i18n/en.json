@@ -1822,6 +1822,7 @@
       "lowerBound": "At least this many; the list is partial.",
       "openCalendar": "Open calendar for {field}",
       "dateHint": "YYYY-MM-DD",
+      "timeHint": "HH:mm",
       "hoursHint": "Press on a bar to open a time, drag a bar to move it, drag its edges to resize. Arrow keys adjust by 15 minutes; Shift adjusts by one hour.",
       "facts": {
         "locations": "Where appointments take place",

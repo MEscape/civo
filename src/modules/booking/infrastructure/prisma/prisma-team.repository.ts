@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { ActorId } from '@modules/auth';
 import { toActorId } from '@modules/auth';
 
-import { advisoryLock, createPersistenceFailures, db } from '@lib/db';
+import { advisoryLock, createPersistenceFailures, db, retryTransient } from '@lib/db';
 import type { ConflictAppError, InfrastructureAppError } from '@lib/errors';
 import { combine, errAsync, fromThrowableAsync, ok, okAsync } from '@lib/result';
 import type { AppResult, AppResultAsync } from '@lib/result';
@@ -181,33 +181,35 @@ export class PrismaTeamRepository implements TeamRepository {
     const stamp = toRecordInstant(now);
     return fromThrowableAsync(
       () =>
-        db.transaction(async (tx) => {
-          await advisoryLock(tx, `booking-team:${scope.websiteId}:${employee.actorId}`);
-          const existing = await calendarsOf(scope, tx)
-            .where({ assignedActorId: employee.actorId })
-            .select('id')
-            .first();
-          if (existing !== null) {
-            return false;
-          }
-          await tx.orm.public.BookableResource.select('id').create({
-            id,
-            tenantId: scope.tenantId,
-            websiteId: scope.websiteId,
-            ...toNewEmployeeColumns(employee),
-            createdAt: stamp,
-            updatedAt: stamp,
-          });
-          await writeCalendarNotice(
-            { tx, scope, now },
-            {
-              resourceId: toBookableResourceId(id),
-              locationId: employee.locationId,
-              parts: notice,
-            },
-          );
-          return true;
-        }),
+        retryTransient(() =>
+          db.transaction(async (tx) => {
+            await advisoryLock(tx, `booking-team:${scope.websiteId}:${employee.actorId}`);
+            const existing = await calendarsOf(scope, tx)
+              .where({ assignedActorId: employee.actorId })
+              .select('id')
+              .first();
+            if (existing !== null) {
+              return false;
+            }
+            await tx.orm.public.BookableResource.select('id').create({
+              id,
+              tenantId: scope.tenantId,
+              websiteId: scope.websiteId,
+              ...toNewEmployeeColumns(employee),
+              createdAt: stamp,
+              updatedAt: stamp,
+            });
+            await writeCalendarNotice(
+              { tx, scope, now },
+              {
+                resourceId: toBookableResourceId(id),
+                locationId: employee.locationId,
+                parts: notice,
+              },
+            );
+            return true;
+          }),
+        ),
       failures.infraOnly('createEmployee'),
     ).andThen((isCreated) =>
       isCreated
@@ -224,27 +226,29 @@ export class PrismaTeamRepository implements TeamRepository {
     const stamp = laterOf(now, asInstant(expected + 1));
     return fromThrowableAsync(
       () =>
-        db.transaction(async (tx) => {
-          const swapped = await calendarsOf(scope, tx)
-            .where({ id: stored.id })
-            .where((resource) => resource.updatedAt.gte(versionWindow(expected).from))
-            .where((resource) => resource.updatedAt.lt(versionWindow(expected).until))
-            .updateAndCount({
-              ...toEmployeeChangeColumns(stored),
-              updatedAt: toRecordInstant(stamp),
-            });
-          if (swapped > 0) {
-            await writeCalendarNotice(
-              { tx, scope, now },
-              {
-                resourceId: stored.id,
-                locationId: stored.locationId,
-                parts: notice,
-              },
-            );
-          }
-          return swapped;
-        }),
+        retryTransient(() =>
+          db.transaction(async (tx) => {
+            const swapped = await calendarsOf(scope, tx)
+              .where({ id: stored.id })
+              .where((resource) => resource.updatedAt.gte(versionWindow(expected).from))
+              .where((resource) => resource.updatedAt.lt(versionWindow(expected).until))
+              .updateAndCount({
+                ...toEmployeeChangeColumns(stored),
+                updatedAt: toRecordInstant(stamp),
+              });
+            if (swapped > 0) {
+              await writeCalendarNotice(
+                { tx, scope, now },
+                {
+                  resourceId: stored.id,
+                  locationId: stored.locationId,
+                  parts: notice,
+                },
+              );
+            }
+            return swapped;
+          }),
+        ),
       failures.infraOnly('saveEmployee'),
     ).andThen((swapped): AppResultAsync<StoredEmployee, EmployeeWriteError> => {
       if (swapped > 0) {

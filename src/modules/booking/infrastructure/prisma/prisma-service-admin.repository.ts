@@ -25,8 +25,15 @@ import type { BookableServiceId, BookingLocationId } from '../../domain/models/i
 import type { StoredService } from '../../domain/models/stored-service';
 import type { BookingScope } from '../../domain/ports/booking.repository';
 import type {
+  AdoptableServiceListing,
+  CreateServiceRecord,
+  EnableServiceRequest,
+  ResourceUseCounts,
   ServiceAdminRepository,
+  ServiceCategoryListing,
   ServiceChange,
+  ServiceListing,
+  ServiceNameListing,
   ServiceWriteError,
 } from '../../domain/ports/service-admin.repository';
 import type { Instant } from '../../domain/time/instant';
@@ -53,14 +60,22 @@ function found(
  * transaction each, and a change is a compare-and-swap on the version it was read at.
  */
 export class PrismaServiceAdminRepository implements ServiceAdminRepository {
-  listAtLocation(scope: BookingScope, locationId: BookingLocationId, limit: number) {
+  listAtLocation(
+    scope: BookingScope,
+    locationId: BookingLocationId,
+    limit: number,
+  ): AppResultAsync<ServiceListing, InfrastructureAppError> {
     return fromThrowableAsync(
       () => readListing(scope, locationId, limit),
       failures.infraOnly('listServices'),
     );
   }
 
-  listAdoptable(scope: BookingScope, locationId: BookingLocationId | null, limit: number) {
+  listAdoptable(
+    scope: BookingScope,
+    locationId: BookingLocationId | null,
+    limit: number,
+  ): AppResultAsync<AdoptableServiceListing, InfrastructureAppError> {
     return fromThrowableAsync(
       () => readAdoptable(scope, locationId, limit),
       failures.infraOnly('listAdoptableServices'),
@@ -77,21 +92,30 @@ export class PrismaServiceAdminRepository implements ServiceAdminRepository {
     ).andThen(found);
   }
 
-  listNames(scope: BookingScope, limit: number) {
+  listNames(
+    scope: BookingScope,
+    limit: number,
+  ): AppResultAsync<ServiceNameListing, InfrastructureAppError> {
     return fromThrowableAsync(
       () => readServiceNames(scope, limit),
       failures.infraOnly('listServiceNames'),
     );
   }
 
-  listCategories(scope: BookingScope, limit: number) {
+  listCategories(
+    scope: BookingScope,
+    limit: number,
+  ): AppResultAsync<ServiceCategoryListing, InfrastructureAppError> {
     return fromThrowableAsync(
       () => readCategories(scope, limit),
       failures.infraOnly('listCategories'),
     );
   }
 
-  countResourceUse(scope: BookingScope, limit: number) {
+  countResourceUse(
+    scope: BookingScope,
+    limit: number,
+  ): AppResultAsync<ResourceUseCounts, InfrastructureAppError> {
     return fromThrowableAsync(
       () => readResourceUse(scope, limit),
       failures.infraOnly('countResourceUse'),
@@ -100,7 +124,7 @@ export class PrismaServiceAdminRepository implements ServiceAdminRepository {
 
   create(
     scope: BookingScope,
-    created: Parameters<ServiceAdminRepository['create']>[1],
+    created: CreateServiceRecord,
     now: Instant,
   ): AppResultAsync<StoredService, InfrastructureAppError> {
     return fromThrowableAsync(
@@ -111,7 +135,7 @@ export class PrismaServiceAdminRepository implements ServiceAdminRepository {
 
   enable(
     scope: BookingScope,
-    request: Parameters<ServiceAdminRepository['enable']>[1],
+    request: EnableServiceRequest,
   ): AppResultAsync<StoredService, ServiceWriteError> {
     return fromThrowableAsync(
       () => writeEnablement({ scope, ...request }),

@@ -54,7 +54,7 @@ export function DateField(props: DateFieldProps) {
         name={props.name}
         type="text"
         autoComplete="off"
-        placeholder={props.placeholder ?? 'YYYY-MM-DD'}
+        placeholder={props.placeholder ?? t('workspace.dateHint')}
         value={value}
         error={props.error}
         disabled={props.disabled}

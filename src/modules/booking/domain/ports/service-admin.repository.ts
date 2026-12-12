@@ -57,6 +57,53 @@ export interface ServiceChange {
   readonly now: Instant;
 }
 
+/** Adoptable services from other locations, bounded by `isTruncated`. */
+export interface AdoptableServiceListing {
+  readonly services: readonly AdoptableService[];
+  readonly isTruncated: boolean;
+}
+
+/** One service's summary fields for name listings and pickers. */
+export interface ServiceNameSummary {
+  readonly id: BookableServiceId;
+  readonly name: string;
+  readonly category: string | null;
+  /** The shared definition is switched on. */
+  readonly isActive: boolean;
+}
+
+/** Bounded list of website service names. */
+export interface ServiceNameListing {
+  readonly services: readonly ServiceNameSummary[];
+  readonly isTruncated: boolean;
+}
+
+/** Bounded list of distinct service categories already in use. */
+export interface ServiceCategoryListing {
+  readonly categories: readonly string[];
+  readonly isTruncated: boolean;
+}
+
+/** Per-resource service usage counts, bounded by `isTruncated`. */
+export interface ResourceUseCounts {
+  readonly counts: ReadonlyMap<string, number>;
+  readonly isTruncated: boolean;
+}
+
+/** Input for creating a new service and enabling it at its initial location. */
+export interface CreateServiceRecord {
+  readonly service: NewService;
+  readonly locationId: BookingLocationId;
+  readonly setting: Omit<ServiceLocationSetting, 'locationId'>;
+}
+
+/** Input for enabling an existing service at an additional location. */
+export interface EnableServiceRequest {
+  readonly serviceId: BookableServiceId;
+  readonly setting: ServiceLocationSetting;
+  readonly now: Instant;
+}
+
 export type ServiceWriteError = ConflictAppError | NotFoundAppError | InfrastructureAppError;
 
 /** Stores what the manager defines: the services of a website and where each is switched on. */
@@ -77,10 +124,7 @@ export interface ServiceAdminRepository {
     scope: BookingScope,
     locationId: BookingLocationId | null,
     limit: number,
-  ): AppResultAsync<
-    { readonly services: readonly AdoptableService[]; readonly isTruncated: boolean },
-    InfrastructureAppError
-  >;
+  ): AppResultAsync<AdoptableServiceListing, InfrastructureAppError>;
 
   findById(
     scope: BookingScope,
@@ -91,57 +135,31 @@ export interface ServiceAdminRepository {
   listNames(
     scope: BookingScope,
     limit: number,
-  ): AppResultAsync<
-    {
-      readonly services: ReadonlyArray<{
-        readonly id: BookableServiceId;
-        readonly name: string;
-        readonly category: string | null;
-        /** The shared definition is switched on. */
-        readonly isActive: boolean;
-      }>;
-      readonly isTruncated: boolean;
-    },
-    InfrastructureAppError
-  >;
+  ): AppResultAsync<ServiceNameListing, InfrastructureAppError>;
 
   /** The categories already in use on the website: what a form offers to choose from. */
   listCategories(
     scope: BookingScope,
     limit: number,
-  ): AppResultAsync<
-    { readonly categories: readonly string[]; readonly isTruncated: boolean },
-    InfrastructureAppError
-  >;
+  ): AppResultAsync<ServiceCategoryListing, InfrastructureAppError>;
 
   /** For each resource, how many services use it somewhere (required or optional). */
   countResourceUse(
     scope: BookingScope,
     limit: number,
-  ): AppResultAsync<
-    { readonly counts: ReadonlyMap<string, number>; readonly isTruncated: boolean },
-    InfrastructureAppError
-  >;
+  ): AppResultAsync<ResourceUseCounts, InfrastructureAppError>;
 
   /** A new service and its part at `locationId`, in one transaction. */
   create(
     scope: BookingScope,
-    created: {
-      readonly service: NewService;
-      readonly locationId: BookingLocationId;
-      readonly setting: Omit<ServiceLocationSetting, 'locationId'>;
-    },
+    created: CreateServiceRecord,
     now: Instant,
   ): AppResultAsync<StoredService, InfrastructureAppError>;
 
   /** Switches an existing service on at a location; `booking.service_already_offered` when it already is. */
   enable(
     scope: BookingScope,
-    request: {
-      readonly serviceId: BookableServiceId;
-      readonly setting: ServiceLocationSetting;
-      readonly now: Instant;
-    },
+    request: EnableServiceRequest,
   ): AppResultAsync<StoredService, ServiceWriteError>;
 
   /**

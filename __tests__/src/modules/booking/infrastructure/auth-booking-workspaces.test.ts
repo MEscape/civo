@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { authBookingWorkspaces } from '@modules/booking/infrastructure/access/auth-booking-workspaces';
+import { createAuthBookingWorkspaces } from '@modules/booking/infrastructure/access/auth-booking-workspaces';
 
 import { errAsync, okAsync } from '@lib/result';
 
 const mocks = vi.hoisted(() => ({ execute: vi.fn() }));
 
-vi.mock('@modules/auth', () => ({
-  getAuthQueries: () => ({ listAccessibleWebsites: { execute: mocks.execute } }),
+const authBookingWorkspaces = createAuthBookingWorkspaces(() => ({
+  listAccessibleWebsites: { execute: mocks.execute },
 }));
 
 const site = (id: string, name: string) => ({ id, name });

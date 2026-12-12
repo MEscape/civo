@@ -33,7 +33,7 @@ export function TimeField({ label, onValueChange, value, ...inputProps }: TimeFi
         type="text"
         inputMode="numeric"
         autoComplete="off"
-        placeholder="HH:mm"
+        placeholder={t('workspace.timeHint')}
         value={value}
         className="min-w-0 tabular-nums"
         onChange={(event) => {

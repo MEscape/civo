@@ -1822,6 +1822,7 @@
       "lowerBound": "Mindestens diese Anzahl; die Liste ist unvollständig.",
       "openCalendar": "Kalender für {field} öffnen",
       "dateHint": "JJJJ-MM-TT",
+      "timeHint": "HH:MM",
       "hoursHint": "Klicken Sie auf einen Balken, um eine Zeit zu öffnen, ziehen Sie ihn zum Verschieben, die Ränder zum Anpassen. Pfeiltasten ändern um 15 Minuten, mit Umschalt um eine Stunde.",
       "facts": {
         "locations": "Wo Termine stattfinden",
