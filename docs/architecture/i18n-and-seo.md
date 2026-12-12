@@ -130,7 +130,7 @@ sequenceDiagram
 - **Catalog**: `loadRequestMessages` returns a fresh catalog per call outside production. In production it memoises a `Promise<MessageCatalog>` per locale in the module-level `catalogCache`; a failed load is evicted so the next request retries. Non-default locales are `deepMerge`d over the English catalog in production only, so a missing key falls back to English text instead of a raw key.
 - **Type safety**: `MessageCatalog` is `typeof enMessages`. `de.ts` uses `satisfies TranslationSchema<MessageCatalog>`, and `src/types/next-intl.d.ts` augments next-intl's `AppConfig` with `Locale` and `Messages`, so keys are statically checked.
 - **Client payload**: `I18nProvider` serialises only `pick(messages, unique(['app', ...namespaces]))` to the browser, never the full catalog (rule: only needed namespaces).
-- **Formatting**: `createAppFormatters(locale, timeZone)` delegates to `formatDate`, `formatDateTime`, `formatRelativeTime`, `formatNumber`, `formatPercent`, `formatMoney`, `formatBytes` in `@lib/utils`. The client hook memoises by locale and time zone.
+- **Formatting**: `createAppFormatters(locale, timeZone)` delegates to `formatDate`, `formatCalendarDate`, `formatDateTime`, `formatRelativeTime`, `formatNumber`, `formatPercent`, `formatMoney`, `formatBytes` in `@lib/utils`. The client hook memoises by locale and time zone.
 - **Mail**: `src/lib/mail/mail-locale.ts` reuses `getLocale()` and `parseLocale` to pick an email language, falling back to the default outside a request (see [mail](./mail.md)).
 
 ## 6. Business Rules and Invariants
@@ -138,7 +138,7 @@ sequenceDiagram
 - `en` is the schema source and default; every other locale must have identical keys. This is enforced at compile time by `satisfies TranslationSchema<...>` and by the `i18n:check` script (see section 9 for its status).
 - Modules own one namespace each; catalogs are assembled without merging namespaces (`locales/*.ts`).
 - URLs always carry the locale prefix (`localePrefix: 'always'`); paths passed to `@lib/seo` are locale-free and start with `/`.
-- Platform pages use `buildLocalizedMetadata`: canonical is the page's own localized path, `alternates.languages` lists every locale plus lowercase `x-default` (the default locale), and Open Graph gets `locale` and `alternateLocale`.
+- Platform pages (including `/cookies` canonicalizing to `/cookie-policy`) and bilingual tenant legal disclosure routes (`/s/[siteSlug]/{privacy,legal-notice,accessibility,cookie-policy,terms}`) use `buildLocalizedMetadata` (tenant legal pages keep `{ absolute }` titles and tenant `siteName`): canonical is the page's own localized path, `alternates.languages` lists every locale plus lowercase `x-default` (the default locale), and `src/app/sitemap.ts` emits matching `alternates.languages` entries.
 - Untranslated customer content uses `buildContentMetadata`: one canonical URL in the default locale, no language alternates, absolute title, and the site name as brand.
 - Private pages (behind sign-in or single-use links) use `buildPrivateMetadata`: title plus `robots: { index: false, follow: false }` and nothing else. The lint rule `architecture/metadata-conventions` requires every `page.tsx` to export `metadata`/`generateMetadata` built with one of the three builders (or an explicit `robots: { index: false }`) and forbids hand-built `canonical`.
 - `toLocalizedPath` strips a trailing slash, so `('de', '/')` yields `/de`.

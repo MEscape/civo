@@ -16,6 +16,18 @@
 - renderFrozenPage should it live in page?
 - status page for what is up and what down
 
+- look cross module calls
+- find dead conditions and std values that dont make sense if there is actual impl. because this are in future places where errors could be. one definition not std and yk
+- remove all legacy code you find we have had never an release or db rollout yet
+- every module every brand id make consistent with uuid and its isUuid
+- legal-profile-vaidators.ts i think we can adapt this style to other modules or am i wrong
+
+**TODO: Simplify Application Layer Orchestration**
+
+Review deeply nested `andThen()`, `andThenAsync()`, and `combineAsync()` chains across the codebase. Improve readability by reducing unnecessary nesting and flattening execution flows where possible. Keep orchestration straightforward, maintain consistent patterns with existing modules, and avoid introducing unnecessary abstractions or helper functions.
+
+**Goal:** Reduce cognitive complexity while preserving existing behavior and the Ponytail-style implementation philosophy.
+
 map:
 
 - onboarding checklist

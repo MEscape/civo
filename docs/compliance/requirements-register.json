@@ -1,0 +1,168 @@
+[
+  {
+    "id": "REQ-GDPR-001",
+    "framework": "GDPR Art. 5(1)(c), Art. 25",
+    "title": "Default-off non-essential telemetry & privacy by default",
+    "control": "All optional analytics, session replay, and third-party map environment flags parse to boolean false unless explicitly enabled at deployment.",
+    "evidencePaths": [
+      "src/lib/config/public-env-schema.ts",
+      "src/lib/privacy/consent.ts",
+      "__tests__/src/lib/config/env.test.ts"
+    ],
+    "status": "IMPLEMENTED",
+    "ownerRole": "Engineering / Platform Owner",
+    "residualRisk": "LOW",
+    "releaseBlocker": false
+  },
+  {
+    "id": "REQ-GDPR-002",
+    "framework": "GDPR Art. 6(1)(a), Art. 7, TDDDG § 25(1)",
+    "title": "Balanced opt-in consent and one-action withdrawal",
+    "control": "CookieConsentBanner presents equal Reject/Accept buttons and CookieConsentPreferencesManager supports granular category saving and withdrawal without pre-ticked optional categories.",
+    "evidencePaths": [
+      "src/lib/privacy/consent.ts",
+      "src/hooks/use-cookie-consent.ts",
+      "src/components/shared/cookie-consent.client.tsx",
+      "__tests__/src/components/shared/cookie-consent.test.tsx"
+    ],
+    "status": "IMPLEMENTED",
+    "ownerRole": "Engineering / DPO",
+    "residualRisk": "LOW",
+    "releaseBlocker": false
+  },
+  {
+    "id": "REQ-GDPR-003",
+    "framework": "GDPR Art. 5(1)(f), Art. 32, TDDDG § 25",
+    "title": "Strict isolation of sensitive routes from optional analytics & replay",
+    "control": "classifyRouteSensitivity denies optional analytics and session replay on auth/token flows, public citizen bookings, protected admin routes, APIs, and published tenant content unless explicitly permitted on platform legal/landing routes.",
+    "evidencePaths": [
+      "src/lib/privacy/route-sensitivity.ts",
+      "__tests__/src/lib/privacy/privacy-compliance.test.ts",
+      "eslint/config/restrictions.mjs"
+    ],
+    "status": "IMPLEMENTED",
+    "ownerRole": "Engineering",
+    "residualRisk": "LOW",
+    "releaseBlocker": false
+  },
+  {
+    "id": "REQ-GDPR-004",
+    "framework": "GDPR Art. 5(1)(c), Art. 32",
+    "title": "Telemetry and logger PII redaction",
+    "control": "Structured logger redacts credentials, tokens, headers, emails, and PII keys; @lib/privacy scrubTelemetryPayload and scrubUrlForTelemetry mask tokens, signatures, booking codes, and query strings.",
+    "evidencePaths": [
+      "src/lib/logger/redact.ts",
+      "src/lib/privacy/telemetry-scrubber.ts",
+      "__tests__/src/lib/privacy/privacy-compliance.test.ts"
+    ],
+    "status": "IMPLEMENTED",
+    "ownerRole": "Engineering",
+    "residualRisk": "LOW",
+    "releaseBlocker": false
+  },
+  {
+    "id": "REQ-GDPR-005",
+    "framework": "GDPR Arts. 13–14, Art. 28, Art. 44–49",
+    "title": "Completed operator Privacy Policy, DPAs, and Transfer Impact Assessments",
+    "control": "Dynamic @modules/legal composition generates platform & release-frozen tenant /privacy, /cookie-policy, and /terms pages from verified controller profile and component capabilities; controller sign-off and Art. 28 DPAs/TIAs are still required before go-live.",
+    "evidencePaths": [
+      "src/modules/legal/composition.ts",
+      "src/app/[locale]/(public)/privacy/page.tsx",
+      "src/app/[locale]/(public)/s/[siteSlug]/[[...path]]/page.tsx",
+      "docs/compliance/vendor-register.md"
+    ],
+    "status": "REQUIRES CONTROLLER DECISION",
+    "ownerRole": "Controller / DPO / Legal Counsel",
+    "residualRisk": "HIGH",
+    "releaseBlocker": true
+  },
+  {
+    "id": "REQ-GDPR-006",
+    "framework": "GDPR Art. 5(1)(e), Art. 17",
+    "title": "Retention enforcement & automated erasure schedules",
+    "control": "Daily automated pruning exists for bookings (startBookingRetention / BOOKING_RETENTION_DAYS) and audit events (startAuditRetention / AUDIT_RETENTION_DAYS), and auth tokens/sessions carry expiry checks; expired auth session/token batch purge, S3 orphan reconciliation, and controller validation of configured day limits remain open.",
+    "evidencePaths": [
+      "src/modules/booking/composition.ts",
+      "src/modules/audit/composition.ts",
+      "docs/compliance/retention-schedule.md"
+    ],
+    "status": "PARTIAL",
+    "ownerRole": "Platform Operations / DPO",
+    "residualRisk": "MEDIUM",
+    "releaseBlocker": true
+  },
+  {
+    "id": "REQ-GDPR-007",
+    "framework": "GDPR Art. 35, BDSG",
+    "title": "Formal DPIA execution for citizen booking and multi-tenant admin processing",
+    "control": "Pre-screening completed in dpia-screening.md; controller and DPO must review and sign formal Art. 35 DPIA before processing live citizen booking data.",
+    "evidencePaths": ["docs/compliance/dpia-screening.md"],
+    "status": "REQUIRES DPO / LEGAL REVIEW",
+    "ownerRole": "Controller / DPO",
+    "residualRisk": "HIGH",
+    "releaseBlocker": true
+  },
+  {
+    "id": "REQ-DDG-001",
+    "framework": "DDG § 5, MStV § 18",
+    "title": "Verified Impressum / provider identification",
+    "control": "Localized dynamic /legal-notice composition enforces DDG § 5 identity fields and § 18(2) MStV checks (for editorial news blocks) inside /websites/[websiteId]/legal and freezes disclosures per release; production operator must approve live controller data before publishing.",
+    "evidencePaths": [
+      "src/modules/legal/domain/models/legal-required-actions.ts",
+      "src/app/[locale]/(public)/legal-notice/page.tsx"
+    ],
+    "status": "REQUIRES CONTROLLER DECISION",
+    "ownerRole": "Controller / Legal Counsel",
+    "residualRisk": "HIGH",
+    "releaseBlocker": true
+  },
+  {
+    "id": "REQ-A11Y-001",
+    "framework": "EU Directive 2016/2102, BITV 2.0, BFSG, EN 301 549, WCAG 2.2 AA",
+    "title": "Accessible UI controls, SSR public pages, error boundaries, and accessibility statement",
+    "control": "Shared components use semantic labels, aria-invalid/aria-describedby, role=alert, role=status, focus rings, balanced CMP buttons, complete public HTML (instant=false), and dynamic /accessibility composition resolving BFSG and Land enforcement authorities; independent BITV/WCAG audit required before launch.",
+    "evidencePaths": [
+      "src/app/[locale]/(public)/accessibility/page.tsx",
+      "src/modules/legal/domain/models/legal-document-notice-a11y.ts",
+      "src/components/shared/cookie-consent.client.tsx",
+      "src/components/ui/select.tsx",
+      "src/components/shared/dialog.tsx",
+      "src/modules/booking/presentation/components/services/service-resource-row.client.tsx"
+    ],
+    "status": "PARTIAL",
+    "ownerRole": "Engineering / Accessibility Officer",
+    "residualRisk": "MEDIUM",
+    "releaseBlocker": true
+  },
+  {
+    "id": "REQ-SEC-001",
+    "framework": "GDPR Art. 32, BSI TR-03116-4, TR-02102-2",
+    "title": "Transport security, headers, CSP, rate limiting, and fail-closed production env",
+    "control": "Security headers applied globally; production config fails startup without HTTPS storage/mail/Redis URLs, auth enabled, and rate limiting enabled.",
+    "evidencePaths": [
+      "src/lib/security/content-security-policy.ts",
+      "src/lib/config/env-schema.ts",
+      "src/proxy.ts"
+    ],
+    "status": "IMPLEMENTED",
+    "ownerRole": "Engineering / Security",
+    "residualRisk": "LOW",
+    "releaseBlocker": false
+  },
+  {
+    "id": "REQ-LAND-ALL",
+    "framework": "All 16 German Länder Data Protection & Accessibility Statutes",
+    "title": "Jurisdiction-specific Land supervisory and enforcement body disclosures",
+    "control": "All 16 Länder statutes (LDSG BW..ThürDSG) and supervisory/accessibility bodies (including DE-BY BayLfD/BayLDA public-vs-private split) are resolved in code by @modules/legal and persisted per website in legal_profiles; operator must select and approve deployed Land profile before publishing.",
+    "evidencePaths": [
+      "src/modules/legal/domain/models/bundesland-registry.ts",
+      "docs/compliance/law-and-standards-matrix.md",
+      "src/app/[locale]/(public)/privacy/page.tsx",
+      "src/app/[locale]/(public)/accessibility/page.tsx"
+    ],
+    "status": "REQUIRES CONTROLLER DECISION",
+    "ownerRole": "Deploying Municipality / DPO",
+    "residualRisk": "MEDIUM",
+    "releaseBlocker": true
+  }
+]

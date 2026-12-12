@@ -350,6 +350,10 @@
 - Never render untrusted content as raw HTML. Sanitize it first if unavoidable.
 - Prefer allowlists over blocklists for security-sensitive decisions.
 - Forbid dangerouslySetInnerHTML unless content is explicitly sanitized and the use is justified inline.
+- Require explicit prior opt-in consent under TDDDG § 25 and `@lib/privacy` before storing non-essential browser state or loading optional analytics and external media; present balanced reject/accept actions and an accessible withdrawal path.
+- Never load third-party marketing/analytics trackers or session replay on `auth_account`, `citizen_booking`, `protected_admin`, `api_internal`, or municipal content routes.
+- Gate external map tiles and third-party address geocoding behind explicit operator configuration (`NEXT_PUBLIC_EXTERNAL_MAPS_ALLOWED`) and user consent (`canLoadExternalMaps`), never silent default embeds.
+- Keep statutory jurisdiction resolution, component legal obligation evaluation, and disclosure composition inside `@modules/legal`; public tenant legal routes read frozen `SnapshotLegal` embedded in published releases rather than mutable draft state.
 
 ---
 
@@ -387,6 +391,10 @@
 - Use log levels consistently: error for unexpected failures, warn for recoverable anomalies, info for significant events, debug for diagnostics.
 - Send audit events through the module's audit port with explicit event types and levels. See [../architecture/audit.md](docs/architecture/audit.md).
 - Audit entries may contain IDs, counts, and event codes, never sensitive personal data.
+- Keep optional client/server telemetry, analytics, and session-replay flags disabled (`false`) by default in `@lib/config`.
+- Scrub URLs and telemetry payloads of query tokens, session identifiers, booking codes, and PII through `@lib/privacy` before forwarding to any external telemetry sink.
+- Gate client analytics and session replay on `@lib/privacy` route-sensitivity classification (`classifyRouteSensitivity` / `allowsOptionalAnalyticsOnRoute`) and explicit prior user consent.
+- Never import telemetry or analytics SDKs directly in modules, pages, or UI components; keep integrations behind `@lib/logger` and `@lib/privacy` (docs and evidence: [`../compliance/evidence-index.md`](docs/compliance/evidence-index.md)).
 
 ---
 

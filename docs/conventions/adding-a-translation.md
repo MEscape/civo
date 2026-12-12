@@ -6,7 +6,7 @@ Generator: `npm run gen -- translation <key> "<text>" [-m <module>] [--de "<text
 
 ## Checklist
 
-1. Add a key with a stable, semantic, dot-separated name in the owning namespace: the module's `presentation/i18n/<locale>.json`, or `src/i18n/<locale>.json` for framework entry points. See [`naming.md`](../rules/naming.md).
+1. Add a key with a stable, semantic, dot-separated name in the owning namespace: the module's `presentation/i18n/<locale>.json`, or `src/i18n/messages/<locale>.json` for framework entry points. See [`naming.md`](../rules/naming.md).
 2. Add the key for every supported locale in the same change. A missing translation is a defect, not a follow-up task.
 3. Use interpolation variables instead of string concatenation. Give translators the complete sentence and its placeholders so the sentence can be adapted to each language.
 4. Use locale-aware APIs for dates, times, numbers, and currencies. Do not pre-format these values into translated strings.

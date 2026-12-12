@@ -24,6 +24,7 @@ Each document follows the same ten sections: Overview, Architecture and Layer Re
 - [Authentication and access management](./auth-access.md): invitations, sessions, website memberships, platform authority and responsive administration.
 - [Audit trail](./audit.md): event recording, authorized website scopes, auth integration, activity digests and retention.
 - [Releases](./release.md): publishing, restore, preview, component updates, neighbour adapters and release screens.
+- [Legal Platform](./legal.md): jurisdiction resolution across all 16 German Länder, component-driven compliance evaluation, bilingual disclosure composition, and frozen release legal snapshots.
 - [Builder](./builder.md): draft pages, the page editor, edit scope, revisions with compare-and-swap, and draft rendering.
 - [Component platform](./component-platform.md): the component and content catalogs, versioning, the page renderer, and published versus draft content.
 - [Booking](./booking.md): locations, services, resources and team, the visitor's journey and "my booking", website-scoped authorization, the setup guide and how release sees it.
@@ -44,4 +45,3 @@ These are repository inconsistencies, not documentation errors. They are recorde
 - Prisma contract artifacts and the saved-map migration graph are present. Applying migrations to a database remains a separate verification step; generated files alone do not establish database readiness.
 - Link to nonexistent document: `route-protection.md` (from `src/lib/README.md`, `tenant-hint.ts`).
 - Referenced but missing: `scripts/lib/server-runtime.ts`.
-- `docs/conventions/adding-a-translation.md` names `src/i18n/<locale>.json`; the catalogs are in `src/i18n/messages/<locale>.json`.

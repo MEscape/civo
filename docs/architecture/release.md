@@ -11,7 +11,8 @@ Release uses the same layers and file roles as auth, audit and website: `domain/
 - Every query and command authorizes the target website through the `ReleaseAccess` port before reading it. `AuthReleaseAccess` delegates to auth's `authorizeWebsiteAccess`, so a person who manages several websites can use any of them whichever is open.
 - Domain folders are named for the concept they hold, like booking's: `models/` (ids, the release and its snapshot), `publishing/` (what can be published, assembly, draft diff, change record, preview fidelity), `migration/` (plans, three-way merge, conflict resolution, applying, stored plans, page drafts), plus `errors/` and `ports/`.
 - Contracts are one file per kind and subject: `release-views`, `publication-views`, `snapshot-views`, `preview-views`, `usage-views`, `migration-views`, `screen-views` (the `ReleaseReaders` the screens read with), `release-inputs`, `migration-inputs` and `release-constraints` (the domain constants presentation may read).
-- `infrastructure/source/` holds the adapters to neighbouring modules (builder pages, data sources, website, component platform); `infrastructure/prisma/` holds repositories, which publish and activate under an advisory lock and retry transient failures.
+- `infrastructure/source/` holds the adapters to neighbouring modules (builder pages, data sources, website, component platform, legal snapshots); `infrastructure/prisma/` holds repositories, which publish and activate under an advisory lock and retry transient failures.
+- Legal disclosures are frozen per release: `PublishRelease` invokes `LegalSnapshotSource` (`LegalModuleSource` -> `@modules/legal` `BuildLegalReleaseSnapshot`) and stores opaque `SnapshotLegalConfig` JSON inside `WebsiteRelease.snapshot.legal` so draft builder edits never alter published statutory pages early.
 - Booking is a neighbour that a release does not freeze: a page's booking block carries only its props (`serviceId`, `category`), which the snapshot keeps with the page, while services, locations, opening hours and bookings are read live when a visitor looks (see [booking.md](./booking.md#10-extension-points-and-constraints)). A service switched off after a release was published is simply no longer offered; restoring an older release restores the block's props, not the booking setup.
 - Bounded reads report truncation in their contract (`listPublishedDependencies`).
 
@@ -33,6 +34,7 @@ flowchart LR
   Publish --> MapPort[MapSource port -> map]
   Publish --> WebPort[WebsiteSource port -> website]
   Publish --> CompPort[ComponentCatalog port -> platform]
+  Publish --> LegalPort[LegalSnapshotSource port -> legal]
   Repos --> DB[(Prisma application database)]
 ```
 
