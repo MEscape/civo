@@ -12,7 +12,10 @@ import { useTranslations } from '@i18n/client';
 import { signOutAction } from '../../actions/sign-out-action';
 import { authRoutes } from '../../routes';
 
-export function SignOutButton(props: Pick<ButtonProps, 'variant' | 'className'>) {
+export function SignOutButton({
+  onClick,
+  ...props
+}: Pick<ButtonProps, 'variant' | 'className' | 'onClick'>) {
   const t = useTranslations('auth');
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -46,7 +49,13 @@ export function SignOutButton(props: Pick<ButtonProps, 'variant' | 'className'>)
       aria-busy={isPending}
       // Ends the visit, so a page with unsaved work asks first (`useUnsavedNavigationGuard`).
       data-navigation-guard-leaves=""
-      onClick={handleClick}
+      onClick={(event) => {
+        onClick?.(event);
+        if (event.defaultPrevented) {
+          return;
+        }
+        handleClick();
+      }}
     >
       {hasFailed ? <span role="alert">{t('signOut.failed')}</span> : label}
     </Button>

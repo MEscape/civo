@@ -52,7 +52,7 @@ export function AccountMenu({ profile }: { readonly profile: ProfileView }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           asChild
-          onSelect={(event) => {
+          onSelect={(event: Event) => {
             event.preventDefault();
           }}
         >
