@@ -1,0 +1,536 @@
+{
+  "legal": {
+    "errors": {
+      "invalidInput": "Check the highlighted fields in the legal profile.",
+      "forbidden": "You do not have permission to update legal settings for this website.",
+      "infrastructure": "Legal compliance data could not be loaded or saved right now.",
+      "rateLimited": "Too many legal profile updates in a short period. Try again shortly.",
+      "unexpected": "An unexpected error occurred while processing legal settings."
+    },
+    "validation": {
+      "websiteIdInvalid": "Invalid website identifier.",
+      "organizationRequired": "Enter the controller or public authority organization name.",
+      "addressIncomplete": "Provide a complete street address, postal code, and city.",
+      "contactInvalid": "Provide a valid telephone contact number.",
+      "emailInvalid": "Enter a valid email address.",
+      "urlInvalid": "Enter a valid http:// or https:// URL.",
+      "dateInvalid": "Use the ISO date format YYYY-MM-DD.",
+      "processorInvalid": "Provide a valid subprocessor name.",
+      "valueTooLong": "The entered text exceeds the maximum allowed length."
+    },
+    "options": {
+      "countries": {
+        "DE": "Germany (DDG, TDDDG, MStV, BITV 2.0 / BFSG & State Law)"
+      },
+      "countryNames": {
+        "DE": "Germany"
+      },
+      "bundeslaender": {
+        "DE-BW": "Baden-Württemberg",
+        "DE-BY": "Bavaria",
+        "DE-BE": "Berlin",
+        "DE-BB": "Brandenburg",
+        "DE-HB": "Bremen",
+        "DE-HH": "Hamburg",
+        "DE-HE": "Hesse",
+        "DE-MV": "Mecklenburg-Western Pomerania",
+        "DE-NI": "Lower Saxony",
+        "DE-NW": "North Rhine-Westphalia",
+        "DE-RP": "Rhineland-Palatinate",
+        "DE-SL": "Saarland",
+        "DE-SN": "Saxony",
+        "DE-ST": "Saxony-Anhalt",
+        "DE-SH": "Schleswig-Holstein",
+        "DE-TH": "Thuringia"
+      },
+      "entityKinds": {
+        "public_body": "Public Body / Municipality (Art. 6(1)(e) GDPR + state authority)",
+        "private_organization": "Private Organization / Company (Art. 6(1)(b)/(f) GDPR + BFSG)"
+      },
+      "accessibilityStatuses": {
+        "fully_compliant": "Fully compliant",
+        "partially_compliant": "Partially compliant",
+        "non_compliant": "Non-compliant"
+      },
+      "accessibilityMethods": {
+        "self_assessment": "Self-assessment",
+        "third_party_assessment": "Third-party assessment",
+        "bitv_test": "Official BIK BITV / WCAG audit"
+      }
+    },
+    "consent": {
+      "categories": {
+        "essential": "Strictly Necessary",
+        "external_maps": "External Map Services",
+        "analytics": "Audience Analytics",
+        "telemetry_replay": "Session Replay Diagnostics",
+        "marketing": "Marketing & Third-Party Pixels"
+      },
+      "defaultProviders": {
+        "essential": "Civo Platform (Session, Consent State, Locale)",
+        "external_maps": "External Map Tile Provider",
+        "analytics": "Configured Analytics Provider",
+        "telemetry_replay": "Error & Session Replay",
+        "marketing": "Marketing / Embedded Tracking"
+      }
+    },
+    "capabilities": {
+      "citizen_booking_form": {
+        "label": "Online Appointment Booking Form",
+        "summary": "Processing of name, email address, and selected appointment slot to conduct online appointment booking.",
+        "basisPublic": "Art. 6(1)(e), (3) GDPR in conjunction with state data protection law",
+        "basisPrivate": "Art. 6(1)(b) GDPR (appointment initiation / contract performance)"
+      },
+      "transactional_email_notifications": {
+        "label": "Transactional Booking Notifications",
+        "summary": "Delivery of strictly necessary confirmation, update, and cancellation emails for booked appointments.",
+        "basisPublic": "Art. 6(1)(e) GDPR (necessary transactional communication)",
+        "basisPrivate": "Art. 6(1)(b) GDPR (booking confirmations and cancellations)"
+      },
+      "citizen_data_retention": {
+        "label": "Booking Data Retention Schedule",
+        "summary": "Time-bounded storage and automated erasure of completed booking records upon expiration of the configured retention period.",
+        "basisPublic": "Art. 6(1)(c), (e) and Art. 5(1)(e) GDPR (storage limitation)",
+        "basisPrivate": "Art. 6(1)(c) GDPR and statutory commercial/tax retention duties"
+      },
+      "bfsg_electronic_booking": {
+        "label": "Accessible Electronic Service Flow (BFSG / BITV)",
+        "summary": "Accessible online appointment service design including mandatory enforcement and conciliation body disclosures.",
+        "basisPublic": "Federal BGG / BITV 2.0 and applicable state accessibility statutes",
+        "basisPrivate": "BFSG & BFSGV (German Accessibility Strengthening Act for consumer e-commerce bookings)"
+      },
+      "external_map_tiles": {
+        "label": "External Interactive Map Tiles",
+        "summary": "When external map tiles are enabled, browser connection metadata is sent to Mapbox; otherwise a first-party local map overview renders without third-party calls.",
+        "basisPublic": "Art. 6(1)(a) GDPR and Section 25(1) TDDDG (opt-in consent)",
+        "basisPrivate": "Art. 6(1)(a) GDPR and Section 25(1) TDDDG (opt-in consent)"
+      },
+      "third_party_geolocation": {
+        "label": "External Geolocation & Map API",
+        "summary": "Transmission of IP address, viewport bounds, and geocoding queries to external map servers only after explicit user consent.",
+        "basisPublic": "Art. 6(1)(a) GDPR in conjunction with Section 25(1) TDDDG",
+        "basisPrivate": "Art. 6(1)(a) GDPR in conjunction with Section 25(1) TDDDG"
+      },
+      "live_telemetry_feed": {
+        "label": "Live Occupancy & Status Feed",
+        "summary": "Server-fetched live operational status and occupancy indicators without user-identifying tracking cookies.",
+        "basisPublic": "Art. 6(1)(e) GDPR (public real-time operational status)",
+        "basisPrivate": "Art. 6(1)(f) GDPR (legitimate interest in operational availability status)"
+      },
+      "editorial_press_mstv": {
+        "label": "Editorial News & Press Blocks (MStV)",
+        "summary": "Journalistic/editorial news blocks require naming a natural person responsible for content with a service address under Section 18(2) MStV.",
+        "basisPublic": "Section 18(2) MStV (named natural editorial lead with physical address)",
+        "basisPrivate": "Section 18(2) MStV (named natural editorial lead with physical address)"
+      },
+      "employee_contact_directory": {
+        "label": "Department & Contact Directory",
+        "summary": "Publication of official department and point-of-contact details for public and customer inquiries.",
+        "basisPublic": "Art. 6(1)(e) GDPR in conjunction with civil-service contact disclosure",
+        "basisPrivate": "Art. 6(1)(f) GDPR and Section 26 BDSG"
+      },
+      "external_media_load": {
+        "label": "External Hero Image Delivery",
+        "summary": "Delivery of externally hosted hero images requiring transmission of browser request metadata to the external host.",
+        "basisPublic": "Art. 6(1)(e) GDPR (public information delivery)",
+        "basisPrivate": "Art. 6(1)(f) GDPR (embedded media delivery)"
+      },
+      "external_links_notice": {
+        "label": "Outbound External Hyperlinks",
+        "summary": "Outbound hyperlinks direct visitors to external websites whose respective operators act as independent controllers.",
+        "basisPublic": "DDG / external target site notice (separate controller upon click)",
+        "basisPrivate": "DDG / notice on independent data controllers of external links"
+      },
+      "open_data_attribution": {
+        "label": "Open Data & Provenance Attribution",
+        "summary": "Publication of structured municipal and Open Data datasets with source provenance and license notices.",
+        "basisPublic": "Art. 6(1)(e) GDPR and statutory Open Data provenance attribution",
+        "basisPrivate": "Art. 6(1)(f) GDPR and applicable dataset attribution licenses"
+      },
+      "public_officials_directory": {
+        "label": "Elected Officials & Council Directory",
+        "summary": "Publication of official council, committee, and municipal mandate holder information for public transparency.",
+        "basisPublic": "Art. 6(1)(e) GDPR in conjunction with municipal constitution and public-mandate disclosure laws",
+        "basisPrivate": "Art. 6(1)(f) GDPR (publicly disclosed representative roles)"
+      }
+    },
+    "transfers": {
+      "mapbox_tiles": "Mapbox Inc. (USA) — EU-US Data Privacy Framework / SCCs",
+      "external_media": "External media origin receives HTTP request headers (IP address)"
+    },
+    "infrastructure": {
+      "defaults": {
+        "hostingProvider": "Configured Application Server (Container / Node.js runtime)",
+        "hostingRegion": "Configured Deployment Region",
+        "hostingCountry": "DE / EU",
+        "hostingSafeguards": "Art. 28 GDPR Data Processing Agreement (DPA) & TLS transport encryption",
+        "cdnProvider": "Configured Reverse Proxy / Edge Perimeter",
+        "cdnRegion": "Configured Perimeter",
+        "cdnSafeguards": "TLS encryption & contractual data processing safeguards",
+        "databaseProvider": "PostgreSQL",
+        "databaseRegion": "Configured Database Region",
+        "storageProvider": "S3-Compatible Object Storage",
+        "storageRegion": "Configured Storage Region",
+        "redisProvider": "Rate-Limit Store (HMAC-hashed counters)",
+        "redisRegion": "Configured Cache Region",
+        "mailProviderName": "Transactional Email Service",
+        "mailRegion": "Configured Mail Region"
+      }
+    },
+    "documents": {
+      "title": "Composed Legal Notices",
+      "description": "Live preview derived from your jurisdiction, supervisory bodies, runtime infrastructure, and active site components.",
+      "scopeLabel": "Regulatory scope",
+      "kinds": {
+        "privacy": "Privacy Policy",
+        "legalNotice": "Legal Notice",
+        "accessibility": "Accessibility Statement",
+        "cookiePolicy": "Cookie & Storage Policy",
+        "terms": "Terms of Use"
+      },
+      "units": {
+        "days": "{count, plural, one {# day} other {# days}}",
+        "hours": "{count, plural, one {# hour} other {# hours}}"
+      },
+      "privacy": {
+        "title": "Privacy Policy — {organization}",
+        "summary": "Dynamically composed from active website configuration, entity status, jurisdiction, and published page components.",
+        "controller": {
+          "heading": "1. Data Controller (Art. 13(1)(a) GDPR)",
+          "addressLine": "{organization}{legalFormPart}{addressPart}",
+          "legalFormPart": " ({legalForm})",
+          "contactLine": "Represented by: {representatives} · Email: {email} · Phone: {phone}"
+        },
+        "dpo": {
+          "heading": "2. Data Protection Officer (Art. 13(1)(b), Art. 37 GDPR)",
+          "defaultName": "Data Protection Officer",
+          "addressPart": ", {address}",
+          "emailPart": " · Email: {email}",
+          "phonePart": " · Phone: {phone}",
+          "contactLine": "{name}{addressPart}{emailPart}{phonePart}",
+          "fallback": "Where no separate DPO contact is specified, please direct privacy inquiries to the controller named above."
+        },
+        "basis": {
+          "heading": "3. Lawful Bases & Competent Supervisory Authority",
+          "publicBodyLawCitation": "{section} in conjunction with Art. 6(1)(e), (3) GDPR",
+          "publicBodyGenericCitation": "Art. 6(1)(e), (3) GDPR and applicable national public-task law",
+          "publicBody": "As a public authority performing public tasks, processing relies on {citation}. Legitimate interest under Art. 6(1)(f) GDPR does not apply to public-task processing (Art. 6(1) subpara. 2 GDPR).",
+          "privateOrg": "As a private organization, processing relies on Art. 6(1)(a) (consent), (b) (contract/booking), (c) (legal obligation), or (f) GDPR (legitimate operational security interest).",
+          "notePart": " · Note: {note}",
+          "authorityLine": "Competent Supervisory Authority (Art. 77 GDPR): {name} ({shortName}), {address}, Email: {email}, Web: {url}{notePart}"
+        },
+        "infra": {
+          "heading": "4. Hosting, Server Locations, Subprocessors & Technical Security",
+          "hostingLogs": "Application Hosting & Server Logs: This website is hosted on {provider} (region: {region}, country: {country}). Technical TLS connection data and {auditDays}-day security logs are processed for reliable delivery and abuse defense ({safeguards}).",
+          "cdn": "Edge Network, CDN & WAF: Traffic transits {provider} ({region}; safeguards: {safeguards}).",
+          "databaseStorage": "Database & Object Storage: Structured site and booking records reside in {databaseProvider} (region: {databaseRegion}); uploaded assets are served from {storageProvider} (region: {storageRegion}).",
+          "redisMail": "Abuse Prevention (Rate Limiting) & Email Dispatch: Request throttling uses {redisProvider} ({redisRegion}) storing HMAC-hashed counters without cleartext IP retention. System and booking emails are dispatched via {mailProvider} (region: {mailRegion}).",
+          "subprocessors": "Subprocessing & International Transfers (GDPR Art. 28, 44–49): External infrastructure vendors operate under Art. 28 GDPR Data Processing Agreements and, where any third-country access can occur, Art. 45 GDPR adequacy (EU-US Data Privacy Framework) and/or EU Standard Contractual Clauses (Art. 46 GDPR)."
+        },
+        "components": {
+          "heading": "5. Active Website Component & Feature Disclosures",
+          "entry": "{summary} (Lawful basis: {basis}; Pages: {pages})",
+          "entryWithTransfer": "{summary} (Lawful basis: {basis}; Pages: {pages} · Third-country transfer: {transfer})"
+        },
+        "retention": {
+          "heading": "6. Storage Duration & Erasure Schedules",
+          "bookings": "Citizen booking records are retained for at most {days} days after appointment completion and then automatically purged unless statutory retention applies.",
+          "auditAndSessions": "Security audit logs follow a {auditDays}-day retention window. Authenticated editor/admin sessions remain valid for at most {sessionDuration} and expire immediately upon sign-out."
+        },
+        "optional": {
+          "heading": "7. Optional Services & Additional Processors",
+          "analytics": "Analytics ({provider}): Activated strictly upon opt-in consent ({law}).",
+          "analyticsDefaultProvider": "configured provider",
+          "sessionReplay": "Session replay diagnostics: Enabled strictly after explicit opt-in consent with sensitive field masking.",
+          "marketingPixels": "Marketing & third-party pixels: Blocked until explicit consent is granted in the consent banner.",
+          "processor": "{name}{countryPart}{purposePart}{basisPart}{safeguardsPart}",
+          "consentLaws": {
+            "DE": "Section 25(1) TDDDG and Art. 6(1)(a) GDPR"
+          }
+        },
+        "rights": {
+          "heading": "8. Data Subject Rights (GDPR Art. 15–22, 7(3), 77)",
+          "gdprRights": "You have the right of access (Art. 15 GDPR), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), and data portability (Art. 20 GDPR).",
+          "objection": "Separate Notice on the Right to Object (Art. 21(4) GDPR): Where processing relies on Art. 6(1)(e) (public task) or Art. 6(1)(f) GDPR (legitimate interests), you have the right to object at any time on grounds relating to your particular situation.",
+          "withdrawalComplaint": "Withdrawal & Complaint: Consent given under {law} may be withdrawn at any time for the future via Cookie Settings (Art. 7(3) GDPR). You also have the right to lodge a complaint with {shortName} ({url}) (Art. 77 GDPR).",
+          "provisionAutomated": "Provision Obligation & Automated Decisions (Art. 13(2)(e)–(f) GDPR): Informational browsing does not require supplying personal data beyond technical connection metadata; required fields on forms or booking flows are needed to process your request. No automated individual decision-making or profiling within the meaning of Art. 22 GDPR takes place."
+        }
+      },
+      "legalNotice": {
+        "title": "Legal Notice (Impressum) — {organization}",
+        "representative": "Authorized legal representative(s): {representatives}",
+        "contact": "Email: {email} · Phone: {phone}{faxPart}",
+        "faxPart": " · Fax: {fax}",
+        "web": "Web: {url}",
+        "registers": {
+          "court": "Register Court: {value}",
+          "number": "Registration No.: {value}",
+          "vat": "VAT ID: {value}",
+          "supervisory": "Supervisory Authority: {value}"
+        },
+        "mstv": {
+          "entry": "{name}, {address}",
+          "fallback": "Name and service address of the natural person responsible under Section 18(2) MStV must be completed in the legal profile."
+        },
+        "dispute": {
+          "heading": "5. Dispute Resolution, Copyright & Liability",
+          "odr": "Notice under Regulation (EU) 2024/3228: The former European Online Dispute Resolution (ODR) platform was permanently discontinued effective 20 July 2025."
+        },
+        "countries": {
+          "DE": {
+            "scopeLabel": "DDG §§ 5, 6 · MStV § 18 Abs. 2 · Reg. (EU) 2024/3228",
+            "summary": "Mandatory statutory provider disclosures under German DDG §§ 5–6, MStV § 18(2), and applicable EU/federal law.",
+            "providerHeading": "1. Service Provider Identification (Section 5 DDG)",
+            "contactHeading": "2. Direct Contact Details (Section 5(1) No. 2 DDG)",
+            "registerHeading": "3. Register, VAT ID & Oversight (Section 5(1) Nos. 3–6 DDG)",
+            "editorialHeading": "4. Editorial Content Lead (Section 18(2) MStV)",
+            "disputePublic": "As a public-law entity, this operator does not participate in consumer arbitration boards under VSBG; official liability is governed by § 839 BGB and Art. 34 GG, and copyright exemptions follow §§ 5, 53, 62, 63 UrhG.",
+            "disputePrivate": "Notice under Section 36 VSBG: Unless mandatory statutory arbitration applies, we are neither willing nor obliged to participate in dispute resolution proceedings before a consumer arbitration board."
+          }
+        }
+      },
+      "accessibility": {
+        "title": "Accessibility Statement — {organization}",
+        "statusLabels": {
+          "fully_compliant": "fully compliant",
+          "partially_compliant": "partially compliant",
+          "non_compliant": "non-compliant"
+        },
+        "countries": {
+          "DE": {
+            "summary": "Accessibility statement under EU Directive 2016/2102, Implementing Decision (EU) 2018/1523, German BITV 2.0 / state law, and BFSG.",
+            "defaultScopeAct": "BITV 2.0 / WCAG 2.1 AA",
+            "statementWithAct": "This website is {status} with WCAG 2.1 Level AA, German BITV 2.0, and {act}.",
+            "statement": "This website is {status} with WCAG 2.1 Level AA and German BITV 2.0."
+          }
+        },
+        "status": {
+          "heading": "1. Compliance Status",
+          "assessment": "Assessment method: {method}{statementDatePart}{reviewDatePart}",
+          "statementDatePart": " · Statement date: {date}",
+          "reviewDatePart": " · Last review: {date}"
+        },
+        "barriers": {
+          "heading": "2. Non-Accessible Content",
+          "defaultNotice": "No additional inaccessible exceptions are currently listed beyond the status declared above; reported barriers are remediated continuously."
+        },
+        "feedback": {
+          "heading": "3. Feedback & Barrier Reporting Contact",
+          "emailPart": "Email: {value}",
+          "phonePart": "Phone: {value}",
+          "urlPart": "Form: {value}"
+        },
+        "enforcement": {
+          "heading": "4. Enforcement, Conciliation & Market Surveillance",
+          "enforcementBody": "Competent Enforcement / Monitoring Body: {name} ({shortName}), {address}, Email: {email}, Web: {url}.",
+          "conciliationBody": "Conciliation Body (BGG / BFSG): {name}, {address}, Email: {email}, Web: {url}.",
+          "bfsgAuthority": "BFSG Market Surveillance Authority (applicable to private online booking): {name}, {address}, Email: {email}."
+        }
+      },
+      "cookiePolicy": {
+        "title": "Cookie & Consent Policy — {organization}",
+        "countries": {
+          "DE": {
+            "scopeLabel": "TDDDG § 25 · Config {hash}",
+            "summary": "Derived dynamically from active website components and configured consent controls (Section 25 TDDDG).",
+            "frameworkHeading": "1. Legal Framework (TDDDG § 25, GDPR Art. 6, DSA Art. 25)",
+            "frameworkOverview": "Storing or reading information on your terminal device is strictly limited to technically necessary mechanisms under Section 25(2) No. 2 TDDDG or operates exclusively after your explicit, voluntary opt-in consent under Section 25(1) TDDDG and Art. 6(1)(a) GDPR.",
+            "essentialHeading": "2. Strictly Necessary Cookies & Storage (Section 25(2) TDDDG)",
+            "essentialLaw": "Section 25(2) No. 2 TDDDG",
+            "withdrawalLaw": "Art. 7(3) GDPR",
+            "optionalHeading": "3. Optional Categories & Third-Party Services (Section 25(1) TDDDG)"
+          }
+        },
+        "framework": {
+          "darkPatterns": "Accepting and rejecting optional technologies carry equal visual prominence without dark patterns (Art. 25 DSA / regulatory consent guidance)."
+        },
+        "essential": {
+          "consentStorage": "• civo_privacy_consent_v1 (browser localStorage, scoped per site where configured): Stores your consent categories (necessary, analytics, externalMedia, telemetryReplay, marketing), decision source, timestamp, and policy version hash ({hash}) without tracking identifiers.",
+          "sessionAndLocale": "• Locale, security, and authenticated session cookies (e.g. better-auth.session_token, signed-in editors/administrators only): Strictly necessary for CSRF protection, session security, and language routing ({law}).",
+          "withdrawal": "• Withdrawal: You may adjust or withdraw your optional consent choices at any time for the future via “Cookie Settings” in the footer or on this page ({law})."
+        },
+        "optional": {
+          "categoryEntry": "{category}: {providers} — blocked by default; activated only after explicit consent and revocable at any time ({law}).",
+          "noneActive": "No optional analytics, session replay, marketing pixel, or external map technologies are currently active on this website."
+        }
+      },
+      "terms": {
+        "title": "Terms of Use — {organization}",
+        "summary": "Usage, appointment-booking, and Open Data terms tailored to operator entity status and active site features.",
+        "scopePublic": "Public Service Terms",
+        "countries": {
+          "DE": {
+            "scopePrivate": "BGB §§ 305–312k",
+            "privateOrg": "Use of the online services operated by {organization} is governed by these terms in accordance with German civil contract law (Sections 305 et seq. BGB)."
+          }
+        },
+        "scope": {
+          "heading": "1. Scope & Legal Nature of Use",
+          "publicBody": "This digital public-service portal is provided by {organization} as part of its statutory civic information and municipal service mandate."
+        },
+        "booking": {
+          "heading": "2. Online Appointment Booking & Cancellations",
+          "body": "Submitting an appointment request issues an automated confirmation email with a unique reference code. If unable to attend, please cancel promptly via the provided cancellation flow so the slot becomes available again."
+        },
+        "openData": {
+          "heading": "3. Open Data & Source Attribution",
+          "body": "Displayed statistical, geospatial, and civic datasets remain subject to the source provenance and open-data licenses indicated on each dataset."
+        },
+        "availability": {
+          "heading": "4. Availability, Liability & Severability",
+          "body": "We strive for uninterrupted availability according to state-of-the-art technical safeguards; scheduled maintenance or force majeure may cause temporary downtime. Mandatory statutory liability remains unaffected."
+        }
+      }
+    },
+    "overview": {
+      "title": "Legal & Compliance",
+      "configured": "Profile saved",
+      "defaults": "Default draft",
+      "blockingCount": "{count, plural, one {# blocking notice} other {# blocking notices}}",
+      "capabilitiesCount": "{count, plural, one {# active obligation} other {# active obligations}}"
+    },
+    "createPanel": {
+      "description": "Defaults to Germany, Bavaria (DE-BY), Public Body. Override country, Bundesland, or organization status before provisioning.",
+      "summaryDescription": "Pre-selected statutory jurisdiction defaults that will be saved with the website."
+    },
+    "admin": {
+      "title": "Legal, Privacy & Jurisdiction",
+      "description": "Configure controller details, state supervisory authorities, accessibility compliance, and consent rules. Legal texts freeze immutably into each published release.",
+      "readOnlyNotice": "You can inspect compliance status and legal notices, but you do not have permission to modify legal settings.",
+      "leave": {
+        "title": "Leave without saving?",
+        "description": "You have unsaved changes to this website's legal profile.",
+        "confirm": "Discard changes",
+        "stay": "Keep editing"
+      }
+    },
+    "compliance": {
+      "title": "Compliance Posture & Action Items",
+      "description": "Evaluated dynamically from jurisdiction, entity status, and components used across this site's pages.",
+      "authorityDpa": "Data Protection Authority",
+      "authorityA11y": "Accessibility Enforcement Body",
+      "authorityConciliation": "Conciliation Body",
+      "authorityBfsg": "Market Surveillance (BFSG)",
+      "consentRequired": "Consent banner required before optional services load (TDDDG § 25)",
+      "consentMinimal": "Strictly necessary storage only (no optional consent banner triggered)",
+      "activeCapabilitiesTitle": "Active component legal obligations",
+      "noCapabilities": "No optional or component-specific legal obligations detected yet beyond platform defaults.",
+      "actionsTitle": "Compliance checklist",
+      "allClear": "All required statutory profile fields are complete.",
+      "infrastructureTitle": "Active Server & Hosting Infrastructure (from runtime configuration)",
+      "infraHosting": "Application Server / Compute",
+      "infraCdn": "Edge Network, CDN & WAF",
+      "infraDatabase": "Database Server (PostgreSQL)",
+      "infraStorage": "Object & Media Storage (S3)",
+      "infraRedis": "Rate-Limit Store (HMAC)",
+      "infraMail": "Transactional Email Dispatch",
+      "severities": {
+        "blocking": "Action required",
+        "warning": "Recommended",
+        "info": "Notice"
+      },
+      "actions": {
+        "missing_controller_identity": "Incomplete operator identity (DDG § 5): complete organization name, street address, and legal representatives.",
+        "missing_controller_contact": "Direct electronic & telephone contact details missing (DDG § 5(1) No. 2).",
+        "missing_mstv_responsible": "News/editorial component active: name the natural person responsible under Section 18(2) MStV.",
+        "missing_commercial_register": "Complete registry court and registration number for registered legal entities (DDG § 5(1) No. 4).",
+        "missing_public_dpo": "Public authorities must publish Data Protection Officer contact details under GDPR Art. 37(1)(a).",
+        "missing_accessibility_feedback": "Add an accessibility barrier feedback email or form URL required under BITV 2.0 / state law.",
+        "missing_accessibility_dates": "Record the issue or review date on the accessibility statement.",
+        "missing_analytics_provider": "Analytics enabled: specify the concrete analytics provider/recipient under GDPR Art. 13(1)(e).",
+        "missing_processor_safeguards": "Additional subprocessors listed: document Art. 28 DPA / Art. 44–49 transfer safeguards on each entry.",
+        "external_maps_disclosure_active": "External map tiles (Mapbox) configured; TDDDG § 25 opt-in banner & US transfer notice are active.",
+        "session_replay_high_risk": "Session replay enabled: elevated GDPR risk; must remain strictly gated behind opt-in consent with input masking.",
+        "bfsg_compliance_required": "Private online booking detected: BFSG & MLBF AöR market-surveillance disclosures included automatically.",
+        "bavaria_authority_split_public": "Bavaria oversight split: BayLfD (Munich) supervises public authorities.",
+        "bavaria_authority_split_private": "Bavaria oversight split: BayLDA (Ansbach) supervises private organizations."
+      }
+    },
+    "form": {
+      "title": "Controller & Statutory Profile",
+      "description": "Stored per website and frozen immutably into published releases.",
+      "save": "Save legal profile",
+      "saving": "Saving…",
+      "saved": "Legal profile saved.",
+      "unsaved": "Unsaved changes",
+      "addProcessor": "Add subprocessor",
+      "removeProcessor": "Remove",
+      "processorsEmpty": "No custom additional subprocessors recorded yet.",
+      "defaults": {
+        "processorCountry": "EU",
+        "processorBasis": "Art. 6(1)(a) GDPR / Art. 28 DPA"
+      },
+      "sections": {
+        "jurisdiction": "Jurisdiction & Entity Classification",
+        "controller": "Controller & Imprint Identity (DDG § 5 / MStV § 18)",
+        "privacy": "Data Protection Officer (Art. 37 GDPR)",
+        "accessibility": "Accessibility Statement (BITV 2.0 / State Law / BFSG)",
+        "telemetry": "Optional Map & Analytics Features",
+        "processors": "Additional Subprocessors & Recipients (Art. 13(1)(e), Art. 28 GDPR)"
+      },
+      "fields": {
+        "country": "Country / primary legal regime",
+        "bundesland": "German Bundesland",
+        "entityKind": "Legal entity status",
+        "organizationName": "Official controller / authority name",
+        "legalForm": "Legal form",
+        "streetAddress": "Street & house number",
+        "postalCode": "Postal code",
+        "city": "City",
+        "representatives": "Authorized legal representative(s)",
+        "email": "Official contact email",
+        "phone": "Telephone",
+        "fax": "Fax (optional)",
+        "websiteUrl": "Canonical website URL (optional)",
+        "registerCourt": "Register court (if private entity)",
+        "registerNumber": "Registration number (e.g. HRB / VR)",
+        "vatId": "VAT ID (§ 27a UStG, optional)",
+        "supervisoryAuthorityOverride": "Additional sector supervisory body (optional)",
+        "contentResponsibleName": "Editorial lead under MStV § 18(2)",
+        "contentResponsibleAddress": "Editorial lead service address",
+        "dpoName": "DPO name / office",
+        "dpoEmail": "DPO email",
+        "dpoPhone": "DPO phone",
+        "dpoAddress": "DPO postal address",
+        "accessibilityStatus": "Compliance status",
+        "accessibilityMethod": "Assessment method",
+        "accessibilityStatementDate": "Statement date (YYYY-MM-DD)",
+        "accessibilityReviewDate": "Last review date (YYYY-MM-DD)",
+        "nonAccessibleItems": "Non-accessible content & justification",
+        "accessibilityFeedbackName": "Accessibility feedback office",
+        "accessibilityFeedbackEmail": "Accessibility feedback email",
+        "accessibilityFeedbackPhone": "Accessibility feedback phone",
+        "accessibilityFeedbackAddress": "Accessibility feedback address",
+        "accessibilityFeedbackUrl": "Accessibility barrier report URL",
+        "externalMapsEnabled": "Allow external map tiles on public pages (TDDDG § 25 consent gate)",
+        "analyticsEnabled": "Enable optional audience analytics (requires explicit consent)",
+        "analyticsProvider": "Analytics provider name",
+        "sessionReplayEnabled": "Enable session replay telemetry (high risk — strict opt-in)",
+        "marketingPixelsEnabled": "Enable marketing / conversion tags (strict opt-in)",
+        "processorName": "Processor / vendor",
+        "processorCountry": "Country / region",
+        "processorPurpose": "Processing purpose",
+        "processorBasis": "Lawful basis (e.g. Art. 6(1)(a) GDPR)",
+        "processorSafeguards": "DPA & transfer safeguards (Art. 28 / Art. 44+ GDPR)"
+      }
+    },
+    "public": {
+      "footerHeading": "Legal & Accessibility",
+      "imprint": "Legal Notice",
+      "privacy": "Privacy Policy",
+      "accessibility": "Accessibility",
+      "cookies": "Cookie Policy",
+      "terms": "Terms of Use",
+      "cookieSettings": "Privacy & Cookie Settings",
+      "supervisoryLabel": "Supervisory Authority",
+      "backToSite": "Back to website",
+      "backHome": "Back to home"
+    },
+    "auditEvents": {
+      "legal": {
+        "profile_updated": "Legal profile updated",
+        "profile_provisioned": "Initial legal profile provisioned"
+      }
+    }
+  }
+}
