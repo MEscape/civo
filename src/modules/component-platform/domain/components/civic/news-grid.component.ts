@@ -10,6 +10,7 @@ export const newsGridDefinition = defineComponent({
   category: 'civic',
   municipallyEditable: true,
   dataBinding: { kind: 'NewsItem' },
+  legalRequirements: ['editorial_press_mstv'],
   props: {
     datasetId: prop.dataset(),
     heading: prop.text(PROP_LIMITS.heading, {

@@ -7,6 +7,7 @@ export const contactCardDefinition = defineComponent({
   category: 'civic',
   municipallyEditable: true,
   dataBinding: { kind: 'Contact' },
+  legalRequirements: ['employee_contact_directory'],
   props: {
     datasetId: prop.dataset(),
     heading: prop.text(PROP_LIMITS.heading, {

@@ -1,3 +1,4 @@
+import { isExternalHttpUrl } from '../../models/component-legal';
 import { prop } from '../../models/prop-field';
 import { defineComponent } from '../define-component';
 import { PROP_LIMITS } from '../prop-limits';
@@ -6,6 +7,8 @@ export const callToActionDefinition = defineComponent({
   type: 'callToAction',
   category: 'content',
   municipallyEditable: true,
+  resolveLegalRequirements: (props) =>
+    isExternalHttpUrl(props.href) ? ['external_links_notice'] : [],
   props: {
     heading: prop.text(PROP_LIMITS.heading, {
       group: 'content',

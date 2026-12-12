@@ -19,6 +19,11 @@ export { GRID_COLUMN_COUNTS, PROP_CONTROLS, PROP_GROUPS } from '../../domain/mod
 export type { GridColumnCount, PropControl, PropGroup } from '../../domain/models/prop-field';
 export { COMPONENT_CATEGORIES } from '../../domain/models/component-definition';
 export type { ComponentCategory } from '../../domain/models/component-definition';
+export {
+  COMPONENT_LEGAL_REQUIREMENT_IDS,
+  isComponentLegalRequirementId,
+} from '../../domain/models/component-legal';
+export type { ComponentLegalRequirementId } from '../../domain/models/component-legal';
 export { RENDER_MODES } from '../../domain/models/render-context';
 export type { RenderContext, RenderMode } from '../../domain/models/render-context';
 export type { RenderableNode } from '../../domain/models/renderable-node';

@@ -71,6 +71,7 @@ export async function MapBlock({
           height={props.height}
           unavailableLayers={failed}
           isTruncated={isTruncated}
+          externalMapsEnabled={context.externalMapsEnabled}
         />
       </Container>
       <MapAttribution props={props} context={context} loadContent={loadContent} />

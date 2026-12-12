@@ -1,4 +1,4 @@
-import { definedKeys, isPlainObject, pick } from '@lib/utils';
+import { definedKeys, isBlank, isPlainObject, pick, unique } from '@lib/utils';
 
 import type { ContentKind } from '../content/content-definitions';
 import type {
@@ -7,6 +7,7 @@ import type {
   ContractDependency,
   PropFieldDefinition,
 } from '../models/component-definition';
+import type { ComponentLegalRequirementId } from '../models/component-legal';
 import type { PropField } from '../models/prop-field';
 
 const INITIAL_VERSION = 1;
@@ -38,6 +39,10 @@ export interface ComponentSpec<TType extends string, P extends PropSet> {
     readonly kind: ContentKind;
     readonly minVersion?: number;
   };
+  /** Static legal capability identifiers introduced whenever this component appears on a page. */
+  readonly legalRequirements?: readonly ComponentLegalRequirementId[];
+  /** Prop-aware legal capability resolver (e.g. external HTTP URLs on links or media). */
+  readonly resolveLegalRequirements?: (props: PropsOf<P>) => readonly ComponentLegalRequirementId[];
 }
 
 /**
@@ -79,7 +84,9 @@ function restoreProps(props: PropSet, raw: unknown): Record<string, unknown> {
 }
 
 /** Includes every dataset kind in release compatibility, including multi-source components. */
-function contractDependencies(spec: ComponentSpec<string, PropSet>): readonly ContractDependency[] {
+function contractDependencies(
+  spec: Pick<ComponentSpec<string, PropSet>, 'dataBinding' | 'props'>,
+): readonly ContractDependency[] {
   const contracts = new Map<ContentKind, number>();
   if (spec.dataBinding !== undefined) {
     contracts.set(spec.dataBinding.kind, spec.dataBinding.minVersion ?? INITIAL_CONTRACT_VERSION);
@@ -90,6 +97,30 @@ function contractDependencies(spec: ComponentSpec<string, PropSet>): readonly Co
     }
   }
   return Array.from(contracts, ([contract, minVersion]) => ({ contract, minVersion }));
+}
+
+function hasBoundDatasetValue(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return !isBlank(value);
+  }
+  return Array.isArray(value) && value.some((item) => typeof item === 'string' && !isBlank(item));
+}
+
+function createLegalResolver<P extends PropSet>(
+  staticRequirements: readonly ComponentLegalRequirementId[],
+  datasetPropKeys: readonly string[],
+  customResolver: ComponentSpec<string, P>['resolveLegalRequirements'],
+): (props: PropsOf<P>) => readonly ComponentLegalRequirementId[] {
+  return (props) => {
+    const collected: ComponentLegalRequirementId[] = [...staticRequirements];
+    if (datasetPropKeys.some((key) => hasBoundDatasetValue(props[key]))) {
+      collected.push('open_data_attribution');
+    }
+    if (customResolver !== undefined) {
+      collected.push(...customResolver(props));
+    }
+    return unique(collected);
+  };
 }
 
 /**
@@ -103,6 +134,15 @@ export function defineComponent<const TType extends string, P extends PropSet>(
   const entries = Object.entries(spec.props);
   const canHaveChildren = spec.canHaveChildren ?? false;
   const binding = spec.dataBinding;
+  const contracts = contractDependencies(spec);
+  const datasetPropKeys =
+    contracts.length > 0
+      ? entries
+          .filter(([, field]) => field.control === 'dataset' || field.control === 'datasets')
+          .map(([key]) => key)
+      : [];
+  const staticLegalRequirements: readonly ComponentLegalRequirementId[] =
+    spec.legalRequirements === undefined ? [] : unique(spec.legalRequirements);
 
   return {
     type: spec.type,
@@ -115,10 +155,15 @@ export function defineComponent<const TType extends string, P extends PropSet>(
     municipallyEditable: spec.municipallyEditable ?? false,
     isSingleton: spec.isSingleton ?? false,
     dataBinding: binding === undefined ? null : { canonicalKind: binding.kind },
-    dependsOnContracts: contractDependencies(spec),
+    dependsOnContracts: contracts,
+    legalRequirements: staticLegalRequirements,
     defaultProps: withoutUndefined(restoreProps(spec.props, {})),
     // `restoreProps` yields exactly the keys of `P`; TypeScript cannot follow a mapped type through a loop.
-
     parseProps: (raw) => restoreProps(spec.props, raw) as PropsOf<P>,
+    resolveLegalRequirements: createLegalResolver(
+      staticLegalRequirements,
+      datasetPropKeys,
+      spec.resolveLegalRequirements,
+    ),
   };
 }

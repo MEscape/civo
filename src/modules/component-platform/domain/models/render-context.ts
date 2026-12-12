@@ -1,4 +1,4 @@
-import type { SavedMapDraft } from '@modules/map/client';
+import type { SavedMapDraft } from '@modules/map';
 
 export const RENDER_MODES = ['published', 'draft'] as const;
 export type RenderMode = (typeof RENDER_MODES)[number];
@@ -28,4 +28,5 @@ export interface RenderContext {
    */
   readonly isPreview?: boolean | undefined;
   readonly publishedMaps?: Readonly<Record<string, SavedMapDraft>> | undefined;
+  readonly externalMapsEnabled?: boolean | undefined;
 }

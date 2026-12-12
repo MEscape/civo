@@ -2,6 +2,7 @@ import type { JsonValue } from '@lib/utils';
 
 import type {
   ComponentCategory,
+  ComponentLegalRequirementId,
   ContentKind,
   PropControl,
   PropGroup,
@@ -77,6 +78,7 @@ export interface ComponentCatalogEntry {
   readonly municipallyEditable: boolean;
   readonly isSingleton: boolean;
   readonly dependsOnContracts: readonly CatalogContractView[];
+  readonly legalRequirements: readonly ComponentLegalRequirementId[];
   /** What a freshly inserted node looks like. The builder adds the id. */
   readonly blueprint: {
     readonly type: string;

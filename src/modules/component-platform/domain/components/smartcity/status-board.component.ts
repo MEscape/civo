@@ -10,6 +10,7 @@ export const statusBoardDefinition = defineComponent({
   category: 'smartcity',
   municipallyEditable: true,
   dataBinding: { kind: 'GeoFeature' },
+  legalRequirements: ['live_telemetry_feed'],
   props: {
     datasetId: prop.dataset(),
     heading: prop.text(PROP_LIMITS.heading, { group: 'content', municipal: true }),

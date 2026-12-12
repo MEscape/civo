@@ -1,3 +1,4 @@
+import type { ComponentLegalRequirementId } from './component-legal';
 import type { PropBounds, PropControl, PropGroup, PropItemField } from './prop-field';
 import type { ContentKind } from '../content/content-definitions';
 
@@ -50,6 +51,8 @@ export interface ComponentDefinition<TProps extends object = object> {
   readonly isSingleton: boolean;
   readonly dataBinding: { readonly canonicalKind: ContentKind } | null;
   readonly dependsOnContracts: readonly ContractDependency[];
+  /** Static legal capability flags implied whenever this component is placed. */
+  readonly legalRequirements: readonly ComponentLegalRequirementId[];
   /** Props of a freshly inserted node. Derived from the prop fields, so defaults are written once. */
   readonly defaultProps: Readonly<Record<string, unknown>>;
   /**
@@ -57,4 +60,6 @@ export interface ComponentDefinition<TProps extends object = object> {
    * because a stored page must keep rendering after a prop was tightened.
    */
   parseProps(raw: unknown): TProps;
+  /** Evaluates both static and prop-dependent legal capabilities for a placed node. */
+  resolveLegalRequirements(props: TProps): readonly ComponentLegalRequirementId[];
 }

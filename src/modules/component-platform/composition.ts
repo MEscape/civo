@@ -23,6 +23,7 @@ import { ListComponentCatalog } from './application/queries/list-component-catal
 import { ListContent } from './application/queries/list-content';
 import { ListContentCategories } from './application/queries/list-content-categories';
 import { ReadTrendWindow } from './application/queries/read-trend-window';
+import { collectNodesLegalRequirements as collectFromRegistry } from './domain/components/collect-legal-requirements';
 import { COMPONENT_REGISTRY } from './domain/components/platform-registry';
 import { DatasetContentSource } from './infrastructure/data-sources/dataset-content-source';
 import { createPageRenderer } from './presentation/components/page-renderer/create-page-renderer';
@@ -32,6 +33,7 @@ import { translateComponentLabels } from './presentation/loaders/translate-compo
 
 import type { PublicComponentPlatformDependencies } from './application/component-platform-dependencies';
 import type {
+  ComponentLegalRequirementId,
   RenderContext,
   RenderableNode,
 } from './application/contracts/component-platform-constraints';
@@ -101,6 +103,16 @@ export function renderPublishedSitePage(
   context: RenderContext,
 ): ReactNode {
   return createElement(PublishedSitePage, { nodes, context, renderNodes: renderPageNodes });
+}
+
+/**
+ * Collects declarative legal capabilities implied by a tree of placed components,
+ * including prop-dependent capabilities (e.g., external HTTP URLs on links/media).
+ */
+export function collectNodesLegalRequirements(
+  nodes: readonly RenderableNode[],
+): readonly ComponentLegalRequirementId[] {
+  return collectFromRegistry(nodes, COMPONENT_REGISTRY);
 }
 
 /** Translate catalog vocabulary without callers reading this module's namespace. */

@@ -19,6 +19,12 @@ export const bookingDefinition = defineComponent({
   isSingleton: true,
   // 2: service and category are chosen from the website's booking data (same stored values).
   version: 2,
+  legalRequirements: [
+    'citizen_booking_form',
+    'transactional_email_notifications',
+    'citizen_data_retention',
+    'bfsg_electronic_booking',
+  ],
   props: {
     heading: prop.text(PROP_LIMITS.heading, {
       group: 'content',

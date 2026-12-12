@@ -10,6 +10,7 @@ export const metricTrendChartDefinition = defineComponent({
   version: 2,
   category: 'smartcity',
   municipallyEditable: true,
+  legalRequirements: ['live_telemetry_feed'],
   dataBinding: { kind: 'SmartCityObservation' },
   props: {
     datasetId: prop.dataset(),

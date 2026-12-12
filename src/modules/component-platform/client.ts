@@ -5,12 +5,15 @@
  */
 export {
   COMPONENT_CATEGORIES,
+  COMPONENT_LEGAL_REQUIREMENT_IDS,
+  isComponentLegalRequirementId,
   PROP_GROUPS,
 } from './application/contracts/component-platform-constraints';
 
 export type { CatalogBoundsView } from './application/contracts/catalog-views';
 export type {
   ComponentCategory,
+  ComponentLegalRequirementId,
   ContentKind,
   PropControl,
   PropGroup,

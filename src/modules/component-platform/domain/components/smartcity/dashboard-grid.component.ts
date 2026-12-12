@@ -23,6 +23,7 @@ export const dashboardGridDefinition = defineComponent({
   version: 4,
   category: 'smartcity',
   municipallyEditable: true,
+  legalRequirements: ['live_telemetry_feed'],
   dataBinding: { kind: 'SmartCityMetric' },
   props: {
     datasetId: prop.dataset('SmartCityMetric'),

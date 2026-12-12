@@ -1,3 +1,4 @@
+import { isExternalHttpUrl } from '../../models/component-legal';
 import { text, url } from '../../models/field-schema';
 import { prop } from '../../models/prop-field';
 import { defineComponent } from '../define-component';
@@ -10,6 +11,8 @@ export const quickLinksDefinition = defineComponent({
   version: 2,
   category: 'civic',
   municipallyEditable: true,
+  resolveLegalRequirements: (props) =>
+    props.links.some((link) => isExternalHttpUrl(link.href)) ? ['external_links_notice'] : [],
   props: {
     placement: prop.select(['content', 'header', 'footer'], 'content', {
       group: 'appearance',

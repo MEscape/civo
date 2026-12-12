@@ -17,6 +17,7 @@ export const mapDefinition = defineComponent({
   version: 2,
   category: 'smartcity',
   municipallyEditable: true,
+  legalRequirements: ['external_map_tiles'],
   props: {
     savedMapId: prop.map({ group: 'data', municipal: true }),
     primaryDatasetId: prop.dataset('GeoFeature'),

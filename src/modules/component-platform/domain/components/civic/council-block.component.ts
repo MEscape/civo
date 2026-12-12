@@ -7,6 +7,7 @@ export const councilBlockDefinition = defineComponent({
   category: 'civic',
   municipallyEditable: true,
   dataBinding: { kind: 'CouncilBody' },
+  legalRequirements: ['public_officials_directory'],
   props: {
     datasetId: prop.dataset(),
     heading: prop.text(PROP_LIMITS.heading, {

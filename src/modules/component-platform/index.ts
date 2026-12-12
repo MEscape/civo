@@ -5,15 +5,22 @@
  * code imports from `./client`.
  */
 export {
+  collectNodesLegalRequirements,
   getComponentPlatformQueries,
   renderPageNodes,
   renderPublishedSitePage,
 } from './composition';
 
+export {
+  COMPONENT_LEGAL_REQUIREMENT_IDS,
+  isComponentLegalRequirementId,
+} from './application/contracts/component-platform-constraints';
+
 export { default as enComponentPlatform } from './presentation/i18n/en.json';
 export { default as deComponentPlatform } from './presentation/i18n/de.json';
 
 export type {
+  CatalogBoundsView,
   CatalogFieldView,
   ComponentCatalogEntry,
   ComponentReleaseInfo,
@@ -23,6 +30,11 @@ export type {
   ContentCategoriesView,
 } from './application/contracts/content-views';
 export type {
+  ComponentCategory,
+  ComponentLegalRequirementId,
+  ContentKind,
+  PropControl,
+  PropGroup,
   RenderContext,
   RenderableNode,
 } from './application/contracts/component-platform-constraints';

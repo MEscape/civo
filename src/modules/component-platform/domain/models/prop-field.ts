@@ -1,3 +1,5 @@
+import { UUID_PATTERN } from '@lib/utils';
+
 import {
   boolean,
   list,
@@ -41,7 +43,6 @@ export type GridColumnCount = (typeof GRID_COLUMN_COUNTS)[number];
 
 const NO_ITEMS = 0;
 const MEDIA_ID_LENGTH = 36;
-const MEDIA_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Controls that read the datasets of the component's data binding, and so need a content kind. */
 export const DATASET_CONTROLS: readonly PropControl[] = ['dataset', 'datasets', 'category'];
@@ -121,7 +122,7 @@ export const prop = {
     return propField({
       control: 'map',
       schema: optionalField(
-        text({ max: MEDIA_ID_LENGTH, min: MEDIA_ID_LENGTH, pattern: MEDIA_ID_PATTERN }),
+        text({ max: MEDIA_ID_LENGTH, min: MEDIA_ID_LENGTH, pattern: UUID_PATTERN }),
       ),
       fallback: undefined,
       meta,
@@ -164,7 +165,7 @@ export const prop = {
     return propField({
       control: 'media',
       schema: optionalField(
-        text({ max: MEDIA_ID_LENGTH, min: MEDIA_ID_LENGTH, pattern: MEDIA_ID_PATTERN }),
+        text({ max: MEDIA_ID_LENGTH, min: MEDIA_ID_LENGTH, pattern: UUID_PATTERN }),
       ),
       fallback: undefined,
       meta,

@@ -9,6 +9,7 @@ export const departmentDirectoryDefinition = defineComponent({
   category: 'civic',
   municipallyEditable: true,
   dataBinding: { kind: 'Department' },
+  legalRequirements: ['employee_contact_directory'],
   props: {
     datasetId: prop.dataset(),
     heading: prop.text(PROP_LIMITS.heading, {

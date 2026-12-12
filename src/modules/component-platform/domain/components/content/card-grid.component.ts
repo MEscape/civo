@@ -1,3 +1,4 @@
+import { isExternalHttpUrl } from '../../models/component-legal';
 import { optionalField, text, url } from '../../models/field-schema';
 import { prop } from '../../models/prop-field';
 import { defineComponent } from '../define-component';
@@ -11,6 +12,8 @@ export const cardGridDefinition = defineComponent({
   type: 'cardGrid',
   category: 'content',
   municipallyEditable: true,
+  resolveLegalRequirements: (props) =>
+    props.cards.some((card) => isExternalHttpUrl(card.href)) ? ['external_links_notice'] : [],
   props: {
     heading: prop.text(PROP_LIMITS.heading, {
       group: 'content',

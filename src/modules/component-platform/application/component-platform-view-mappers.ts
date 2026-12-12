@@ -104,6 +104,7 @@ export function toCatalogEntry(definition: ComponentDefinition): ComponentCatalo
     municipallyEditable: definition.municipallyEditable,
     isSingleton: definition.isSingleton,
     dependsOnContracts: definition.dependsOnContracts,
+    legalRequirements: definition.legalRequirements,
     blueprint: { type: definition.type, props: definition.defaultProps },
   };
 }

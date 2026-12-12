@@ -12,6 +12,7 @@ export const newsAndEventsSplitDefinition = defineComponent({
   type: 'newsAndEventsSplit',
   category: 'civic',
   municipallyEditable: true,
+  legalRequirements: ['editorial_press_mstv'],
   props: {
     newsDatasetId: prop.dataset('NewsItem'),
     eventsDatasetId: prop.dataset('Event'),
