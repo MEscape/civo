@@ -3,6 +3,9 @@
 import { useEffect, useState } from 'react';
 
 import { searchAddresses } from '@lib/geocoding';
+import { isBlank } from '@lib/utils';
+
+import { useCookieConsent } from './use-cookie-consent';
 
 export interface PlaceToLocate {
   readonly id: string;
@@ -17,6 +20,10 @@ export interface LocatedPlace {
 
 const STORAGE_PREFIX = 'geocode:';
 const memory = new Map<string, LocatedPlace | null>();
+const EMPTY_GEOCODED_PLACES: {
+  readonly places: Readonly<Record<string, LocatedPlace>>;
+  readonly isSettled: boolean;
+} = { places: {}, isSettled: false };
 
 function readCached(key: string): LocatedPlace | null | undefined {
   if (memory.has(key)) {
@@ -62,11 +69,13 @@ export function useGeocodedPlaces(
     readonly places: Readonly<Record<string, LocatedPlace>>;
     readonly isSettled: boolean;
   }>({ places: {}, isSettled: false });
+  const { canRenderExternalMaps } = useCookieConsent();
   const { accessToken, language } = options;
+  const canGeocode = canRenderExternalMaps(!isBlank(accessToken));
   const signature = JSON.stringify(places.map(({ id, address }) => [id, address]));
 
   useEffect(() => {
-    if (accessToken === null) {
+    if (!canGeocode || accessToken === null) {
       return;
     }
     const controller = new AbortController();
@@ -110,7 +119,7 @@ export function useGeocodedPlaces(
     return () => {
       controller.abort();
     };
-  }, [signature, accessToken, language]);
+  }, [canGeocode, signature, accessToken, language]);
 
-  return state;
+  return canGeocode ? state : EMPTY_GEOCODED_PLACES;
 }

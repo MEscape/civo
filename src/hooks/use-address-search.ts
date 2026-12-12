@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 
 import { searchAddresses } from '@lib/geocoding';
 import type { GeocodeHit } from '@lib/geocoding';
+import { isBlank } from '@lib/utils';
+
+import { useCookieConsent } from './use-cookie-consent';
 
 const DEBOUNCE_MS = 250;
 const MIN_QUERY_LENGTH = 3;
@@ -19,8 +22,8 @@ interface AddressSearchOptions {
 
 /**
  * Suggestions for an address while someone types: asked 250 ms after the last key, never for fewer
- * than three letters, and a newer question cancels the older one. A failed request just offers
- * nothing, so the field stays a plain text field.
+ * than three letters, only after external-media consent, and a newer question cancels the older one.
+ * A failed request just offers nothing, so the field stays a plain text field.
  */
 export function useAddressSearch({
   query,
@@ -32,11 +35,13 @@ export function useAddressSearch({
     readonly query: string;
     readonly hits: readonly GeocodeHit[];
   }>({ query: '', hits: [] });
+  const { canRenderExternalMaps } = useCookieConsent();
   const text = query.trim();
-  const canAsk = isEnabled && accessToken !== null && text.length >= MIN_QUERY_LENGTH;
+  const hasConsent = canRenderExternalMaps(!isBlank(accessToken));
+  const canAsk = isEnabled && hasConsent && text.length >= MIN_QUERY_LENGTH;
 
   useEffect(() => {
-    if (!canAsk) {
+    if (!canAsk || accessToken === null) {
       return;
     }
     const controller = new AbortController();

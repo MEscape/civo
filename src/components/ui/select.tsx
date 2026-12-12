@@ -25,6 +25,7 @@ const SelectTrigger = forwardRef<
       'text-sm placeholder:text-copy-muted',
       'ring-offset-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2',
       'disabled:cursor-not-allowed disabled:opacity-50',
+      'aria-invalid:border-danger aria-invalid:ring-2 aria-invalid:ring-danger/30',
       'min-w-0 data-[placeholder]:text-copy-muted [&>span]:min-w-0 [&>span]:line-clamp-1 [&>span]:text-start',
       className,
     )}

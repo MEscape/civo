@@ -1,7 +1,14 @@
 'use client';
 
+import { Button } from '@components/ui/button';
+
+import { useCookieConsent } from '@hooks/use-cookie-consent';
 import { usePointMap } from '@hooks/use-point-map';
 import type { MapPoint } from '@hooks/use-point-map';
+
+import { useTranslations } from '@i18n/client';
+
+import { isBlank } from '@lib/utils';
 
 import { MapCanvas } from './map-canvas';
 
@@ -24,12 +31,7 @@ export interface PointMapProps {
   readonly onSelect?: (id: string) => void;
 }
 
-/**
- * A map with one pin per place, for a list of places beside it or the place a form describes. Pins
- * are real buttons (named by their place, reachable by keyboard), so the map is never the only way to
- * a place. Mapbox loads on demand. The map only moves when the set of places changes.
- */
-export function PointMap({
+function ConsentedPointMap({
   tiles,
   points,
   activeId = null,
@@ -51,4 +53,37 @@ export function PointMap({
   return (
     <MapCanvas mount={map.mount} synchronize={map.synchronize} loadingLabel={map.loadingLabel} />
   );
+}
+
+/**
+ * A map with one pin per place, for a list of places beside it or the place a form describes. Pins
+ * are real buttons (named by their place, reachable by keyboard), so the map is never the only way to
+ * a place. Mapbox loads only after explicit external-media consent (TDDDG § 25).
+ */
+export function PointMap(props: PointMapProps) {
+  const t = useTranslations('app.privacy.externalMapPrompt');
+  const { canRenderExternalMaps, allowExternalMedia } = useCookieConsent();
+  const hasToken = !isBlank(props.tiles.accessToken);
+  const isAllowed = canRenderExternalMaps(hasToken);
+
+  if (!isAllowed) {
+    if (!hasToken) {
+      return null;
+    }
+    return (
+      <div
+        role="region"
+        aria-label={t('title')}
+        className="flex size-full flex-col items-center justify-center gap-3 rounded-token border border-border bg-surface p-6 text-center"
+      >
+        <p className="text-sm font-medium text-copy">{t('title')}</p>
+        <p className="max-w-md text-xs text-copy-muted">{t('description')}</p>
+        <Button type="button" variant="outline" size="sm" onClick={allowExternalMedia}>
+          {t('enable')}
+        </Button>
+      </div>
+    );
+  }
+
+  return <ConsentedPointMap {...props} />;
 }

@@ -84,11 +84,13 @@ export function NavDisclosure({
           <li key={link.href}>
             {link.isDisabled === true ? (
               <span
+                role="link"
                 aria-disabled="true"
                 title={link.hint}
                 className="block cursor-not-allowed px-3 py-2 text-sm text-copy-muted/60"
               >
                 {link.label}
+                {link.hint !== undefined && <span className="sr-only"> ({link.hint})</span>}
               </span>
             ) : (
               <Link

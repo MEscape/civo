@@ -200,9 +200,16 @@ export function InfoDialog({
     onCancel: onClose,
   });
   const titleId = useId();
+  const descriptionId = useId();
 
   return (
-    <dialog ref={setDialog} aria-labelledby={titleId} {...handlers} className={dialogClass(size)}>
+    <dialog
+      ref={setDialog}
+      aria-labelledby={titleId}
+      aria-describedby={description !== undefined ? descriptionId : undefined}
+      {...handlers}
+      className={dialogClass(size)}
+    >
       <header className="space-y-1">
         {status}
         <h2
@@ -212,7 +219,9 @@ export function InfoDialog({
           {title}
         </h2>
         {description !== undefined && (
-          <p className="text-sm text-copy-muted [overflow-wrap:anywhere]">{description}</p>
+          <p id={descriptionId} className="text-sm text-copy-muted [overflow-wrap:anywhere]">
+            {description}
+          </p>
         )}
       </header>
       <PortalContainerContext value={dialog}>

@@ -1,16 +1,35 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useGeocodedPlaces } from '@hooks/use-geocoded-places';
 
+import { CONSENT_STORAGE_KEY, buildConsentRecord, serializeConsentRecord } from '@lib/privacy';
+
 const { searchAddresses } = vi.hoisted(() => ({ searchAddresses: vi.fn() }));
 vi.mock('@lib/geocoding', () => ({ searchAddresses }));
+
+function seedExternalMediaConsent() {
+  window.localStorage.setItem(
+    CONSENT_STORAGE_KEY,
+    serializeConsentRecord(
+      buildConsentRecord(
+        { analytics: false, externalMedia: true, telemetryReplay: false, marketing: false },
+        'preferences_save',
+        { updatedAt: new Date().toISOString() },
+      ),
+    ),
+  );
+}
 
 const options = { accessToken: 'pk.test', language: 'de' };
 
 beforeEach(() => {
   searchAddresses.mockReset();
   window.sessionStorage.clear();
+  seedExternalMediaConsent();
+});
+afterEach(() => {
+  window.localStorage.clear();
 });
 
 describe('useGeocodedPlaces', () => {
@@ -37,6 +56,17 @@ describe('useGeocodedPlaces', () => {
     await act(async () => Promise.resolve());
     expect(searchAddresses).toHaveBeenCalledTimes(2);
     expect(again.result.current.places).toEqual({ a: { lng: 13, lat: 52 } });
+  });
+
+  it('asks nothing before external-media consent is granted', async () => {
+    window.localStorage.clear();
+    const { result } = renderHook(() =>
+      useGeocodedPlaces([{ id: 'a', address: 'Alexanderplatz 1, Berlin' }], options),
+    );
+    await act(async () => Promise.resolve());
+
+    expect(searchAddresses).not.toHaveBeenCalled();
+    expect(result.current).toEqual({ places: {}, isSettled: false });
   });
 
   it('asks nothing without a token, and leaves a place out when the request fails', async () => {

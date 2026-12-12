@@ -94,6 +94,7 @@ export function SectionNav(props: SectionNavProps) {
                 <li key={link.href} className="flex">
                   {link.isDisabled === true ? (
                     <span
+                      role="link"
                       aria-disabled="true"
                       title={link.hint}
                       className={cn(
@@ -102,6 +103,7 @@ export function SectionNav(props: SectionNavProps) {
                       )}
                     >
                       {link.label}
+                      {link.hint !== undefined && <span className="sr-only"> ({link.hint})</span>}
                     </span>
                   ) : (
                     <Link
