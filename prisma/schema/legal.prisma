@@ -1,0 +1,65 @@
+// use prisma-8
+
+/// Website-scoped controller, jurisdiction, accessibility, and tracking profile
+/// owned by `@modules/legal`. Every website row has at most one profile pinned
+/// to `(websiteId, tenantId)`.
+model LegalProfile {
+  id                           String   @id @onCreate(uuid())
+  tenantId                     String
+  websiteId                    String   @unique
+  organizationName             String
+  legalForm                    String   @default("")
+  streetAddress                String   @default("")
+  postalCode                   String   @default("")
+  city                         String   @default("")
+  country                      String   @default("DE")
+  bundesland                   String   @default("DE-BY")
+  entityKind                   String   @default("public_body")
+  representatives              String   @default("")
+  email                        String   @default("")
+  phone                        String   @default("")
+  fax                          String?
+  websiteUrl                   String?
+  registerCourt                String?
+  registerNumber               String?
+  vatId                        String?
+  supervisoryAuthorityOverride String?
+  contentResponsibleName       String?
+  contentResponsibleAddress    String?
+  dpoName                      String?
+  dpoEmail                     String?
+  dpoPhone                     String?
+  dpoAddress                   String?
+  accessibilityStatus          String   @default("partially_compliant")
+  accessibilityMethod          String   @default("self_assessment")
+  accessibilityStatementDate   String?
+  accessibilityReviewDate      String?
+  nonAccessibleItems           String?
+  accessibilityFeedbackName    String?
+  accessibilityFeedbackEmail   String?
+  accessibilityFeedbackPhone   String?
+  accessibilityFeedbackAddress String?
+  accessibilityFeedbackUrl     String?
+  externalMapsEnabled          Boolean  @default(false)
+  analyticsEnabled             Boolean  @default(false)
+  analyticsProvider            String?
+  sessionReplayEnabled         Boolean  @default(false)
+  marketingPixelsEnabled       Boolean  @default(false)
+  customProcessorsJson         Jsonb
+  createdAt                    DateTime @default(now())
+  updatedAt                    DateTime @default(now())
+
+  website Website @relation(fields: [websiteId, tenantId], references: [id, tenantId], index: false, onDelete: Cascade)
+
+  @@unique([websiteId, tenantId])
+  @@map("legal_profiles")
+  @@check(expression: sql`char_length("organizationName") BETWEEN 1 AND 200`, name: "LegalProfile_org_rule")
+  @@check(expression: sql`"entityKind" IN ('public_body', 'private_organization')`, name: "LegalProfile_entity_rule")
+  @@check(expression: sql`"accessibilityStatus" IN ('fully_compliant', 'partially_compliant', 'non_compliant')`, name: "LegalProfile_a11y_status_rule")
+  @@check(expression: sql`"accessibilityMethod" IN ('self_assessment', 'third_party_assessment', 'bitv_test')`, name: "LegalProfile_a11y_method_rule")
+  @@check(expression: sql`"accessibilityStatementDate" IS NULL OR "accessibilityStatementDate" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`, name: "LegalProfile_a11y_date_rule")
+  @@check(expression: sql`"accessibilityReviewDate" IS NULL OR "accessibilityReviewDate" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`, name: "LegalProfile_a11y_review_rule")
+  @@check(expression: sql`"country" = 'DE'`, name: "LegalProfile_country_rule")
+  @@check(expression: sql`"bundesland" IN ('DE-BW', 'DE-BY', 'DE-BE', 'DE-BB', 'DE-HB', 'DE-HH', 'DE-HE', 'DE-MV', 'DE-NI', 'DE-NW', 'DE-RP', 'DE-SL', 'DE-SN', 'DE-ST', 'DE-SH', 'DE-TH')`, name: "LegalProfile_bundesland_rule")
+  @@check(expression: sql`jsonb_typeof("customProcessorsJson") = 'array'`, name: "LegalProfile_processors_rule")
+}

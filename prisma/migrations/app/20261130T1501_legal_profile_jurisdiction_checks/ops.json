@@ -1,0 +1,96 @@
+[
+  {
+    "id": "checkConstraint.legal_profiles.LegalProfile_bundesland_rule_ed8509a9",
+    "label": "Add check constraint \"LegalProfile_bundesland_rule_ed8509a9\" on \"legal_profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "LegalProfile_bundesland_rule_ed8509a9",
+        "table": "legal_profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"LegalProfile_bundesland_rule_ed8509a9\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "LegalProfile_bundesland_rule_ed8509a9",
+          "public",
+          "\"public\".\"legal_profiles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"LegalProfile_bundesland_rule_ed8509a9\" on \"legal_profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"LegalProfile_bundesland_rule_ed8509a9\"",
+        "sql": "ALTER TABLE \"public\".\"legal_profiles\" ADD CONSTRAINT \"LegalProfile_bundesland_rule_ed8509a9\" CHECK (\"bundesland\" IN ('DE-BW', 'DE-BY', 'DE-BE', 'DE-BB', 'DE-HB', 'DE-HH', 'DE-HE', 'DE-MV', 'DE-NI', 'DE-NW', 'DE-RP', 'DE-SL', 'DE-SN', 'DE-ST', 'DE-SH', 'DE-TH'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"LegalProfile_bundesland_rule_ed8509a9\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "LegalProfile_bundesland_rule_ed8509a9",
+          "public",
+          "\"public\".\"legal_profiles\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.legal_profiles.LegalProfile_country_rule_6bab15d8",
+    "label": "Add check constraint \"LegalProfile_country_rule_6bab15d8\" on \"legal_profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "LegalProfile_country_rule_6bab15d8",
+        "table": "legal_profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"LegalProfile_country_rule_6bab15d8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "LegalProfile_country_rule_6bab15d8",
+          "public",
+          "\"public\".\"legal_profiles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"LegalProfile_country_rule_6bab15d8\" on \"legal_profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"LegalProfile_country_rule_6bab15d8\"",
+        "sql": "ALTER TABLE \"public\".\"legal_profiles\" ADD CONSTRAINT \"LegalProfile_country_rule_6bab15d8\" CHECK (\"country\" IN ('DE', 'AT', 'CH', 'EU_OTHER', 'GLOBAL_OTHER'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"LegalProfile_country_rule_6bab15d8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "LegalProfile_country_rule_6bab15d8",
+          "public",
+          "\"public\".\"legal_profiles\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

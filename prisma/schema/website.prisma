@@ -30,6 +30,7 @@ model Website {
   mediaAssets         MediaAsset[]
   auditEntries        AuditEntry[]
   savedMaps           SavedMap[]
+  legalProfile        LegalProfile?
 
   @@unique([id, tenantId])
   @@check(expression: sql`"id" = "tenantId"`, name: "Website_tenant_is_website_check")

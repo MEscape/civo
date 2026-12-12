@@ -136,4 +136,42 @@ describe('schema guarantees (real Postgres)', () => {
       await db.orm.public.WebsiteRelease.where({ websiteId: id }).select('id').first(),
     ).toBeNull();
   });
+
+  it('enforces LegalProfile jurisdiction and enum CHECK constraints', async () => {
+    const validBase = {
+      id: '11111111-1111-4111-8111-111111111111',
+      tenantId: siteA,
+      websiteId: siteA,
+      organizationName: 'Stadt Testburg',
+      legalForm: 'Körperschaft',
+      streetAddress: 'Marktplatz 1',
+      postalCode: '97070',
+      city: 'Würzburg',
+      country: 'DE',
+      bundesland: 'DE-BY',
+      entityKind: 'public_body',
+      representatives: 'OB',
+      email: 'info@testburg.de',
+      phone: '+49 931 000',
+      accessibilityStatus: 'partially_compliant',
+      accessibilityMethod: 'self_assessment',
+      customProcessorsJson: [],
+    };
+
+    await expect(
+      db.orm.public.LegalProfile.create({ ...validBase, country: 'INVALID' }),
+    ).rejects.toThrow(/LegalProfile_country_rule/i);
+    await expect(
+      db.orm.public.LegalProfile.create({ ...validBase, bundesland: 'DE-XX' }),
+    ).rejects.toThrow(/LegalProfile_bundesland_rule/i);
+    await expect(
+      db.orm.public.LegalProfile.create({ ...validBase, entityKind: 'invalid_kind' }),
+    ).rejects.toThrow(/LegalProfile_entity_rule/i);
+    await expect(
+      db.orm.public.LegalProfile.create({ ...validBase, accessibilityStatus: 'unknown' }),
+    ).rejects.toThrow(/LegalProfile_a11y_status_rule/i);
+    await expect(
+      db.orm.public.LegalProfile.create({ ...validBase, accessibilityMethod: 'unknown' }),
+    ).rejects.toThrow(/LegalProfile_a11y_method_rule/i);
+  });
 });

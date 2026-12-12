@@ -6,6 +6,8 @@ live next to the only domain that uses them.
 
 | File                       | Contents                                     |
 | -------------------------- | -------------------------------------------- |
+| `maps.prisma`              | `SavedMap`                                   |
+| `legal.prisma`             | `LegalProfile`                               |
 | `website.prisma`           | `Website`, `WebsiteTheme`                    |
 | `pages.prisma`             | `Page`, `PageConfig`                         |
 | `releases.prisma`          | `WebsiteRelease`, `WebsiteMigration`         |

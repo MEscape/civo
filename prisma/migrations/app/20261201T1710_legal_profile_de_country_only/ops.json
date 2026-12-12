@@ -1,0 +1,99 @@
+[
+  {
+    "id": "dropCheckConstraint.legal_profiles.LegalProfile_country_rule_6bab15d8",
+    "label": "Drop check constraint \"LegalProfile_country_rule_6bab15d8\" on \"legal_profiles\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "LegalProfile_country_rule_6bab15d8",
+        "table": "legal_profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"LegalProfile_country_rule_6bab15d8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "LegalProfile_country_rule_6bab15d8",
+          "public",
+          "\"public\".\"legal_profiles\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"LegalProfile_country_rule_6bab15d8\" on \"legal_profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"LegalProfile_country_rule_6bab15d8\"",
+        "sql": "ALTER TABLE \"public\".\"legal_profiles\" DROP CONSTRAINT \"LegalProfile_country_rule_6bab15d8\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"LegalProfile_country_rule_6bab15d8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "LegalProfile_country_rule_6bab15d8",
+          "public",
+          "\"public\".\"legal_profiles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"LegalProfile_country_rule_6bab15d8\" on \"legal_profiles\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.legal_profiles.LegalProfile_country_rule_ed5103b4",
+    "label": "Add check constraint \"LegalProfile_country_rule_ed5103b4\" on \"legal_profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "LegalProfile_country_rule_ed5103b4",
+        "table": "legal_profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"LegalProfile_country_rule_ed5103b4\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "LegalProfile_country_rule_ed5103b4",
+          "public",
+          "\"public\".\"legal_profiles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"LegalProfile_country_rule_ed5103b4\" on \"legal_profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"LegalProfile_country_rule_ed5103b4\"",
+        "sql": "ALTER TABLE \"public\".\"legal_profiles\" ADD CONSTRAINT \"LegalProfile_country_rule_ed5103b4\" CHECK (\"country\" = 'DE')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"LegalProfile_country_rule_ed5103b4\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "LegalProfile_country_rule_ed5103b4",
+          "public",
+          "\"public\".\"legal_profiles\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'656d8313d617b80ea93a8f4725811e2ccb9a3560895fd76454bab8008e832a81'>;
+  StorageHashBase<'87d6dd35397f8c822619d1b301053c5a934d465d603684255a8799ab22278fc5'>;
 export type ExecutionHash =
-  ExecutionHashBase<'04d5cce1788b06767c3951b50a00ee9c9127b1a91811716cca2c73aad08581d5'>;
+  ExecutionHashBase<'b6bccba6931272b5b6b7986392c205c9f61c6babd648490edd1d9754c365c0d8'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -815,6 +815,54 @@ export namespace Models {
     tokenHash: FieldOutputTypes['public']['Invitation']['tokenHash'];
     readonly [RelationKeys]?: never;
   };
+  export type public_LegalProfile = {
+    accessibilityFeedbackAddress: FieldOutputTypes['public']['LegalProfile']['accessibilityFeedbackAddress'];
+    accessibilityFeedbackEmail: FieldOutputTypes['public']['LegalProfile']['accessibilityFeedbackEmail'];
+    accessibilityFeedbackName: FieldOutputTypes['public']['LegalProfile']['accessibilityFeedbackName'];
+    accessibilityFeedbackPhone: FieldOutputTypes['public']['LegalProfile']['accessibilityFeedbackPhone'];
+    accessibilityFeedbackUrl: FieldOutputTypes['public']['LegalProfile']['accessibilityFeedbackUrl'];
+    accessibilityMethod: FieldOutputTypes['public']['LegalProfile']['accessibilityMethod'];
+    accessibilityReviewDate: FieldOutputTypes['public']['LegalProfile']['accessibilityReviewDate'];
+    accessibilityStatementDate: FieldOutputTypes['public']['LegalProfile']['accessibilityStatementDate'];
+    accessibilityStatus: FieldOutputTypes['public']['LegalProfile']['accessibilityStatus'];
+    analyticsEnabled: FieldOutputTypes['public']['LegalProfile']['analyticsEnabled'];
+    analyticsProvider: FieldOutputTypes['public']['LegalProfile']['analyticsProvider'];
+    bundesland: FieldOutputTypes['public']['LegalProfile']['bundesland'];
+    city: FieldOutputTypes['public']['LegalProfile']['city'];
+    contentResponsibleAddress: FieldOutputTypes['public']['LegalProfile']['contentResponsibleAddress'];
+    contentResponsibleName: FieldOutputTypes['public']['LegalProfile']['contentResponsibleName'];
+    country: FieldOutputTypes['public']['LegalProfile']['country'];
+    createdAt: FieldOutputTypes['public']['LegalProfile']['createdAt'];
+    customProcessorsJson: FieldOutputTypes['public']['LegalProfile']['customProcessorsJson'];
+    dpoAddress: FieldOutputTypes['public']['LegalProfile']['dpoAddress'];
+    dpoEmail: FieldOutputTypes['public']['LegalProfile']['dpoEmail'];
+    dpoName: FieldOutputTypes['public']['LegalProfile']['dpoName'];
+    dpoPhone: FieldOutputTypes['public']['LegalProfile']['dpoPhone'];
+    email: FieldOutputTypes['public']['LegalProfile']['email'];
+    entityKind: FieldOutputTypes['public']['LegalProfile']['entityKind'];
+    externalMapsEnabled: FieldOutputTypes['public']['LegalProfile']['externalMapsEnabled'];
+    fax: FieldOutputTypes['public']['LegalProfile']['fax'];
+    id: FieldOutputTypes['public']['LegalProfile']['id'];
+    legalForm: FieldOutputTypes['public']['LegalProfile']['legalForm'];
+    marketingPixelsEnabled: FieldOutputTypes['public']['LegalProfile']['marketingPixelsEnabled'];
+    nonAccessibleItems: FieldOutputTypes['public']['LegalProfile']['nonAccessibleItems'];
+    organizationName: FieldOutputTypes['public']['LegalProfile']['organizationName'];
+    phone: FieldOutputTypes['public']['LegalProfile']['phone'];
+    postalCode: FieldOutputTypes['public']['LegalProfile']['postalCode'];
+    registerCourt: FieldOutputTypes['public']['LegalProfile']['registerCourt'];
+    registerNumber: FieldOutputTypes['public']['LegalProfile']['registerNumber'];
+    representatives: FieldOutputTypes['public']['LegalProfile']['representatives'];
+    sessionReplayEnabled: FieldOutputTypes['public']['LegalProfile']['sessionReplayEnabled'];
+    streetAddress: FieldOutputTypes['public']['LegalProfile']['streetAddress'];
+    supervisoryAuthorityOverride: FieldOutputTypes['public']['LegalProfile']['supervisoryAuthorityOverride'];
+    tenantId: FieldOutputTypes['public']['LegalProfile']['tenantId'];
+    updatedAt: FieldOutputTypes['public']['LegalProfile']['updatedAt'];
+    vatId: FieldOutputTypes['public']['LegalProfile']['vatId'];
+    websiteId: FieldOutputTypes['public']['LegalProfile']['websiteId'];
+    websiteUrl: FieldOutputTypes['public']['LegalProfile']['websiteUrl'];
+    website: public_Website;
+    readonly [RelationKeys]?: 'website';
+  };
   export type public_MediaAsset = {
     byteSize: FieldOutputTypes['public']['MediaAsset']['byteSize'];
     contentType: FieldOutputTypes['public']['MediaAsset']['contentType'];
@@ -894,6 +942,7 @@ export namespace Models {
     bookings: public_Booking[];
     dataSources: public_DataSource[];
     employeePreferences: public_EmployeePreference[];
+    legalProfile: public_LegalProfile | null;
     mediaAssets: public_MediaAsset[];
     migrations: public_WebsiteMigration[];
     pages: public_Page[];
@@ -911,6 +960,7 @@ export namespace Models {
       | 'bookings'
       | 'dataSources'
       | 'employeePreferences'
+      | 'legalProfile'
       | 'mediaAssets'
       | 'migrations'
       | 'pages'
@@ -981,6 +1031,7 @@ export declare const models: {
     Dataset: Models.public_Dataset;
     EmployeePreference: Models.public_EmployeePreference;
     Invitation: Models.public_Invitation;
+    LegalProfile: Models.public_LegalProfile;
     MediaAsset: Models.public_MediaAsset;
     Membership: Models.public_Membership;
     Page: Models.public_Page;
@@ -2577,6 +2628,360 @@ type ContractBase = Omit<
               ];
               foreignKeys: readonly [];
             };
+            readonly legal_profiles: {
+              columns: {
+                readonly accessibilityFeedbackAddress: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly accessibilityFeedbackEmail: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly accessibilityFeedbackName: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly accessibilityFeedbackPhone: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly accessibilityFeedbackUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly accessibilityMethod: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'self_assessment'>;
+                  };
+                  readonly many: false;
+                };
+                readonly accessibilityReviewDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly accessibilityStatementDate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly accessibilityStatus: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'partially_compliant'>;
+                  };
+                  readonly many: false;
+                };
+                readonly analyticsEnabled: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly analyticsProvider: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly bundesland: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'DE-BY'>;
+                  };
+                  readonly many: false;
+                };
+                readonly city: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
+                readonly contentResponsibleAddress: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly contentResponsibleName: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly country: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'DE'>;
+                  };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly customProcessorsJson: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly dpoAddress: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly dpoEmail: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly dpoName: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly dpoPhone: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly email: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
+                readonly entityKind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'public_body'>;
+                  };
+                  readonly many: false;
+                };
+                readonly externalMapsEnabled: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly fax: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly legalForm: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
+                readonly marketingPixelsEnabled: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly nonAccessibleItems: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly organizationName: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly phone: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
+                readonly postalCode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
+                readonly registerCourt: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly registerNumber: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly representatives: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
+                readonly sessionReplayEnabled: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly streetAddress: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
+                readonly supervisoryAuthorityOverride: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly tenantId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly vatId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly websiteId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly websiteUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['websiteId'] },
+                { readonly columns: readonly ['websiteId', 'tenantId'] },
+              ];
+              indexes: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'legal_profiles';
+                    readonly columns: readonly ['websiteId', 'tenantId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Website';
+                    readonly columns: readonly ['id', 'tenantId'];
+                  };
+                },
+              ];
+            };
             readonly MediaAsset: {
               columns: {
                 readonly byteSize: {
@@ -3534,6 +3939,10 @@ type ContractBase = Omit<
     readonly WebsiteTheme: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'WebsiteTheme';
+    };
+    readonly legal_profiles: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'LegalProfile';
     };
   };
   readonly domain: {
@@ -4935,6 +5344,270 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly LegalProfile: {
+            readonly fields: {
+              readonly accessibilityFeedbackAddress: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly accessibilityFeedbackEmail: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly accessibilityFeedbackName: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly accessibilityFeedbackPhone: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly accessibilityFeedbackUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly accessibilityMethod: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly accessibilityReviewDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly accessibilityStatementDate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly accessibilityStatus: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly analyticsEnabled: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly analyticsProvider: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly bundesland: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly city: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly contentResponsibleAddress: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly contentResponsibleName: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly country: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly customProcessorsJson: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly dpoAddress: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly dpoEmail: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly dpoName: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly dpoPhone: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly email: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly entityKind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly externalMapsEnabled: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly fax: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly legalForm: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly marketingPixelsEnabled: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly nonAccessibleItems: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly organizationName: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly phone: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly postalCode: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly registerCourt: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly registerNumber: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly representatives: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sessionReplayEnabled: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly streetAddress: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly supervisoryAuthorityOverride: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly tenantId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly vatId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly websiteId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly websiteUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly website: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Website';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['websiteId', 'tenantId'];
+                  readonly targetFields: readonly ['id', 'tenantId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'legal_profiles';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly accessibilityFeedbackAddress: {
+                  readonly column: 'accessibilityFeedbackAddress';
+                };
+                readonly accessibilityFeedbackEmail: {
+                  readonly column: 'accessibilityFeedbackEmail';
+                };
+                readonly accessibilityFeedbackName: {
+                  readonly column: 'accessibilityFeedbackName';
+                };
+                readonly accessibilityFeedbackPhone: {
+                  readonly column: 'accessibilityFeedbackPhone';
+                };
+                readonly accessibilityFeedbackUrl: { readonly column: 'accessibilityFeedbackUrl' };
+                readonly accessibilityMethod: { readonly column: 'accessibilityMethod' };
+                readonly accessibilityReviewDate: { readonly column: 'accessibilityReviewDate' };
+                readonly accessibilityStatementDate: {
+                  readonly column: 'accessibilityStatementDate';
+                };
+                readonly accessibilityStatus: { readonly column: 'accessibilityStatus' };
+                readonly analyticsEnabled: { readonly column: 'analyticsEnabled' };
+                readonly analyticsProvider: { readonly column: 'analyticsProvider' };
+                readonly bundesland: { readonly column: 'bundesland' };
+                readonly city: { readonly column: 'city' };
+                readonly contentResponsibleAddress: {
+                  readonly column: 'contentResponsibleAddress';
+                };
+                readonly contentResponsibleName: { readonly column: 'contentResponsibleName' };
+                readonly country: { readonly column: 'country' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly customProcessorsJson: { readonly column: 'customProcessorsJson' };
+                readonly dpoAddress: { readonly column: 'dpoAddress' };
+                readonly dpoEmail: { readonly column: 'dpoEmail' };
+                readonly dpoName: { readonly column: 'dpoName' };
+                readonly dpoPhone: { readonly column: 'dpoPhone' };
+                readonly email: { readonly column: 'email' };
+                readonly entityKind: { readonly column: 'entityKind' };
+                readonly externalMapsEnabled: { readonly column: 'externalMapsEnabled' };
+                readonly fax: { readonly column: 'fax' };
+                readonly id: { readonly column: 'id' };
+                readonly legalForm: { readonly column: 'legalForm' };
+                readonly marketingPixelsEnabled: { readonly column: 'marketingPixelsEnabled' };
+                readonly nonAccessibleItems: { readonly column: 'nonAccessibleItems' };
+                readonly organizationName: { readonly column: 'organizationName' };
+                readonly phone: { readonly column: 'phone' };
+                readonly postalCode: { readonly column: 'postalCode' };
+                readonly registerCourt: { readonly column: 'registerCourt' };
+                readonly registerNumber: { readonly column: 'registerNumber' };
+                readonly representatives: { readonly column: 'representatives' };
+                readonly sessionReplayEnabled: { readonly column: 'sessionReplayEnabled' };
+                readonly streetAddress: { readonly column: 'streetAddress' };
+                readonly supervisoryAuthorityOverride: {
+                  readonly column: 'supervisoryAuthorityOverride';
+                };
+                readonly tenantId: { readonly column: 'tenantId' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly vatId: { readonly column: 'vatId' };
+                readonly websiteId: { readonly column: 'websiteId' };
+                readonly websiteUrl: { readonly column: 'websiteUrl' };
+              };
+            };
+          };
           readonly MediaAsset: {
             readonly fields: {
               readonly byteSize: {
@@ -5414,6 +6087,18 @@ type ContractBase = Omit<
                   readonly model: 'EmployeePreference';
                 };
                 readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id', 'tenantId'];
+                  readonly targetFields: readonly ['websiteId', 'tenantId'];
+                };
+              };
+              readonly legalProfile: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'LegalProfile';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
                 readonly on: {
                   readonly localFields: readonly ['id', 'tenantId'];
                   readonly targetFields: readonly ['websiteId', 'tenantId'];
@@ -6190,6 +6875,14 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'WebsiteTheme';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'legal_profiles';
             readonly field: 'id';
             readonly namespace: 'public';
           };
