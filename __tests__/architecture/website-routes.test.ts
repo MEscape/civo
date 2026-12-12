@@ -1,9 +1,10 @@
-﻿import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 import { builderRoutes } from '@modules/builder/client';
+import { legalRoutes } from '@modules/legal/client';
 import { releaseRoutes } from '@modules/release/client';
 import { websiteRoutes } from '@modules/website/client';
 
@@ -45,6 +46,7 @@ describe('website navigation and invalidation route contracts', () => {
     websiteRoutes.settings(id),
     websiteRoutes.users(id),
     websiteRoutes.audit(id),
+    legalRoutes.admin(id),
     websiteRoutes.platformUsers(),
     websiteRoutes.platformAudit(),
     builderRoutes.pages(id),

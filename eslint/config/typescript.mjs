@@ -75,9 +75,9 @@ export const typescript = [
       ],
     },
   },
-  // The module's public surface is explicitly typed.
+  // The module's public surfaces (server index & browser-safe client entry) are explicitly typed.
   {
-    files: ['src/modules/*/index.ts'],
+    files: ['src/modules/*/index.ts', 'src/modules/*/client.ts'],
     rules: { '@typescript-eslint/explicit-module-boundary-types': 'error' },
   },
 ];

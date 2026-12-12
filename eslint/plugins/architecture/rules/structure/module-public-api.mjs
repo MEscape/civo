@@ -3,13 +3,19 @@ import { classifyContext, defineRule, report } from '../../util.mjs';
 const INTERNAL_NAME =
   /(?:Repository|RecordMapper|Mapper)$|^(?:Prisma|Logger)[A-Z]|^create\w*ErrorBag$|_SELECT$|^(?:SELECT|select)[A-Z_]/;
 
-/** `index.ts` is the module's public API: explicit names, no internals. */
+/** `index.ts` and `client.ts` are the module's public APIs: explicit names, no internals. */
 export const modulePublicApi = defineRule({
   description:
-    "A module's index.ts re-exports explicit, intentional names only: no `export *`, no default export, no repositories, mappers, adapters or error factories.",
+    "A module's index.ts and client.ts re-export explicit, intentional names only: no `export *`, no default export, no repositories, mappers, adapters or error factories.",
   create(context) {
     const { file } = classifyContext(context);
-    if (!(file.area === 'module' && file.layer === 'root' && file.file === 'index.ts')) return {};
+    if (!(
+      file.area === 'module' &&
+      file.layer === 'root' &&
+      (file.file === 'index.ts' || file.file === 'client.ts')
+    )) {
+      return {};
+    }
     return {
       ExportAllDeclaration(node) {
         report(
@@ -41,7 +47,7 @@ export const modulePublicApi = defineRule({
           report(
             context,
             node,
-            'index.ts only re-exports; declare things in their own layer and re-export them by name.',
+            `${file.file} only re-exports; declare things in their own layer and re-export them by name.`,
           );
         }
       },

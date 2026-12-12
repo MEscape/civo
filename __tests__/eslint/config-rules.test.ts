@@ -279,3 +279,34 @@ describe('raw HTML', () => {
     }
   });
 });
+
+describe('telemetry SDK gating', () => {
+  it('blocks static and dynamic telemetry SDK imports outside @lib/privacy and @lib/logger, including src/i18n and src/proxy.ts', async () => {
+    const out = await lintFiles({
+      [COMPONENT]:
+        "import posthog from 'posthog-js';\nimport { Analytics } from '@vercel/analytics/react';\nexport const load = () => import('posthog-js');\nexport const x = [posthog, Analytics];\n",
+      'src/i18n/request.ts':
+        "import posthog from 'posthog-js';\nexport const load = () => import('posthog-js');\nexport const x = posthog;\n",
+      'src/proxy.ts':
+        "import { Analytics } from '@vercel/analytics/next';\nexport const load = () => import('@sentry/nextjs');\nexport const x = Analytics;\n",
+      'src/lib/privacy/telemetry.ts':
+        "import posthog from 'posthog-js';\nexport const load = () => import('posthog-js');\nexport const x = posthog;\n",
+      'src/lib/logger/sentry.ts':
+        "import * as Sentry from '@sentry/nextjs';\nexport const x = Sentry;\n",
+    });
+    expect(out[COMPONENT]!.join('\n')).toMatch(/no-restricted-imports/);
+    expect(out[COMPONENT]!.join('\n')).toMatch(
+      /no-restricted-syntax.*Telemetry SDKs must be gated/,
+    );
+    expect(out['src/i18n/request.ts']!.join('\n')).toMatch(/no-restricted-imports/);
+    expect(out['src/i18n/request.ts']!.join('\n')).toMatch(
+      /no-restricted-syntax.*Telemetry SDKs must be gated/,
+    );
+    expect(out['src/proxy.ts']!.join('\n')).toMatch(/no-restricted-imports/);
+    expect(out['src/proxy.ts']!.join('\n')).toMatch(
+      /no-restricted-syntax.*Telemetry SDKs must be gated/,
+    );
+    expect(out['src/lib/privacy/telemetry.ts']).toEqual([]);
+    expect(out['src/lib/logger/sentry.ts']).toEqual([]);
+  });
+});

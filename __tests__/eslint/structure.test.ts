@@ -138,11 +138,21 @@ export { shopRoutes } from './presentation/routes';
 export type { ShopView } from './application/contracts/shop-views';
 export type { ShopRepository } from './domain/ports/shop.repository';`,
     ),
-    valid('src/modules/shop/domain/models/shop.ts', 'export * from "./x";'), // only index.ts is a public API
+    valid(
+      'src/modules/shop/client.ts',
+      `export { shopRoutes } from './presentation/routes';
+export type { ShopView } from './application/contracts/shop-views';`,
+    ),
+    valid('src/modules/shop/domain/models/shop.ts', 'export * from "./x";'), // only index.ts/client.ts are public APIs
   ],
   invalid: [
     invalid(
       'src/modules/shop/index.ts',
+      "export * from './presentation/routes';",
+      /Avoid `export \*` in a module public API/,
+    ),
+    invalid(
+      'src/modules/shop/client.ts',
       "export * from './presentation/routes';",
       /Avoid `export \*` in a module public API/,
     ),
@@ -173,5 +183,6 @@ export type { ShopRepository } from './domain/ports/shop.repository';`,
       /implementation detail/,
     ),
     invalid('src/modules/shop/index.ts', 'export const x = 1;', /index\.ts only re-exports/),
+    invalid('src/modules/shop/client.ts', 'export const x = 1;', /client\.ts only re-exports/),
   ],
 });

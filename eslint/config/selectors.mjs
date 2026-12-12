@@ -113,6 +113,23 @@ export const LIB_DUPLICATES = [
 /** Selectors every source file gets: a block that sets `no-restricted-syntax` spreads these first. */
 export const EVERYWHERE = [...BASE, ...LIB_DUPLICATES];
 
+const TELEMETRY_SPECIFIER_PATTERN =
+  '/^(@sentry\\/|posthog-js($|\\/)|posthog-node($|\\/)|@vercel\\/analytics($|\\/)|@vercel\\/speed-insights($|\\/)|plausible-tracker$|@cloudflare\\/web-analytics$|mixpanel(?:-browser)?$)/';
+
+/** Blocks lazy dynamic `import(...)` of third-party analytics/telemetry SDKs outside @lib/privacy and @lib/logger. */
+export const TELEMETRY_DYNAMIC_IMPORTS = [
+  {
+    selector: `ImportExpression[source.value=${TELEMETRY_SPECIFIER_PATTERN}]`,
+    message:
+      'Telemetry SDKs must be gated via @lib/config flags and @lib/privacy scrubbing/consent; do not dynamically import outside @lib/logger or @lib/privacy.',
+  },
+  {
+    selector: `ImportExpression[source.type='TemplateLiteral'][source.quasis.length=1][source.quasis.0.value.raw=${TELEMETRY_SPECIFIER_PATTERN}]`,
+    message:
+      'Telemetry SDKs must be gated via @lib/config flags and @lib/privacy scrubbing/consent; do not dynamically import outside @lib/logger or @lib/privacy.',
+  },
+];
+
 /** docs/rules/typescript.md: domain and application code do not read the clock or randomness; they receive them. */
 export const CLOCK_READS = [
   {

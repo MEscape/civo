@@ -75,6 +75,10 @@ ruleTester.run('architecture/layer-imports', rules['layer-imports']!, {
       COMPONENT,
       "'use client';\nimport { placeOrderAction } from '../actions/place-order-action';",
     ),
+    valid(
+      'src/app/[locale]/shops/widget.tsx',
+      "'use client';\nimport { shopRoutes } from '@modules/shop/client';\nimport type { ShopView } from '@modules/shop';",
+    ),
   ],
   invalid: [
     invalid(DOMAIN, "import { db } from '@lib/db';", /Domain must not import '@lib\/db'/),
@@ -219,6 +223,11 @@ ruleTester.run('architecture/layer-imports', rules['layer-imports']!, {
       'src/modules/shop/client.ts',
       "export { PlaceOrder } from './application/commands/place-order';",
       /must not be part of the module's browser-safe API/,
+    ),
+    invalid(
+      'src/app/[locale]/shops/widget.tsx',
+      "'use client';\nimport { shopQueries } from '@modules/shop';",
+      /server barrel/,
     ),
     invalid(
       COMPONENT,

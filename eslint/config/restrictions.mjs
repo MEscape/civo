@@ -7,6 +7,7 @@ import {
   BASE,
   EVERYWHERE,
   RANDOMNESS,
+  TELEMETRY_DYNAMIC_IMPORTS,
 } from './selectors.mjs';
 
 /**
@@ -100,6 +101,57 @@ const NO_ZOD = {
   patterns: [{ group: ['zod/*'], message: 'Zod belongs to the presentation layer.' }],
 };
 
+/** Third-party error/analytics SDKs are gated exclusively behind @lib/logger and @lib/privacy (docs/rules/observability.md). */
+const TELEMETRY_SDKS = {
+  paths: [
+    {
+      name: 'posthog-js',
+      message:
+        'Analytics SDKs stay behind @lib/privacy consent and route-sensitivity gates; do not import directly.',
+    },
+    {
+      name: 'posthog-node',
+      message:
+        'Analytics SDKs stay behind @lib/privacy consent and route-sensitivity gates; do not import directly.',
+    },
+    {
+      name: 'plausible-tracker',
+      message:
+        'Analytics SDKs stay behind @lib/privacy consent and route-sensitivity gates; do not import directly.',
+    },
+    {
+      name: '@cloudflare/web-analytics',
+      message:
+        'Analytics SDKs stay behind @lib/privacy consent and route-sensitivity gates; do not import directly.',
+    },
+    {
+      name: 'mixpanel',
+      message:
+        'Analytics SDKs stay behind @lib/privacy consent and route-sensitivity gates; do not import directly.',
+    },
+    {
+      name: 'mixpanel-browser',
+      message:
+        'Analytics SDKs stay behind @lib/privacy consent and route-sensitivity gates; do not import directly.',
+    },
+  ],
+  patterns: [
+    {
+      group: [
+        '@sentry/*',
+        'posthog-js/*',
+        'posthog-node/*',
+        '@vercel/analytics',
+        '@vercel/analytics/*',
+        '@vercel/speed-insights',
+        '@vercel/speed-insights/*',
+      ],
+      message:
+        'Telemetry SDKs must be gated via @lib/config flags and @lib/privacy scrubbing/consent; import through @lib/logger or @lib/privacy.',
+    },
+  ],
+};
+
 const merge = (...configs) => ({
   paths: configs.flatMap((c) => c.paths ?? []),
   patterns: configs.flatMap((c) => c.patterns ?? []),
@@ -116,14 +168,24 @@ export const restrictions = [
     // src/proxy.ts is the framework's request entry point: it must build the next-intl middleware itself.
     ignores: ['src/i18n/**', 'src/proxy.ts'],
     rules: {
-      'no-restricted-imports': ['error', merge(LOCALE_WRAPPERS, MODULE_ALIAS)],
+      'no-restricted-imports': ['error', merge(LOCALE_WRAPPERS, MODULE_ALIAS, TELEMETRY_SDKS)],
+    },
+  },
+  // src/i18n and src/proxy.ts are exempt from locale-wrapper rules, never from telemetry gating.
+  {
+    files: ['src/i18n/**/*.{ts,tsx}', 'src/proxy.ts'],
+    rules: {
+      'no-restricted-imports': ['error', TELEMETRY_SDKS],
     },
   },
   {
     files: ['src/modules/**/*.{ts,tsx}'],
     ignores: ['src/i18n/**'],
     rules: {
-      'no-restricted-imports': ['error', merge(LOCALE_WRAPPERS, MODULE_ALIAS, MODULE_PACKAGES)],
+      'no-restricted-imports': [
+        'error',
+        merge(LOCALE_WRAPPERS, MODULE_ALIAS, MODULE_PACKAGES, TELEMETRY_SDKS),
+      ],
     },
   },
 
@@ -131,12 +193,12 @@ export const restrictions = [
   {
     files: SOURCE_FILES,
     ignores: ['src/lib/config/public-env.ts', 'src/lib/config/server.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...EVERYWHERE] },
+    rules: { 'no-restricted-syntax': ['error', ...EVERYWHERE, ...TELEMETRY_DYNAMIC_IMPORTS] },
   },
   // The helpers themselves are where they are defined.
   {
     files: ['src/lib/utils/**/*.{ts,tsx}', 'src/lib/pagination/page-request.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...BASE] },
+    rules: { 'no-restricted-syntax': ['error', ...BASE, ...TELEMETRY_DYNAMIC_IMPORTS] },
   },
   // --- domain: no clock reads, no randomness, no process ---------------------
   // Parsing a date (`new Date(iso)`) is deterministic and allowed; READING the clock is not.
@@ -151,7 +213,13 @@ export const restrictions = [
             'Domain code must not read process.env; import from @lib/config instead (AI_RULES.md §11).',
         },
       ],
-      'no-restricted-syntax': ['error', ...EVERYWHERE, ...CLOCK_READS, ...RANDOMNESS],
+      'no-restricted-syntax': [
+        'error',
+        ...EVERYWHERE,
+        ...CLOCK_READS,
+        ...RANDOMNESS,
+        ...TELEMETRY_DYNAMIC_IMPORTS,
+      ],
     },
   },
   // --- application: same determinism rules, no HTTP objects, no raw FormData ---
@@ -176,20 +244,39 @@ export const restrictions = [
             'Application code must not read process.env; import from @lib/config instead (AI_RULES.md §11).',
         },
       ],
-      'no-restricted-syntax': ['error', ...EVERYWHERE, FORM_DATA, ...CLOCK_READS, ...RANDOMNESS],
+      'no-restricted-syntax': [
+        'error',
+        ...EVERYWHERE,
+        FORM_DATA,
+        ...CLOCK_READS,
+        ...RANDOMNESS,
+        ...TELEMETRY_DYNAMIC_IMPORTS,
+      ],
     },
   },
   // --- presentation & pages: approved UI primitives --------------------------
   {
     files: ['src/modules/*/presentation/**/*.tsx', 'src/app/**/*.tsx'],
     rules: {
-      'no-restricted-syntax': ['error', ...EVERYWHERE, ...LOCALE_FORMATTING],
+      'no-restricted-syntax': [
+        'error',
+        ...EVERYWHERE,
+        ...LOCALE_FORMATTING,
+        ...TELEMETRY_DYNAMIC_IMPORTS,
+      ],
     },
   },
   // Hooks and helpers of a module's presentation layer format through the request locale too.
   {
     files: ['src/modules/*/presentation/**/*.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...EVERYWHERE, ...LOCALE_FORMATTING] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...EVERYWHERE,
+        ...LOCALE_FORMATTING,
+        ...TELEMETRY_DYNAMIC_IMPORTS,
+      ],
+    },
   },
   // --- error boundaries never show the failure itself ------------------------
   {
@@ -199,7 +286,13 @@ export const restrictions = [
       'src/components/shared/route-error-panel.tsx',
     ],
     rules: {
-      'no-restricted-syntax': ['error', ...EVERYWHERE, ...LOCALE_FORMATTING, ERROR_DETAILS],
+      'no-restricted-syntax': [
+        'error',
+        ...EVERYWHERE,
+        ...LOCALE_FORMATTING,
+        ERROR_DETAILS,
+        ...TELEMETRY_DYNAMIC_IMPORTS,
+      ],
     },
   },
   // --- UI formats through the request locale ---------------------------------
@@ -208,7 +301,7 @@ export const restrictions = [
     rules: {
       'no-restricted-imports': [
         'error',
-        merge(LOCALE_WRAPPERS, MODULE_ALIAS, MODULE_PACKAGES, FORMATTERS),
+        merge(LOCALE_WRAPPERS, MODULE_ALIAS, MODULE_PACKAGES, FORMATTERS, TELEMETRY_SDKS),
       ],
     },
   },
@@ -218,14 +311,24 @@ export const restrictions = [
     rules: {
       'no-restricted-imports': [
         'error',
-        merge(LOCALE_WRAPPERS, MODULE_ALIAS, MODULE_PACKAGES, NO_ZOD),
+        merge(LOCALE_WRAPPERS, MODULE_ALIAS, MODULE_PACKAGES, NO_ZOD, TELEMETRY_SDKS),
       ],
     },
   },
   {
     files: ['src/app/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': ['error', merge(LOCALE_WRAPPERS, MODULE_ALIAS, FORMATTERS)],
+      'no-restricted-imports': [
+        'error',
+        merge(LOCALE_WRAPPERS, MODULE_ALIAS, FORMATTERS, TELEMETRY_SDKS),
+      ],
+    },
+  },
+  {
+    files: ['src/lib/privacy/**/*.{ts,tsx}', 'src/lib/logger/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', merge(LOCALE_WRAPPERS, MODULE_ALIAS)],
+      'no-restricted-syntax': ['error', ...EVERYWHERE],
     },
   },
 ];

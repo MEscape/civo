@@ -14,8 +14,6 @@ export const CONFIG_FILES = [
   'prisma/seed.ts',
   'prisma/config.ts',
   'scripts/**/*.{ts,js}',
-  'middleware.ts',
-  'instrumentation.ts',
   'vitest.setup.ts',
   'vitest.config.ts',
 ];
@@ -41,8 +39,8 @@ export const FRAMEWORK_FILES = [
   'src/i18n/request.ts',
   'src/i18n/locales/*.ts',
   'next.config.{js,ts,mjs}',
-  'middleware.ts',
-  'instrumentation.ts',
+  'src/proxy.ts',
+  'src/instrumentation*.ts',
   'prisma/config.ts',
 ];
 

@@ -266,13 +266,22 @@ export const layerImports = defineRule({
             "Client Components must not import `serverEnv` (it holds secrets). Import `publicEnv` from '@lib/config'.";
         }
         if (message === null && isClient && !isTypeOnly) {
+          const isModuleServerBarrel =
+            file.area === 'app' &&
+            target.kind === 'internal' &&
+            target.area === 'module' &&
+            target.layer === 'root' &&
+            target.file === 'index';
           const serverOnly =
             SERVER_ONLY_SPECIFIERS.some((pattern) => pattern.test(specifier)) ||
+            isModuleServerBarrel ||
             (target.kind === 'internal' &&
               target.area === 'module' &&
               (target.file === 'composition' || target.layer === 'infrastructure'));
           if (serverOnly) {
-            message = `Client Components must not import server-only code ('${specifier}'). Call a Server Action instead; composition roots and infrastructure never enter the client bundle.`;
+            message = isModuleServerBarrel
+              ? `Client Components must not import a module's server barrel ('${specifier}'). Import browser-safe symbols from '@modules/${target.module}/client' instead.`
+              : `Client Components must not import server-only code ('${specifier}'). Call a Server Action instead; composition roots and infrastructure never enter the client bundle.`;
           }
         }
         if (message !== null) report(context, node, message);

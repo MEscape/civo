@@ -24,9 +24,29 @@ export const LAYERS = /** @type {const} */ ([
 /** Shared libraries (`@lib/<name>`) each layer may import. Anything else is reported. */
 export const SHARED_LIB_ALLOW = {
   domain: ['errors', 'result', 'utils', 'pagination'],
-  application: ['errors', 'result', 'utils', 'pagination'],
-  infrastructure: ['errors', 'result', 'utils', 'logger', 'db', 'config', 'mail', 'pagination'],
-  presentation: ['errors', 'result', 'utils', 'actions', 'seo', 'config', 'fonts', 'pagination'],
+  application: ['errors', 'result', 'utils', 'pagination', 'privacy'],
+  infrastructure: [
+    'errors',
+    'result',
+    'utils',
+    'logger',
+    'db',
+    'config',
+    'mail',
+    'pagination',
+    'privacy',
+  ],
+  presentation: [
+    'errors',
+    'result',
+    'utils',
+    'actions',
+    'seo',
+    'config',
+    'fonts',
+    'pagination',
+    'privacy',
+  ],
   // composition.ts, index.ts and module-root files: everything.
   root: null,
 };
@@ -477,7 +497,7 @@ export const UI_COMPOSITION = {
       why: 'one look for every table',
     },
     input: {
-      use: "`Input` from '@components/ui/input', or `TextField` from '@components/shared/text-field' when it needs a label, hint and error",
+      use: "`Input` from '@components/ui/input', or `TextField` from '@components/shared/field' when it needs a label, hint and error",
     },
     textarea: { use: "`Textarea` from '@components/ui/input'" },
     label: { use: "`Label` from '@components/ui/input', or a field from '@components/shared'" },

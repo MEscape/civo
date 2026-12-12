@@ -56,6 +56,17 @@ describe('the tables a tenant owns', () => {
     expect(checks).toContain('"id" = "tenantId"');
     expect(owned['Website']?.pins).toContain('id');
   });
+
+  it('maps @@map SQL tables back onto ORM model names such as LegalProfile', () => {
+    const models = (
+      loadOwnership() as { models?: Record<string, { pins: string[]; tableName: string }> }
+    ).models;
+
+    expect(models?.['LegalProfile']).toEqual({
+      pins: expect.arrayContaining(['tenantId', 'websiteId']),
+      tableName: 'legal_profiles',
+    });
+  });
 });
 
 /** Every `@owner-scope <kind> <reason>` in a repository: each is a way data is reached without a pinned tenant. */

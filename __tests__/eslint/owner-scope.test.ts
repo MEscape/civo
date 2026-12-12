@@ -71,6 +71,7 @@ ruleTester.run('architecture/owner-scope', rules['owner-scope']!, {
       method('db.raw.sql`SELECT 1 FROM "AuditEntry" WHERE "websiteId" = ${websiteId}`.build()'),
     ),
     valid(REPO, method('db.raw.sql`SELECT pg_advisory_xact_lock(${key})`.build()')),
+    valid(REPO, method('db.orm.public.LegalProfile.where({ websiteId, tenantId }).first()')),
   ],
   invalid: [
     invalid(REPO, method('db.orm.public.Booking.where({ id }).first()'), UNBOUND),
@@ -120,10 +121,16 @@ ruleTester.run('architecture/owner-scope', rules['owner-scope']!, {
       `export class Repo {\n  /** @owner-scope actor Bound to the person. */\n  mine(actorId) {\n    return db.orm.public.Membership.where({ actorId }).all();\n  }\n  find(id) {\n    return db.orm.public.Booking.where({ id }).first();\n  }\n}`,
       UNBOUND,
     ),
-    // Raw SQL on an owned table without its owner.
+    // Raw SQL on an owned table without its owner, and mapped SQL table / ORM model names.
+    invalid(REPO, method('db.orm.public.LegalProfile.where({ id }).first()'), UNBOUND),
     invalid(
       REPO,
       method('db.raw.sql`SELECT * FROM "Booking" WHERE "id" = ${id}`.build()'),
+      /raw statement on an owned table/,
+    ),
+    invalid(
+      REPO,
+      method('db.raw.sql`SELECT * FROM "legal_profiles" WHERE "id" = ${id}`.build()'),
       /raw statement on an owned table/,
     ),
   ],

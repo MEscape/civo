@@ -144,9 +144,10 @@ export function createOwnerScopeRule(getOwnership = (context) => loadOwnership(c
       'Queries on owned tables are pinned to their owner, or tagged with the owner-scope tag and a stated reason.',
     create(context) {
       const ownership = getOwnership(context);
-      const tables = ownership?.tables ?? {};
-      const tableNames = Object.keys(tables);
-      if (tableNames.length === 0) return {};
+      const rawTables = ownership?.tables ?? {};
+      const tables = ownership?.models ?? rawTables;
+      const modelNames = Object.keys(tables);
+      if (modelNames.length === 0) return {};
 
       const { file } = classifyContext(context);
       const isRepository =
@@ -157,7 +158,9 @@ export function createOwnerScopeRule(getOwnership = (context) => loadOwnership(c
       const tag = ownership.tag ?? 'owner-scope';
       const TAG = new RegExp(`@${tag}[ \\t]+([\\w-]+)[ \\t]*([^\\n]*)`);
       const columns = ownership.columns ?? [];
-      const QUOTED_TABLES = tableNames.map((name) => `"${name}"`);
+      const QUOTED_TABLES = [
+        ...new Set([...Object.keys(rawTables), ...modelNames].map((name) => `"${name}"`)),
+      ];
       const RAW_PIN = columns.length > 0 ? new RegExp(`"(?:${columns.join('|')})"`) : /(?!)/;
       const OWNER_PINS = new Set(columns);
 

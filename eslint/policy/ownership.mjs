@@ -8,6 +8,25 @@ import { join } from 'node:path';
 import { OWNERSHIP } from './policy.mjs';
 
 const tablesOf = (contract) => contract?.storage?.namespaces?.public?.entries?.table ?? {};
+const rootsOf = (contract) => contract?.roots ?? {};
+
+/** Maps SQL table ownership back onto Prisma ORM model names using `contract.roots` (supporting `@@map`). */
+export function deriveModelMap(contract, ownedTables) {
+  const models = {};
+  const roots = rootsOf(contract);
+  for (const [sqlName, root] of Object.entries(roots)) {
+    if (sqlName in ownedTables) {
+      const model = root?.model ?? sqlName;
+      models[model] = { ...ownedTables[sqlName], tableName: sqlName };
+    }
+  }
+  for (const [sqlName, info] of Object.entries(ownedTables)) {
+    if (!(sqlName in roots) && !(sqlName in models)) {
+      models[sqlName] = { ...info, tableName: sqlName };
+    }
+  }
+  return models;
+}
 
 /**
  * `{ [table]: { pins: string[], via?: string } }` for every table `columns` reaches:
@@ -54,10 +73,12 @@ export function loadOwnership(root = process.cwd()) {
   if (cache.has(root)) return cache.get(root);
   const path = join(root, OWNERSHIP.contractFile);
   const contract = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+  const tables = deriveOwnedTables(contract, OWNERSHIP.columns);
   const ownership = {
     columns: OWNERSHIP.columns,
     tag: OWNERSHIP.tag,
-    tables: deriveOwnedTables(contract, OWNERSHIP.columns),
+    tables,
+    models: deriveModelMap(contract, tables),
   };
   cache.set(root, ownership);
   return ownership;
