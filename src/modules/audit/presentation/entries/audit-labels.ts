@@ -14,6 +14,14 @@ export const SOURCE_MESSAGE_KEYS = {
   legal: 'sources.legal',
 } as const satisfies Record<AuditSource, `sources.${string}`>;
 
+/** Prototype-safe lookup in a resolved member names dictionary. */
+export function memberNameOf(
+  names: Readonly<Record<string, string>> | null,
+  id: string,
+): string | undefined {
+  return names !== null && Object.hasOwn(names, id) ? names[id] : undefined;
+}
+
 /**
  * Who an entry names, for people: a member by name, someone who has left as
  * a former member, and without sign-in (no accounts to name) just "member".
@@ -29,5 +37,5 @@ export function actorLabel(
   if (names === null) {
     return t('actors.member');
   }
-  return names[entry.actorId] ?? t('actors.formerMember');
+  return memberNameOf(names, entry.actorId) ?? t('actors.formerMember');
 }

@@ -21,6 +21,8 @@ export type AuditSubjectKind = (typeof AUDIT_SUBJECT_KINDS)[number];
  * The detail fields that name a thing by id, and what they name. The modules
  * share these field names in their events, so one table reads them all; a
  * field not listed here is a plain value (a count, a code, a list of names).
+ * `invitationId` is intentionally excluded because presentation folds it out
+ * and never resolves invitation records.
  */
 export const AUDIT_SUBJECT_FIELDS = {
   pageId: 'page',
@@ -37,7 +39,6 @@ export const AUDIT_SUBJECT_FIELDS = {
   bookingId: 'booking',
   subjectId: 'member',
   memberId: 'member',
-  invitationId: 'invitation',
 } as const satisfies Readonly<Record<string, AuditSubjectKind>>;
 
 /** What a detail field names, or `null` for a plain value. */

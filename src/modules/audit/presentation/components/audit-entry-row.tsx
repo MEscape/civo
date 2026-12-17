@@ -42,7 +42,7 @@ export function SeverityMark({
   );
 }
 
-/** The two questions an entry raises, as links: what else did this person do, and how often did this happen. */
+/** The follow-up questions an entry raises, as links: what else did this person do, and how often did this happen. */
 function EntryActions({
   entry,
   ctx,
@@ -94,7 +94,7 @@ export function EntryDetails({
   readonly ctx: EntryContext;
   readonly described: EntryDescription;
 }) {
-  const { t, format, names, websites } = ctx;
+  const { t, format, names, websiteNames } = ctx;
   const { actor, facts, websiteName } = described;
 
   return (
@@ -113,7 +113,7 @@ export function EntryDetails({
               format={format}
               fact={fact}
               names={names}
-              showIds={websites !== undefined}
+              showIds={websiteNames !== undefined}
             />
           </Fact>
         ))}

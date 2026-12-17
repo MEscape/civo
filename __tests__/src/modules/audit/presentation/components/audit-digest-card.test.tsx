@@ -7,11 +7,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuditDigestCard } from '@modules/audit/presentation/components/audit-digest-card';
 import en from '@modules/audit/presentation/i18n/en.json';
 
-import { createAppFormatters } from '@i18n/formatters/app-formatters';
+import { createAppFormatters } from '@i18n';
 
 import { entryView } from '../support/trail-view';
 
-vi.mock('@i18n', () => ({
+vi.mock('@i18n', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Link: ({ children, ...props }: ComponentProps<'a'>) => <a {...props}>{children}</a>,
 }));
 vi.mock('@i18n/server', () => ({

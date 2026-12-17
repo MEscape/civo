@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
+import { ANY_FILTER_VALUE } from '@components/shared/filter-bar';
+
 import { pageParamsSchema } from '@lib/pagination';
 
+import { isValidActorId, isValidWebsiteId } from '../../application/contracts/audit-constraints';
 import {
   AUDIT_PERIODS,
   AUDIT_SOURCES,
@@ -13,17 +16,20 @@ import type { AuditFilter, AuditPageOptions } from '../../application/contracts/
 /** An event type as modules name them: `area.event`, lower case. */
 const EVENT_TYPE_PATTERN = /^[a-z_]+(?:\.[a-z_]+)+$/;
 const EVENT_TYPE_MAX = 80;
-const ACTOR_ID_MAX = 128;
 
 const MEMBER_PREFIX = 'member:';
 
 /**
  * The audit page's address parameters. Untrusted and possibly repeated, so
- * every one falls back instead of failing: a hand-edited address shows the
- * unfiltered trail, not an error page.
+ * invalid values and the select's `ANY_FILTER_VALUE` sentinel fall back to
+ * `undefined` instead of triggering an error or a 404.
  */
 export const auditParamsSchema = pageParamsSchema.extend({
-  website: z.string().max(ACTOR_ID_MAX).optional().catch(undefined),
+  website: z
+    .string()
+    .refine((value) => value !== ANY_FILTER_VALUE && isValidWebsiteId(value))
+    .optional()
+    .catch(undefined),
   area: z.enum(AUDIT_SOURCES).optional().catch(undefined),
   event: z.string().max(EVENT_TYPE_MAX).regex(EVENT_TYPE_PATTERN).optional().catch(undefined),
   who: z
@@ -32,7 +38,7 @@ export const auditParamsSchema = pageParamsSchema.extend({
       z
         .string()
         .startsWith(MEMBER_PREFIX)
-        .max(MEMBER_PREFIX.length + ACTOR_ID_MAX),
+        .refine((value) => isValidActorId(value.slice(MEMBER_PREFIX.length))),
     ])
     .optional()
     .catch(undefined),
@@ -55,8 +61,7 @@ function actorOf(who: string | undefined): AuditFilter['actor'] {
   if (who === 'visitor' || who === 'system') {
     return { kind: who };
   }
-  const id = who.slice(MEMBER_PREFIX.length);
-  return id === '' ? null : { kind: 'member', id };
+  return { kind: 'member', id: who.slice(MEMBER_PREFIX.length) };
 }
 
 /** The filter and the page an address asks for. */
@@ -67,7 +72,7 @@ export function parseAuditParams(raw: Readonly<Record<string, string | string[] 
   const params = auditParamsSchema.parse(raw);
   return {
     filter: {
-      websiteId: params.website === undefined || params.website === '' ? null : params.website,
+      websiteId: params.website ?? null,
       source: params.area ?? null,
       type: params.event ?? null,
       actor: actorOf(params.who),

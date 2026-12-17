@@ -15,6 +15,7 @@ import type {
   AuditSubjectIds,
   AuditSubjects,
   AuditTrailView,
+  MemberNamesScope,
 } from '../../application/contracts/audit-views';
 
 export type AuditAdministrationScope =
@@ -24,8 +25,6 @@ export type AuditAdministrationScope =
       readonly websiteAuditHref?: ((websiteId: string) => string) | undefined;
     };
 
-export type AuditScope = AuditAdministrationScope;
-
 /**
  * Names the things the shown entries refer to (pages, data, bookings), as far as the reader may
  * see them. Supplied by the route, which may reach the modules that own those things; audit may not.
@@ -34,7 +33,6 @@ export type ResolveAuditSubjects = (ids: AuditSubjectIds) => Promise<AuditSubjec
 
 export interface LoadAuditAdministrationInput {
   readonly locale: Locale;
-  readonly pathname: string;
   readonly scope: AuditAdministrationScope;
   readonly searchParams: Readonly<Record<string, string | string[] | undefined>>;
   readonly queries: AuditReaders;
@@ -56,9 +54,42 @@ export interface AuditAdministrationView {
   readonly websiteAuditHref?: ((websiteId: string) => string) | undefined;
 }
 
+function memberScopeOf(
+  scope: AuditAdministrationScope,
+  filter: AuditFilter,
+  trail: AuditTrailView | AuditAcrossWebsitesView,
+): MemberNamesScope {
+  if (scope.kind === 'website') {
+    return { kind: 'website', websiteId: scope.websiteId };
+  }
+  // When narrowed to one website in the global trail, resolve directly against it even if the
+  // reader's website allowlist was truncated.
+  if (filter.websiteId !== null) {
+    return { kind: 'website', websiteId: filter.websiteId };
+  }
+  if ('reach' in trail) {
+    return trail.reach === 'platform'
+      ? { kind: 'platform' }
+      : { kind: 'websites', websiteIds: trail.websites.map((website) => website.id) };
+  }
+  return { kind: 'platform' };
+}
+
+async function resolveMemberLabels(
+  queries: AuditReaders,
+  actorIds: readonly string[],
+  memberScope: MemberNamesScope,
+) {
+  if (actorIds.length === 0 || !queries.resolveMemberNames) {
+    return null;
+  }
+  const outcome = await queries.resolveMemberNames(actorIds, memberScope);
+  return outcome.isOk() ? outcome.value : null;
+}
+
 /**
  * Loads everything the audit administration screen displays in either scope:
- * the filtered trail page, event facet counts, member names, and website options.
+ * the filtered trail page, event facet counts, member names, subject names, and website options.
  * A user without read permission receives a 404.
  */
 export async function loadAuditAdministration({
@@ -78,30 +109,43 @@ export async function loadAuditAdministration({
   );
 
   const shown = trail.entries.items;
-  const entryActors = shown
-    .map((e) => e.actorId)
-    .filter((id): id is string => typeof id === 'string' && id.length > 0);
+  const entryActors = shown.flatMap((entry) =>
+    entry.actorId !== null && entry.actorId.length > 0 ? [entry.actorId] : [],
+  );
   const subjectIds = subjectIdsOf(shown);
+
+  // Prioritize actors visible on the current page ahead of filter-dropdown members so capping never
+  // turns visible page entries into "Former member".
   const allActorIds = unique([
-    ...trail.memberIds,
     ...entryActors,
     ...(subjectIds.get('member') ?? []),
+    ...trail.memberIds,
   ]);
 
-  let names: Record<string, string> | null = null;
-  if (allActorIds.length > 0 && queries.resolveMemberNames) {
-    const namesResult = await queries.resolveMemberNames(allActorIds);
-    if (namesResult.isOk()) {
-      names = Object.fromEntries(namesResult.value.names.map((n) => [n.id, n.name]));
-    }
-  }
+  const [resolvedNames, eventLabels, subjects] = await Promise.all([
+    resolveMemberLabels(queries, allActorIds, memberScopeOf(scope, filter, trail)),
+    loadEventLabels(locale, [...shown, ...trail.types]),
+    resolveSubjects === undefined
+      ? Promise.resolve<AuditSubjects>({})
+      : resolveSubjects(subjectIds),
+  ]);
+
+  const names =
+    resolvedNames === null
+      ? null
+      : Object.fromEntries(resolvedNames.names.map((member) => [member.id, member.name]));
+
+  const annotatedTrail =
+    resolvedNames?.isTruncated === true && !trail.isMembersTruncated
+      ? { ...trail, isMembersTruncated: true }
+      : trail;
 
   return {
     filter,
-    trail,
-    eventLabels: await loadEventLabels(locale, [...shown, ...trail.types]),
+    trail: annotatedTrail,
+    eventLabels,
     names,
-    subjects: resolveSubjects === undefined ? {} : await resolveSubjects(subjectIds),
+    subjects,
     websites: 'websites' in trail ? trail.websites : undefined,
     websiteAuditHref: scope.kind === 'global' ? scope.websiteAuditHref : undefined,
   };

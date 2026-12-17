@@ -10,7 +10,8 @@ import { entryView, trailView } from '../support/trail-view';
 
 vi.mock('@i18n/server', () => ({ getMessages: () => Promise.resolve({}) }));
 
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   notFound: () => {
     throw new Error('not-found');
   },

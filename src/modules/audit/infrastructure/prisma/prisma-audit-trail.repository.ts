@@ -9,7 +9,7 @@ import { isDefined, literalGuard } from '@lib/utils';
 
 import { AUDIT_ERROR_CODES } from '../../domain/errors/audit-errors';
 import { AUDIT_SOURCES } from '../../domain/models/audit-entry';
-import { toActorId } from '../../domain/models/ids';
+import { isValidActorId, toActorId } from '../../domain/models/ids';
 
 import {
   ACTOR_KIND_RECORD,
@@ -22,10 +22,12 @@ import type { AuditActor, AuditEntry, NewAuditEntry } from '../../domain/models/
 import type { AuditScope } from '../../domain/models/audit-scope';
 import type { ActorId, WebsiteId } from '../../domain/models/ids';
 import type {
-  AuditDayCount,
   AuditCriteria,
+  AuditDayCount,
+  AuditFacetCriteria,
   AuditTrailRepository,
   AuditTypeCount,
+  TruncatedAuditList,
 } from '../../domain/ports/audit-trail.repository';
 
 const failures = createPersistenceFailures({
@@ -48,42 +50,38 @@ function actorWhere(actor: AuditActor | null) {
 
 /**
  * The entries a scope covers: one website, an authorized allowlist, or (the platform's scope) every
- * website. Every read starts here, so no query can forget to name its tenants.
+ * website, restricted to sources this build recognizes so every read describes the same rows.
  *
  * @owner-scope platform The platform scope reads every website and can only be named, never defaulted to: `AuditScope` has no absent value, a website scope pins `websiteId`, and an allowlist pins `websiteId IN (...)` and cannot be empty.
  */
-function inScope(scope: AuditScope) {
+function knownEntriesInScope(scope: AuditScope) {
   const entries = db.orm.public.AuditEntry;
-  switch (scope.kind) {
-    case 'platform':
-      return entries.where({});
-    case 'website':
-      return entries.where({ websiteId: scope.websiteId });
-    case 'websites':
-      return entries.where((entry) => entry.websiteId.in([...scope.websiteIds]));
-  }
+  const scoped = (() => {
+    switch (scope.kind) {
+      case 'platform':
+        return entries.where({});
+      case 'website':
+        return entries.where({ websiteId: scope.websiteId });
+      case 'websites':
+        return entries.where((entry) => entry.websiteId.in([...scope.websiteIds]));
+    }
+  })();
+  return scoped.where((entry) => entry.source.in([...AUDIT_SOURCES]));
 }
 
-/**
- * The entries of the scope that match the criteria; every part maps onto an index's leading columns.
- * Only entries of an area this build knows are matched: `toAuditEntry` could not name the others,
- * so excluding them here keeps the total, the page and the facets describing the same rows.
- */
+/** The entries of the scope that match the criteria; every part maps onto an index's leading columns. */
 function matching(
   scope: AuditScope,
-  criteria: Omit<AuditCriteria, 'source' | 'type'> &
-    Partial<Pick<AuditCriteria, 'source' | 'type'>>,
+  criteria: AuditFacetCriteria & Partial<Pick<AuditCriteria, 'source' | 'type'>>,
 ) {
-  const equal = inScope(scope)
-    .where((entry) => entry.source.in([...AUDIT_SOURCES]))
-    .where({
-      ...(criteria.source === undefined || criteria.source === null
-        ? {}
-        : { source: criteria.source }),
-      ...(criteria.type === undefined || criteria.type === null ? {} : { type: criteria.type }),
-      ...(criteria.onlyWarnings ? { severity: SEVERITY_RECORD.warn } : {}),
-      ...actorWhere(criteria.actor),
-    });
+  const equal = knownEntriesInScope(scope).where({
+    ...(criteria.source === undefined || criteria.source === null
+      ? {}
+      : { source: criteria.source }),
+    ...(criteria.type === undefined || criteria.type === null ? {} : { type: criteria.type }),
+    ...(criteria.onlyWarnings ? { severity: SEVERITY_RECORD.warn } : {}),
+    ...actorWhere(criteria.actor),
+  });
   const { since } = criteria;
   return since === null
     ? equal
@@ -92,8 +90,8 @@ function matching(
 
 /**
  * Prisma-backed trail, the only place that touches `db` for it. Every read
- * names its scope (one website, an authorized allowlist, or the platform) and is
- * bounded; failures are infrastructure only and logged once, here.
+ * names its scope (one website, an authorized allowlist, or the platform), filters
+ * to known `AUDIT_SOURCES`, and is bounded; failures are infrastructure only and logged once.
  */
 export class PrismaAuditTrailRepository implements AuditTrailRepository {
   append(entry: NewAuditEntry): AppResultAsync<void, InfrastructureAppError> {
@@ -119,26 +117,26 @@ export class PrismaAuditTrailRepository implements AuditTrailRepository {
     page: PageRequest,
   ): AppResultAsync<Page<AuditEntry>, InfrastructureAppError> {
     return fromThrowableAsync(async () => {
-      const total = await matching(scope, criteria).aggregate((aggregate) => ({
-        total: aggregate.count(),
-      }));
-      const records = await matching(scope, criteria)
-        .select(...AUDIT_ENTRY_SELECT)
-        // `id` breaks ties so the order is stable between requests.
-        .orderBy([(entry) => entry.occurredAt.desc(), (entry) => entry.id.desc()])
-        .limit(page.pageSize)
-        .offset(offsetOf(page))
-        .all();
+      const [counted, records] = await Promise.all([
+        matching(scope, criteria).aggregate((aggregate) => ({ total: aggregate.count() })),
+        matching(scope, criteria)
+          .select(...AUDIT_ENTRY_SELECT)
+          // `id` breaks ties so the order is stable between requests.
+          .orderBy([(entry) => entry.occurredAt.desc(), (entry) => entry.id.desc()])
+          .limit(page.pageSize)
+          .offset(offsetOf(page))
+          .all(),
+      ]);
       const entries = records.map(toAuditEntry).filter(isDefined);
       // `matching` excludes the areas the mapper cannot name, so a shorter page would mean the two
       // disagree: fail instead of showing fewer entries than the total promises.
-      return { entries, total: total.total, isMapped: entries.length === records.length };
+      return { entries, total: counted.total, isMapped: entries.length === records.length };
     }, failures.infraOnly('list')).andThen(({ entries, total, isMapped }) =>
       isMapped
         ? ok(toPage(entries, total, page))
         : err(
             infrastructureError(
-              'audit.entry_unmappable',
+              AUDIT_ERROR_CODES.persistenceFailed,
               'An audit entry matched the query but could not be mapped.',
             ),
           ),
@@ -147,12 +145,9 @@ export class PrismaAuditTrailRepository implements AuditTrailRepository {
 
   countByType(
     scope: AuditScope,
-    criteria: Omit<AuditCriteria, 'source' | 'type'>,
+    criteria: AuditFacetCriteria,
     limit: number,
-  ): AppResultAsync<
-    { readonly items: readonly AuditTypeCount[]; readonly isTruncated: boolean },
-    InfrastructureAppError
-  > {
+  ): AppResultAsync<TruncatedAuditList<AuditTypeCount>, InfrastructureAppError> {
     return fromThrowableAsync(
       async () =>
         matching(scope, criteria)
@@ -170,18 +165,16 @@ export class PrismaAuditTrailRepository implements AuditTrailRepository {
     }));
   }
 
-  /** @owner-scope platform The scope names the website, an authorized allowlist, or the platform's own: see `inScope`. */
+  /** @owner-scope platform The scope names the website, an authorized allowlist, or the platform's own: see `knownEntriesInScope`. */
   listMemberIds(
     scope: AuditScope,
     limit: number,
-  ): AppResultAsync<
-    { readonly items: readonly ActorId[]; readonly isTruncated: boolean },
-    InfrastructureAppError
-  > {
+  ): AppResultAsync<TruncatedAuditList<ActorId>, InfrastructureAppError> {
     return fromThrowableAsync(
       async () =>
-        inScope(scope)
+        knownEntriesInScope(scope)
           .where({ actorKind: ACTOR_KIND_RECORD.member })
+          .where((entry) => entry.actorId.isNotNull())
           .groupBy('actorId')
           .orderBy((entry) => entry.actorId.asc())
           .limit(limit + 1)
@@ -190,7 +183,9 @@ export class PrismaAuditTrailRepository implements AuditTrailRepository {
     ).map((rows) => ({
       items: rows
         .slice(0, limit)
-        .flatMap(({ actorId }) => (actorId === null ? [] : [toActorId(actorId)])),
+        .flatMap(({ actorId }) =>
+          actorId !== null && isValidActorId(actorId) ? [toActorId(actorId)] : [],
+        ),
       isTruncated: rows.length > limit,
     }));
   }
@@ -200,13 +195,15 @@ export class PrismaAuditTrailRepository implements AuditTrailRepository {
     since: Date,
   ): AppResultAsync<readonly AuditDayCount[], InfrastructureAppError> {
     return fromThrowableAsync(async () => {
-      // Grouping by a computed day is beyond the ORM's groupBy; the plan stays parameterized and index-served.
+      // Grouping by a computed day is beyond the ORM's groupBy; `AUDIT_SOURCES` are closed lowercase literals with no commas.
       const perDay = db.raw.sql`
         SELECT to_char("occurredAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
                count(*)::int AS total,
                count(*) FILTER (WHERE "severity" = ${SEVERITY_RECORD.warn})::int AS warnings
           FROM "AuditEntry"
-         WHERE "websiteId" = ${websiteId} AND "occurredAt" >= ${since.toISOString()}::timestamptz
+         WHERE "websiteId" = ${websiteId}
+           AND "source" = ANY(string_to_array(${AUDIT_SOURCES.join(',')}, ','))
+           AND "occurredAt" >= ${since.toISOString()}::timestamptz
          GROUP BY 1
          ORDER BY 1`
         .returnsRow({

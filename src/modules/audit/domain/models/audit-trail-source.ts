@@ -1,5 +1,5 @@
 import { isAuditDetailValue } from './audit-entry';
-import { toActorId, toWebsiteId } from './ids';
+import { isValidActorId, isValidWebsiteId, toActorId, toWebsiteId } from './ids';
 
 import type {
   AuditActor,
@@ -27,9 +27,8 @@ export interface AuditTrailSource<T extends string> {
   readonly levels: Readonly<Record<T, AuditSeverity>>;
   readonly policy: AuditTrailPolicy<T>;
   /**
-   * Whether a tenant id names a website. Only needed by a module whose
-   * actors can stand outside every website (auth: the platform scope, an
-   * account without a website), whose events then stay out of the trail.
+   * Additional module-specific guard on whether a tenant id names a website.
+   * Built-in canonical website id validation always runs first.
    */
   readonly isWebsite?: (tenantId: string) => boolean;
 }
@@ -47,10 +46,10 @@ interface EventRecord<T extends string> {
 const PLACEMENT_FIELDS: ReadonlySet<string> = new Set(['type', 'tenantId', 'websiteId', 'actorId']);
 
 function actorOf(actorId: unknown, kind: AuditActorKind): AuditActor {
-  if (typeof actorId === 'string') {
+  if (typeof actorId === 'string' && isValidActorId(actorId)) {
     return { kind: 'member', id: toActorId(actorId) };
   }
-  // An event of a member's action names its actor; one that does not was caused by nobody in particular.
+  // An event of a member's action names its actor; one without a valid actor id was caused by the system.
   return kind === 'member' ? { kind: 'system' } : { kind };
 }
 
@@ -66,10 +65,10 @@ function severityOf<T extends string>(
 
 /**
  * The trail entry for one module event, or `null` when the trail does not
- * keep it: the policy leaves it out, or it belongs to no website. A tenant is
- * its website, so an event that only carries `tenantId` is placed by it.
+ * keep it: the policy leaves it out, or it belongs to no valid website. A tenant
+ * is its website, so an event that only carries `tenantId` is placed by it.
  * Events are free of content and personal data by their own contract; this
- * keeps only plain values, so nothing structured slips into the trail.
+ * keeps only plain JSON-safe values, so nothing structured slips into the trail.
  */
 export function toAuditEntry<T extends string>(
   event: { readonly type: T },
@@ -83,7 +82,11 @@ export function toAuditEntry<T extends string>(
 
   const record: EventRecord<T> = event;
   const website = record.websiteId ?? record.tenantId;
-  if (typeof website !== 'string' || !(source.isWebsite?.(website) ?? true)) {
+  if (
+    typeof website !== 'string' ||
+    !isValidWebsiteId(website) ||
+    !(source.isWebsite?.(website) ?? true)
+  ) {
     return null;
   }
 

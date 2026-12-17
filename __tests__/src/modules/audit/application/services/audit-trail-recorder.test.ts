@@ -7,6 +7,8 @@ import { okAsync } from '@lib/result';
 
 import { NOW, clock, store } from '../support/audit-world';
 
+const SITE_1 = '00000000-0000-4000-8000-000000000001';
+
 describe('recording into a trail', () => {
   const source = {
     source: 'website',
@@ -15,7 +17,7 @@ describe('recording into a trail', () => {
   } as const;
   const updated: { readonly type: 'website.updated' } = {
     type: 'website.updated',
-    ...{ tenantId: 'site-1', actorId: 'actor-1' },
+    ...{ tenantId: SITE_1, actorId: 'actor-1' },
   };
 
   it('writes the entry with the clock’s time', async () => {

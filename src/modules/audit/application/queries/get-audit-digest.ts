@@ -7,7 +7,7 @@ import { websiteAuditScope } from '../../domain/models/audit-scope';
 import { UNFILTERED_AUDIT_CRITERIA } from '../../domain/ports/audit-trail.repository';
 import { AUDIT_DIGEST_DAYS, AUDIT_DIGEST_PERIOD, AUDIT_DIGEST_RECENT } from '../audit-limits';
 import { toAuditEntryView } from '../audit-view-mappers';
-import { authorizeWebsiteId } from '../services/resolve-across-websites-scope';
+import { authorizeWebsiteId } from '../services/audit-scope-resolution';
 
 import type { AuditAccessError } from '../../domain/ports/audit-access.port';
 import type { AuditDayCount } from '../../domain/ports/audit-trail.repository';
@@ -50,9 +50,7 @@ function buildDailyDigest(
 /**
  * The newest entries of a website's trail and its entries and warnings per
  * day over the last month: what the overview shows of it. The reader must hold
- * `audit.read` in the website, decided before anything is read. Both reads are bounded by
- * construction, not by a cut: a handful of entries (`AUDIT_DIGEST_RECENT`) and one row per day of a
- * fixed month, so neither can be truncated.
+ * `audit.read` in the website, decided before anything is read.
  *
  * @authorization system Access is verified through the AuditAccess port before reading.
  */

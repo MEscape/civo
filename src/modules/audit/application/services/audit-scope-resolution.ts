@@ -7,7 +7,7 @@ import {
   websiteAuditScope,
   websitesAuditScope,
 } from '../../domain/models/audit-scope';
-import { parseWebsiteId, toWebsiteId } from '../../domain/models/ids';
+import { parseWebsiteId } from '../../domain/models/ids';
 
 import type { AuditScope } from '../../domain/models/audit-scope';
 import type { WebsiteId } from '../../domain/models/ids';
@@ -28,12 +28,11 @@ export function authorizeWebsiteId(
 }
 
 /**
- * The scope of a read across websites, from what the reader may read and the website the filter
- * names. A named website is not looked up in the reader's allowlist but authorized on its own, so
- * a reader whose allowlist was cut at its limit still reaches every website they may read, and
- * a forged id is refused exactly like a missing one. Without a named website the scope is the
- * platform's for a platform administrator and otherwise exactly the reader's own websites: it
- * never widens, and an empty allowlist is a refusal, not an empty read of everything.
+ * Resolves the scope of a cross-website read from the reader's authorized websites and optional
+ * website filter. A named website is authorized on its own (so a truncated allowlist never blocks
+ * a website the reader may read, and a forged id is refused like a missing one). Without a named
+ * website, platform admins read the platform scope and others read strictly their allowlist; an
+ * empty allowlist is refused, never widened.
  */
 export function resolveAcrossWebsitesScope(
   deps: Pick<AuditReadDependencies, 'access'>,
@@ -46,6 +45,6 @@ export function resolveAcrossWebsitesScope(
   if (readable.isPlatform) {
     return okAsync(PLATFORM_AUDIT_SCOPE);
   }
-  const scope = websitesAuditScope(readable.websites.map((website) => toWebsiteId(website.id)));
+  const scope = websitesAuditScope(readable.websites.map((website) => website.id));
   return scope === null ? errAsync(auditAccessDenied()) : okAsync(scope);
 }

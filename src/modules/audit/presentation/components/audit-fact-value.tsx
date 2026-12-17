@@ -5,6 +5,8 @@ import { Badge } from '@components/ui/badge';
 
 import { Link } from '@i18n';
 
+import { memberNameOf } from '../entries/audit-labels';
+
 import type { AuditFact } from '../entries/audit-details';
 import type { AppFormatters, AuditTranslator } from '../translation/translator';
 
@@ -63,7 +65,10 @@ function SubjectValue({
   readonly showIds: boolean;
 }) {
   if (fact.subject === 'member') {
-    return names?.[fact.id] ?? t(names === null ? 'actors.member' : 'actors.formerMember');
+    if (names === null) {
+      return t('actors.member');
+    }
+    return memberNameOf(names, fact.id) ?? t('actors.formerMember');
   }
   return <SubjectView t={t} fact={fact} showIds={showIds} />;
 }

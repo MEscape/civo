@@ -3,7 +3,7 @@ import type { InstantRecord } from '@lib/db';
 import { isJsonRecord, literalGuard } from '@lib/utils';
 
 import { AUDIT_SOURCES, isAuditDetailValue } from '../../domain/models/audit-entry';
-import { toActorId, toWebsiteId } from '../../domain/models/ids';
+import { isValidActorId, toActorId, toAuditEntryId, toWebsiteId } from '../../domain/models/ids';
 
 import type {
   AuditActor,
@@ -54,13 +54,17 @@ const isSource = literalGuard(AUDIT_SOURCES);
 
 /** An actor whose stored kind or id does not add up reads as the system: an entry is never dropped for it. */
 function toActor(record: Pick<AuditEntryRecord, 'actorKind' | 'actorId'>): AuditActor {
-  if (record.actorKind === ACTOR_KIND_RECORD.member && record.actorId !== null) {
+  if (
+    record.actorKind === ACTOR_KIND_RECORD.member &&
+    record.actorId !== null &&
+    isValidActorId(record.actorId)
+  ) {
     return { kind: 'member', id: toActorId(record.actorId) };
   }
   return record.actorKind === ACTOR_KIND_RECORD.visitor ? { kind: 'visitor' } : { kind: 'system' };
 }
 
-/** Stored details are read as plain values only; anything else is left out rather than trusted. */
+/** Stored details are read as plain JSON-safe values only; anything else is left out rather than trusted. */
 function toDetails(stored: unknown): AuditDetails {
   if (!isJsonRecord(stored)) {
     return {};
@@ -78,7 +82,7 @@ export function toAuditEntry(record: AuditEntryRecord): AuditEntry | null {
     return null;
   }
   return {
-    id: record.id,
+    id: toAuditEntryId(record.id),
     websiteId: toWebsiteId(record.websiteId),
     source: record.source,
     type: record.type,

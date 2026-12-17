@@ -6,10 +6,12 @@ import {
   parseAuditParams,
 } from '@modules/audit/presentation/schemas/audit-filter-schema';
 
+const SITE_1 = '00000000-0000-4000-8000-000000000001';
+
 describe('the audit page address', () => {
   it('reads every filter', () => {
     const { filter, page } = parseAuditParams({
-      website: 'site-1',
+      website: SITE_1,
       area: 'booking',
       event: 'booking.confirmed',
       who: 'member:actor-1',
@@ -19,7 +21,7 @@ describe('the audit page address', () => {
     });
 
     expect(filter).toEqual({
-      websiteId: 'site-1',
+      websiteId: SITE_1,
       source: 'booking',
       type: 'booking.confirmed',
       actor: { kind: 'member', id: 'actor-1' },

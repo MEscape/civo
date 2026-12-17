@@ -137,6 +137,7 @@ export async function AuditEntryList({
   total,
   isFiltered,
   entries,
+  websites,
   toolbar,
   pagination,
   ...rest
@@ -145,8 +146,17 @@ export async function AuditEntryList({
     getTranslations<'audit'>({ locale, namespace: 'audit' }),
     getAppFormatters(),
   ]);
-  const ctx: EntryContext = { t, format, ...rest };
-  const describedOf = (entry: AuditEntryView) => describeEntry(entry, ctx);
+
+  const websiteNames =
+    websites === undefined
+      ? undefined
+      : new Map(websites.map((website) => [website.id, website.name]));
+  const ctx: EntryContext = { t, format, websiteNames, ...rest };
+
+  // Precompute each entry's description once instead of re-deriving facts across every column.
+  const descriptions = new Map(entries.map((entry) => [entry.id, describeEntry(entry, ctx)]));
+  const describedOf = (entry: AuditEntryView): EntryDescription =>
+    descriptions.get(entry.id) ?? describeEntry(entry, ctx);
 
   return (
     <DataPanel title={t('list.title')} meta={t('list.count', { count: total })} footer={pagination}>
@@ -155,7 +165,7 @@ export async function AuditEntryList({
         label={t('list.label')}
         rows={entries}
         rowKey={(entry) => entry.id}
-        columns={auditEntryColumns(t, describedOf, rest.websites !== undefined)}
+        columns={auditEntryColumns(t, describedOf, websiteNames !== undefined)}
         rowDetails={(entry) => (
           <EntryDetails entry={entry} ctx={ctx} described={describedOf(entry)} />
         )}

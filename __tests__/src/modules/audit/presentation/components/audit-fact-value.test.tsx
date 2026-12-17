@@ -8,9 +8,10 @@ import { Fact, FactValue } from '@modules/audit/presentation/components/audit-fa
 import type { AuditFact } from '@modules/audit/presentation/entries/audit-details';
 import en from '@modules/audit/presentation/i18n/en.json';
 
-import { createAppFormatters } from '@i18n/formatters/app-formatters';
+import { createAppFormatters } from '@i18n';
 
-vi.mock('@i18n', () => ({
+vi.mock('@i18n', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Link: ({ children, ...props }: ComponentProps<'a'>) => <a {...props}>{children}</a>,
 }));
 const t = createTranslator({ locale: 'en', messages: en, namespace: 'audit' });

@@ -1,4 +1,4 @@
-import type { ActorId, WebsiteId } from './ids';
+import type { ActorId, AuditEntryId, WebsiteId } from './ids';
 
 /** The modules that keep a trail, as the areas a reader filters by. Closed: a new one is added here on purpose. */
 export const AUDIT_SOURCES = [
@@ -28,16 +28,16 @@ export type AuditActor =
 
 export type AuditActorKind = AuditActor['kind'];
 
-/** What an event carries besides its type: ids, counts, codes and lists of field names; never content. */
+/** What an event carries besides its type: ids, finite counts, codes and lists of field names; never content. */
 export type AuditDetailValue = string | number | boolean | null | readonly string[];
 export type AuditDetails = Readonly<Record<string, AuditDetailValue>>;
 
-/** Event ingestion and persistence reads accept the same plain detail values. */
+/** Event ingestion and persistence reads accept the same plain JSON-safe detail values. */
 export function isAuditDetailValue(value: unknown): value is AuditDetailValue {
   return (
     value === null ||
     typeof value === 'string' ||
-    typeof value === 'number' ||
+    (typeof value === 'number' && Number.isFinite(value)) ||
     typeof value === 'boolean' ||
     (Array.isArray(value) && value.every((item) => typeof item === 'string'))
   );
@@ -45,7 +45,7 @@ export function isAuditDetailValue(value: unknown): value is AuditDetailValue {
 
 /** One recorded event of one website. */
 export interface AuditEntry {
-  readonly id: string;
+  readonly id: AuditEntryId;
   readonly websiteId: WebsiteId;
   readonly source: AuditSource;
   readonly type: string;

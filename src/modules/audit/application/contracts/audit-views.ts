@@ -9,6 +9,7 @@ import type {
 } from '../../domain/models/audit-entry';
 import type { AuditFilter, AuditPeriod } from '../../domain/models/audit-filter';
 import type { AuditSubjectKind } from '../../domain/models/audit-subject';
+import type { AuditAccessError } from '../../domain/ports/audit-access.port';
 import type { AuditDayCount, AuditTypeCount } from '../../domain/ports/audit-trail.repository';
 
 export { AUDIT_SOURCES } from '../../domain/models/audit-entry';
@@ -125,10 +126,21 @@ export interface AuditDigestView {
   readonly period: AuditPeriod;
 }
 
-/** Optional identity enrichment; implementations retain their own authorization and lookup limits. */
-export type MemberNamesResolver = (memberIds: readonly string[]) => AppResultAsync<{
-  readonly names: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-}>;
+export type MemberNamesScope =
+  | { readonly kind: 'website'; readonly websiteId: string }
+  | { readonly kind: 'websites'; readonly websiteIds: readonly string[] }
+  | { readonly kind: 'platform' };
+
+export type MemberNamesResolver = (
+  memberIds: readonly string[],
+  scope?: MemberNamesScope,
+) => AppResultAsync<
+  {
+    readonly names: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+    readonly isTruncated?: boolean;
+  },
+  AuditAccessError
+>;
 
 /** Readers needed by the audit administration screen. */
 export interface AuditReaders {

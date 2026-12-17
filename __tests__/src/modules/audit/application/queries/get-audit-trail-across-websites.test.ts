@@ -6,13 +6,17 @@ import { EMPTY_AUDIT_FILTER } from '@modules/audit/domain/models/audit-filter';
 
 import { clock, store } from '../support/audit-world';
 
+const SITE_1 = '00000000-0000-4000-8000-000000000001';
+const SITE_2 = '00000000-0000-4000-8000-000000000002';
+const SITE_FORBIDDEN = '00000000-0000-4000-8000-000000000099';
+
 describe('which websites a trail covers', () => {
   it('reads one website, the one named', async () => {
     const { entries, access, scopes } = store();
 
-    await new GetAuditTrail({ entries, access, clock }).execute('site-1', EMPTY_AUDIT_FILTER);
+    await new GetAuditTrail({ entries, access, clock }).execute(SITE_1, EMPTY_AUDIT_FILTER);
 
-    expect(scopes).toEqual([{ kind: 'website', websiteId: 'site-1' }]);
+    expect(scopes).toEqual([{ kind: 'website', websiteId: SITE_1 }]);
   });
 
   it.each(['', 'x'.repeat(129)])(
@@ -35,8 +39,8 @@ describe('which websites a trail covers', () => {
       accessibleWebsites: {
         isPlatform: true,
         websites: [
-          { id: 'site-1', name: 'Alpha' },
-          { id: 'site-2', name: 'Beta' },
+          { id: SITE_1, name: 'Alpha' },
+          { id: SITE_2, name: 'Beta' },
         ],
         isTruncated: false,
       },
@@ -57,8 +61,8 @@ describe('which websites a trail covers', () => {
       accessibleWebsites: {
         isPlatform: false,
         websites: [
-          { id: 'site-1', name: 'Alpha' },
-          { id: 'site-2', name: 'Beta' },
+          { id: SITE_1, name: 'Alpha' },
+          { id: SITE_2, name: 'Beta' },
         ],
         isTruncated: false,
       },
@@ -69,7 +73,7 @@ describe('which websites a trail covers', () => {
     );
 
     expect(trail.isOk()).toBe(true);
-    expect(scopes).toEqual([{ kind: 'websites', websiteIds: ['site-1', 'site-2'] }]);
+    expect(scopes).toEqual([{ kind: 'websites', websiteIds: [SITE_1, SITE_2] }]);
     expect(trail._unsafeUnwrap().reach).toBe('websites');
   });
 
@@ -78,8 +82,8 @@ describe('which websites a trail covers', () => {
       accessibleWebsites: {
         isPlatform: false,
         websites: [
-          { id: 'site-1', name: 'Alpha' },
-          { id: 'site-2', name: 'Beta' },
+          { id: SITE_1, name: 'Alpha' },
+          { id: SITE_2, name: 'Beta' },
         ],
         isTruncated: false,
       },
@@ -87,25 +91,25 @@ describe('which websites a trail covers', () => {
 
     const trail = await new GetAuditTrailAcrossWebsites({ entries, access, clock }).execute({
       ...EMPTY_AUDIT_FILTER,
-      websiteId: 'site-2',
+      websiteId: SITE_2,
     });
 
     expect(trail.isOk()).toBe(true);
-    expect(scopes).toEqual([{ kind: 'website', websiteId: 'site-2' }]);
+    expect(scopes).toEqual([{ kind: 'website', websiteId: SITE_2 }]);
   });
 
   it('denies access when user tries to filter for an unauthorized website', async () => {
     const { entries, access, scopes } = store({
       accessibleWebsites: {
         isPlatform: false,
-        websites: [{ id: 'site-1', name: 'Alpha' }],
+        websites: [{ id: SITE_1, name: 'Alpha' }],
         isTruncated: false,
       },
     });
 
     const trail = await new GetAuditTrailAcrossWebsites({ entries, access, clock }).execute({
       ...EMPTY_AUDIT_FILTER,
-      websiteId: 'site-forbidden',
+      websiteId: SITE_FORBIDDEN,
     });
 
     expect(trail.isErr()).toBe(true);
@@ -135,7 +139,7 @@ describe('which websites a trail covers', () => {
     const { entries, access } = store({
       accessibleWebsites: {
         isPlatform: true,
-        websites: [{ id: 'site-1', name: 'Alpha' }],
+        websites: [{ id: SITE_1, name: 'Alpha' }],
         isTruncated: true,
       },
     });

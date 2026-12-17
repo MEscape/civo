@@ -7,12 +7,15 @@ import { loadAuditAdministration } from '../loaders/load-audit-administration';
 
 import { AuditLog } from './audit-log';
 
-import type { AuditScope, ResolveAuditSubjects } from '../loaders/load-audit-administration';
+import type {
+  AuditAdministrationScope,
+  ResolveAuditSubjects,
+} from '../loaders/load-audit-administration';
 
 export interface AuditAdministrationProps {
   readonly locale: Locale;
   readonly pathname: string;
-  readonly scope: AuditScope;
+  readonly scope: AuditAdministrationScope;
   readonly searchParams: Readonly<Record<string, string | string[] | undefined>>;
   /** Names what the entries refer to; the route supplies it because audit may not reach those modules. */
   readonly resolveSubjects?: ResolveAuditSubjects | undefined;
@@ -32,7 +35,6 @@ export async function AuditAdministration({
 }: AuditAdministrationProps) {
   const view = await loadAuditAdministration({
     locale,
-    pathname,
     scope,
     searchParams,
     queries: getAuditQueries(),

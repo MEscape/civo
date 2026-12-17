@@ -7,10 +7,11 @@ import type { AuditEntryRecord } from '@modules/audit/infrastructure/prisma/audi
 // This mapper needs only the real timestamp conversion, not a database connection or generated contract.
 vi.mock('@lib/db', async () => import('@lib/db/temporal'));
 
+const SITE_A = '00000000-0000-4000-8000-00000000000a';
 const at = new Date('2026-10-29T12:00:00Z');
 const record: AuditEntryRecord = {
   id: 'entry-a',
-  websiteId: 'site-a',
+  websiteId: SITE_A,
   source: 'auth',
   type: 'changed',
   severity: 'INFO',
@@ -33,7 +34,7 @@ describe('audit persistence mapping', () => {
       mixed: ['name', 1],
       numbers: [1, 2],
     };
-    const event = { type: 'changed', tenantId: 'site-a', actorId: 'member-a', ...details };
+    const event = { type: 'changed', tenantId: SITE_A, actorId: 'member-a', ...details };
     const ingested = ingestEvent(
       event,
       {

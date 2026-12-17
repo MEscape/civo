@@ -9,6 +9,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildQueryString } from '@lib/utils';
 
+import { memberNameOf } from '../entries/audit-labels';
 import { auditParamsOf } from '../schemas/audit-filter-schema';
 
 import { AuditEntryList } from './audit-entry-list';
@@ -62,8 +63,10 @@ export async function AuditLog({
   const t = await getTranslations<'audit'>({ locale, namespace: 'audit' });
   const { entries } = trail;
   const members = trail.memberIds
-    .map((id) => ({ id, name: names?.[id] ?? null }))
-    .filter((member): member is { id: string; name: string } => member.name !== null)
+    .flatMap((id) => {
+      const name = memberNameOf(names, id);
+      return name === undefined ? [] : [{ id, name }];
+    })
     .sort((a, b) => a.name.localeCompare(b.name, locale));
 
   return (

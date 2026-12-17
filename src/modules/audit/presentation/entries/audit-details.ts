@@ -70,68 +70,12 @@ export const DETAIL_FIELD_KEYS = {
 
 type ValueTone = 'success' | 'danger' | null;
 type ValueKey = Extract<ValidKeys, `details.values.${string}.${string}`>;
-
-/** The fields whose value is one of a few words, each with its name and how it reads. */
-const DETAIL_VALUE_KEYS = {
-  outcome: {
-    OK: { key: 'details.values.outcome.ok', tone: 'success' },
-    ERROR: { key: 'details.values.outcome.error', tone: 'danger' },
-  },
-  by: {
-    customer: { key: 'details.values.by.customer', tone: null },
-    staff: { key: 'details.values.by.staff', tone: null },
-  },
-  stage: {
-    hold: { key: 'details.values.stage.hold', tone: null },
-    confirm: { key: 'details.values.stage.confirm', tone: null },
-    reschedule: { key: 'details.values.stage.reschedule', tone: null },
-  },
-  reason: {
-    tenant_mismatch: { key: 'details.values.reason.tenantMismatch', tone: 'danger' },
-    permission_missing: { key: 'details.values.reason.permissionMissing', tone: 'danger' },
-    size: { key: 'details.values.reason.size', tone: 'danger' },
-    content_type: { key: 'details.values.reason.contentType', tone: 'danger' },
-    signature: { key: 'details.values.reason.signature', tone: 'danger' },
-  },
-  role: {
-    admin: { key: 'details.values.role.admin', tone: null },
-    editor: { key: 'details.values.role.editor', tone: null },
-    contributor: { key: 'details.values.role.contributor', tone: null },
-    viewer: { key: 'details.values.role.viewer', tone: null },
-    employee: { key: 'details.values.role.employee', tone: null },
-    platform_admin: { key: 'details.values.role.platformAdmin', tone: null },
-  },
-  how: {
-    claim: { key: 'details.values.how.claim', tone: null },
-    assign: { key: 'details.values.how.assign', tone: null },
-    copy: { key: 'details.values.how.copy', tone: null },
-    link: { key: 'details.values.how.link', tone: null },
-  },
-  visibility: {
-    public: { key: 'details.values.visibility.public', tone: null },
-    private: { key: 'details.values.visibility.private', tone: null },
-  },
-  scope: {
-    location: { key: 'details.values.scope.location', tone: null },
-    all: { key: 'details.values.scope.all', tone: null },
-  },
-  entityKind: {
-    public_body: { key: 'details.values.entityKind.publicBody', tone: null },
-    private_organization: { key: 'details.values.entityKind.privateOrganization', tone: null },
-  },
-} as const satisfies Readonly<
-  Record<string, Readonly<Record<string, { key: ValueKey; tone: ValueTone }>>>
->;
-
-/** The names of the fields an edit can change, for "changed: name, description". */
-export const CHANGED_FIELD_KEYS = {
-  name: 'details.changed.name',
-  description: 'details.changed.description',
-  slug: 'details.changed.slug',
-  path: 'details.changed.path',
-} as const satisfies Readonly<Record<string, Extract<ValidKeys, `details.changed.${string}`>>>;
-
 type ListWordKey = Extract<ValidKeys, `details.values.${'role' | 'section'}.${string}`>;
+
+interface ValueWord {
+  readonly key: ValueKey;
+  readonly tone: ValueTone;
+}
 
 const ROLE_WORDS = {
   admin: 'details.values.role.admin',
@@ -154,6 +98,61 @@ const SECTION_WORDS = {
   qualifications: 'details.values.section.qualifications',
 } as const satisfies Readonly<Record<string, ListWordKey>>;
 
+const ROLE_VALUE_WORDS: Readonly<Record<string, ValueWord>> = Object.fromEntries(
+  Object.entries(ROLE_WORDS).map(([role, key]) => [role, { key, tone: null }]),
+);
+
+/** The fields whose value is one of a few words, each with its name and how it reads. */
+const DETAIL_VALUE_KEYS: Readonly<Record<string, Readonly<Record<string, ValueWord>>>> = {
+  outcome: {
+    OK: { key: 'details.values.outcome.ok', tone: 'success' },
+    ERROR: { key: 'details.values.outcome.error', tone: 'danger' },
+  },
+  by: {
+    customer: { key: 'details.values.by.customer', tone: null },
+    staff: { key: 'details.values.by.staff', tone: null },
+  },
+  stage: {
+    hold: { key: 'details.values.stage.hold', tone: null },
+    confirm: { key: 'details.values.stage.confirm', tone: null },
+    reschedule: { key: 'details.values.stage.reschedule', tone: null },
+  },
+  reason: {
+    tenant_mismatch: { key: 'details.values.reason.tenantMismatch', tone: 'danger' },
+    permission_missing: { key: 'details.values.reason.permissionMissing', tone: 'danger' },
+    size: { key: 'details.values.reason.size', tone: 'danger' },
+    content_type: { key: 'details.values.reason.contentType', tone: 'danger' },
+    signature: { key: 'details.values.reason.signature', tone: 'danger' },
+  },
+  role: ROLE_VALUE_WORDS,
+  how: {
+    claim: { key: 'details.values.how.claim', tone: null },
+    assign: { key: 'details.values.how.assign', tone: null },
+    copy: { key: 'details.values.how.copy', tone: null },
+    link: { key: 'details.values.how.link', tone: null },
+  },
+  visibility: {
+    public: { key: 'details.values.visibility.public', tone: null },
+    private: { key: 'details.values.visibility.private', tone: null },
+  },
+  scope: {
+    location: { key: 'details.values.scope.location', tone: null },
+    all: { key: 'details.values.scope.all', tone: null },
+  },
+  entityKind: {
+    public_body: { key: 'details.values.entityKind.publicBody', tone: null },
+    private_organization: { key: 'details.values.entityKind.privateOrganization', tone: null },
+  },
+};
+
+/** The names of the fields an edit can change, for "changed: name, description". */
+export const CHANGED_FIELD_KEYS = {
+  name: 'details.changed.name',
+  description: 'details.changed.description',
+  slug: 'details.changed.slug',
+  path: 'details.changed.path',
+} as const satisfies Readonly<Record<string, Extract<ValidKeys, `details.changed.${string}`>>>;
+
 /** The fields that hold a list of codes, each code with its name; a code not listed is shown as it is. */
 const DETAIL_LIST_WORDS: Readonly<Record<string, Readonly<Record<string, ListWordKey>>>> = {
   roles: ROLE_WORDS,
@@ -164,16 +163,11 @@ const DETAIL_LIST_WORDS: Readonly<Record<string, Readonly<Record<string, ListWor
 };
 
 export type DetailFieldKey = (typeof DETAIL_FIELD_KEYS)[keyof typeof DETAIL_FIELD_KEYS];
-interface ValueWord {
-  readonly key: ValueKey;
-  readonly tone: ValueTone;
-}
+type ListItemKey = ListWordKey | (typeof CHANGED_FIELD_KEYS)[keyof typeof CHANGED_FIELD_KEYS];
 
 function lookup<T>(table: Readonly<Record<string, T>>, key: string): T | null {
   return Object.hasOwn(table, key) ? (table[key] ?? null) : null;
 }
-
-type ListItemKey = ListWordKey | (typeof CHANGED_FIELD_KEYS)[keyof typeof CHANGED_FIELD_KEYS];
 
 /** One line of an entry's details, ready to show; labels are message keys or, for unknown fields, the field itself. */
 export type AuditFact = { readonly field: string; readonly label: DetailFieldKey | null } & (
@@ -214,7 +208,7 @@ type DetailValue = NonNullable<AuditDetails[string]>;
 
 /** A text value: a word the screen translates when it knows the field's vocabulary, else the text as it is. */
 function textFact(field: string, label: DetailFieldKey | null, value: string): AuditFact {
-  const words = lookup<Readonly<Record<string, ValueWord>>>(DETAIL_VALUE_KEYS, field);
+  const words = lookup(DETAIL_VALUE_KEYS, field);
   const known = words === null ? null : lookup(words, value);
   return known === null
     ? { field, label, kind: CODE_FIELDS.has(field) ? 'code' : 'text', value }

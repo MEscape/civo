@@ -23,6 +23,7 @@ const SOURCE: AuditTrailSource<EventName> = {
 };
 
 const AT = new Date('2026-10-16T08:00:00Z');
+const SITE_1 = '00000000-0000-4000-8000-000000000001';
 
 /** A module event as the port receives it: a type and whatever the module put next to it. */
 function event(fields: { readonly type: EventName } & Readonly<Record<string, unknown>>): {
@@ -36,8 +37,8 @@ describe('a module event in the trail', () => {
     const entry = toAuditEntry(
       event({
         type: 'thing.changed',
-        tenantId: 'site-1',
-        websiteId: 'site-1',
+        tenantId: SITE_1,
+        websiteId: SITE_1,
         actorId: 'actor-1',
         thingId: 'thing-9',
         count: 3,
@@ -49,7 +50,7 @@ describe('a module event in the trail', () => {
     );
 
     expect(entry).toEqual({
-      websiteId: 'site-1',
+      websiteId: SITE_1,
       source: 'booking',
       type: 'thing.changed',
       severity: 'info',
@@ -60,15 +61,15 @@ describe('a module event in the trail', () => {
   });
 
   it('is a visitor’s when the event names nobody and the policy says so', () => {
-    const entry = toAuditEntry(event({ type: 'thing.booked', tenantId: 'site-1' }), SOURCE, AT);
+    const entry = toAuditEntry(event({ type: 'thing.booked', tenantId: SITE_1 }), SOURCE, AT);
 
     expect(entry?.actor).toEqual({ kind: 'visitor' });
-    expect(entry?.websiteId).toBe('site-1');
+    expect(entry?.websiteId).toBe(SITE_1);
   });
 
   it('carries the module’s warning level', () => {
     const entry = toAuditEntry(
-      event({ type: 'thing.refused', tenantId: 'site-1', actorId: 'actor-1' }),
+      event({ type: 'thing.refused', tenantId: SITE_1, actorId: 'actor-1' }),
       SOURCE,
       AT,
     );
@@ -78,12 +79,12 @@ describe('a module event in the trail', () => {
 
   it('is a warning when the event names an error, whatever the level of its type', () => {
     const failed = toAuditEntry(
-      event({ type: 'thing.changed', tenantId: 'site-1', actorId: 'actor-1', errorCode: 'x.down' }),
+      event({ type: 'thing.changed', tenantId: SITE_1, actorId: 'actor-1', errorCode: 'x.down' }),
       SOURCE,
       AT,
     );
     const passed = toAuditEntry(
-      event({ type: 'thing.changed', tenantId: 'site-1', actorId: 'actor-1', errorCode: null }),
+      event({ type: 'thing.changed', tenantId: SITE_1, actorId: 'actor-1', errorCode: null }),
       SOURCE,
       AT,
     );
@@ -93,7 +94,7 @@ describe('a module event in the trail', () => {
   });
 
   it('is not kept when the policy leaves it in the logs', () => {
-    expect(toAuditEntry(event({ type: 'thing.swept', tenantId: 'site-1' }), SOURCE, AT)).toBeNull();
+    expect(toAuditEntry(event({ type: 'thing.swept', tenantId: SITE_1 }), SOURCE, AT)).toBeNull();
   });
 
   it('is not kept when it belongs to no website', () => {

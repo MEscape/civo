@@ -8,10 +8,13 @@ import { errAsync } from '@lib/result';
 
 import { NOW, clock, store } from '../support/audit-world';
 
+const SITE_1 = '00000000-0000-4000-8000-000000000001';
+const SITE_FOREIGN = '00000000-0000-4000-8000-000000000099';
+
 describe('reading a trail', () => {
   it('resolves the period to an instant before now and passes every filter on', async () => {
     const { entries, access, asked } = store();
-    const trail = await new GetAuditTrail({ entries, access, clock }).execute('site-1', {
+    const trail = await new GetAuditTrail({ entries, access, clock }).execute(SITE_1, {
       ...EMPTY_AUDIT_FILTER,
       source: 'booking',
       period: '7d',
@@ -37,7 +40,7 @@ describe('reading a trail', () => {
       authorizeWebsite: () => errAsync(auditAccessDenied()),
     });
     const trail = await new GetAuditTrail({ entries, access, clock }).execute(
-      'site-foreign',
+      SITE_FOREIGN,
       EMPTY_AUDIT_FILTER,
     );
 
@@ -52,7 +55,7 @@ describe('reading a trail', () => {
       listMemberIdsTruncated: true,
     });
     const trail = await new GetAuditTrail({ entries, access, clock }).execute(
-      'site-1',
+      SITE_1,
       EMPTY_AUDIT_FILTER,
     );
 
@@ -63,7 +66,7 @@ describe('reading a trail', () => {
 
   it('refuses a member id from the address that cannot be one', async () => {
     const { entries, access, asked } = store();
-    const trail = await new GetAuditTrail({ entries, access, clock }).execute('site-1', {
+    const trail = await new GetAuditTrail({ entries, access, clock }).execute(SITE_1, {
       ...EMPTY_AUDIT_FILTER,
       actor: { kind: 'member', id: '' },
     });

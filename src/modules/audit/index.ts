@@ -1,26 +1,28 @@
 /**
  * Server-side public API of the audit module: the durable trail every module
  * feeds through `withAuditTrail` in its composition root, and the queries that read it. Every
- * query authorizes the reader itself, through the `AuditAccess` port the application's
- * composition boundary supplies. Browser code
- * imports from `./client` instead.
+ * query authorizes the reader itself through the `AuditAccess` port supplied at the composition
+ * boundary. Browser code imports from `./client` instead.
  */
 
 export {
-  auditQueries,
   createAuditQueries,
   getAuditQueries,
+  resetAuditAccessAdapter,
   setAuditAccessAdapter,
   startAuditRetention,
   withAuditTrail,
 } from './composition';
-export type { MemberNamesResolver } from './composition';
+export type { MemberNamesResolver, MemberNamesScope } from './composition';
 
-export { toWebsiteId } from './domain/models/ids';
+export { toAuditEntryId, toWebsiteId } from './domain/models/ids';
+export type { AuditEntryId } from './domain/models/ids';
+
 export { AuditAdministration } from './presentation/components/audit-administration';
 export type { AuditAdministrationProps } from './presentation/components/audit-administration';
 export type {
-  AuditScope,
+  AuditAdministrationScope,
+  AuditAdministrationScope as AuditScope,
   ResolveAuditSubjects,
 } from './presentation/loaders/load-audit-administration';
 export { AuditLog } from './presentation/components/audit-log';

@@ -23,6 +23,8 @@ vi.mock('@modules/audit/infrastructure/prisma/prisma-audit-trail.repository', as
   };
 });
 
+const SITE_A = '00000000-0000-4000-8000-00000000000a';
+
 const allowed: AuditAccess = {
   authorizeWebsite: () => okAsync(undefined),
   listReadableWebsites: () => okAsync({ isPlatform: true, websites: [], isTruncated: false }),
@@ -55,33 +57,29 @@ describe('audit composition', () => {
     const { getAuditQueries } = await import('@modules/audit/composition');
     const queries = getAuditQueries();
     const results = await Promise.all([
-      queries.getAuditTrail.execute('site-a', EMPTY_AUDIT_FILTER),
+      queries.getAuditTrail.execute(SITE_A, EMPTY_AUDIT_FILTER),
       queries.getAuditTrailAcrossWebsites.execute(EMPTY_AUDIT_FILTER),
-      queries.getAuditDigest.execute('site-a'),
+      queries.getAuditDigest.execute(SITE_A),
     ]);
     expect(results.map((result) => result._unsafeUnwrapErr().kind)).toEqual([
-      'forbidden',
-      'forbidden',
-      'forbidden',
+      'infrastructure',
+      'infrastructure',
+      'infrastructure',
     ]);
     expect(state.stores[0]?.reads).toEqual([]);
     expect((await queries.resolveMemberNames(['member-a']))._unsafeUnwrap()).toEqual({ names: [] });
   });
 
   it('uses current access registration even when readers already exist', async () => {
-    const { getAuditQueries, setAuditAccessAdapter, auditQueries } =
-      await import('@modules/audit/composition');
+    const { getAuditQueries, setAuditAccessAdapter } = await import('@modules/audit/composition');
     const queries = getAuditQueries();
     setAuditAccessAdapter(allowed);
-    expect((await queries.getAuditTrail.execute('site-a', EMPTY_AUDIT_FILTER)).isOk()).toBe(true);
+    expect((await queries.getAuditTrail.execute(SITE_A, EMPTY_AUDIT_FILTER)).isOk()).toBe(true);
     const readsBeforeRevocation = state.stores[0]?.reads.length;
     setAuditAccessAdapter(denied);
-    expect((await queries.getAuditTrail.execute('site-a', EMPTY_AUDIT_FILTER)).isErr()).toBe(true);
+    expect((await queries.getAuditTrail.execute(SITE_A, EMPTY_AUDIT_FILTER)).isErr()).toBe(true);
     expect(state.stores[0]?.reads).toHaveLength(readsBeforeRevocation ?? 0);
-    expect(auditQueries.getAllWebsitesAuditTrail).toBe(queries.getAuditTrailAcrossWebsites);
-    expect(auditQueries.getAuditTrail).toBe(queries.getAuditTrail);
-    expect(auditQueries.getAuditTrailAcrossWebsites).toBe(queries.getAuditTrailAcrossWebsites);
-    expect(auditQueries.getAuditDigest).toBe(queries.getAuditDigest);
+    expect(getAuditQueries()).toBe(queries);
   });
 
   it('preserves registered names when access is replaced without a new resolver', async () => {
@@ -101,7 +99,7 @@ describe('audit composition', () => {
       okAsync({ names: [{ id: 'a', name: 'Anna' }] }),
     );
     setAuditAccessAdapter(denied, () => okAsync({ names: [] }));
-    expect((await queries.getAuditTrail.execute('site-a', EMPTY_AUDIT_FILTER)).isOk()).toBe(true);
+    expect((await queries.getAuditTrail.execute(SITE_A, EMPTY_AUDIT_FILTER)).isOk()).toBe(true);
     expect((await queries.resolveMemberNames(['a']))._unsafeUnwrap().names).toEqual([
       { id: 'a', name: 'Anna' },
     ]);
@@ -123,11 +121,11 @@ describe('audit composition', () => {
         policy: { changed: 'member', noise: false },
       },
     );
-    log.record({ type: 'noise', tenantId: 'site-a' });
-    log.record({ type: 'changed', tenantId: 'site-a' });
+    log.record({ type: 'noise', tenantId: SITE_A });
+    log.record({ type: 'changed', tenantId: SITE_A });
     expect(recorded).toEqual(['noise', 'changed']);
     expect(state.stores[0]?.appended).toEqual([
-      expect.objectContaining({ type: 'changed', websiteId: 'site-a' }),
+      expect.objectContaining({ type: 'changed', websiteId: SITE_A }),
     ]);
   });
 

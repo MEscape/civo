@@ -1,8 +1,8 @@
 import type { InfrastructureAppError } from '@lib/errors';
 import type { AppResultAsync } from '@lib/result';
 
+import { resolveAcrossWebsitesScope } from '../services/audit-scope-resolution';
 import { readAuditTrail } from '../services/read-audit-trail';
-import { resolveAcrossWebsitesScope } from '../services/resolve-across-websites-scope';
 
 import type { AuditFilter } from '../../domain/models/audit-filter';
 import type { AuditAccessError } from '../../domain/ports/audit-access.port';
@@ -10,13 +10,8 @@ import type { AuditReadDependencies } from '../audit-dependencies';
 import type { AuditAcrossWebsitesView, AuditPageOptions } from '../contracts/audit-views';
 
 /**
- * One page of the trail across websites under a filter, newest first. What it covers is decided
- * from the reader's authorization, never from the request: a platform administrator reads every
- * website, anyone else only the websites they hold `audit.read` in (an explicit allowlist,
- * applied before the counts and the page), and a reader with none is refused. The filter may
- * narrow it to one website, which is authorized on its own. The view says which reach applied, and
- * whether the reader's own list of websites was cut at its limit, so a partial trail is never
- * shown as the whole.
+ * One page of the trail across websites under a filter, newest first. Scope is derived from the
+ * reader's authorization, never from unverified request input.
  *
  * @authorization system Accessible websites are resolved through the AuditAccess port before reading.
  */

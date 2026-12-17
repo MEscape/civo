@@ -17,15 +17,15 @@ import {
   AUDIT_SOURCES,
   EMPTY_AUDIT_FILTER,
 } from '../../application/contracts/audit-views';
+import { buildAuditFilterChoices, tallyAuditSources } from '../entries/audit-filter-options';
 import { SOURCE_MESSAGE_KEYS } from '../entries/audit-labels';
-import { auditParamsOf, whoValueOf } from '../schemas/audit-filter-schema';
+import { auditParamsOf } from '../schemas/audit-filter-schema';
 
 import type {
   AuditFilter,
   AuditSource,
   AuditTypeCountView,
 } from '../../application/contracts/audit-views';
-import type { AuditTranslator } from '../translation/translator';
 
 /** The value of an "any" choice: a select item cannot be empty. */
 export const ANY_CHOICE = ANY_FILTER_VALUE;
@@ -46,49 +46,6 @@ export interface AuditFiltersProps {
   readonly websites?: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined;
 }
 
-/** Keep applied choices available even when their event or member no longer appears in the options. */
-function choicesOf({
-  locale,
-  filter,
-  types,
-  eventLabels,
-  members,
-  t,
-}: Pick<AuditFiltersProps, 'locale' | 'filter' | 'types' | 'eventLabels' | 'members'> & {
-  readonly t: AuditTranslator;
-}) {
-  const labelOf = (type: string) => eventLabels[type] ?? type;
-  const eventOptions = types
-    .filter((entry) => filter.source === null || entry.source === filter.source)
-    .map((entry) => ({
-      value: entry.type,
-      label:
-        filter.source === null
-          ? t('filters.eventInArea', {
-              area: t(SOURCE_MESSAGE_KEYS[entry.source]),
-              label: labelOf(entry.type),
-              count: entry.count,
-            })
-          : t('filters.eventOption', { label: labelOf(entry.type), count: entry.count }),
-    }))
-    .sort((a, b) => a.label.localeCompare(b.label, locale));
-  if (filter.type !== null && !eventOptions.some((option) => option.value === filter.type)) {
-    eventOptions.unshift({ value: filter.type, label: labelOf(filter.type) });
-  }
-
-  const whoOptions = [
-    { value: ANY_CHOICE, label: t('filters.anyone') },
-    { value: 'visitor', label: t('filters.visitors') },
-    { value: 'system', label: t('filters.system') },
-    ...members.map((member) => ({ value: `member:${member.id}`, label: member.name })),
-  ];
-  const who = whoValueOf(filter.actor);
-  if (who !== undefined && !whoOptions.some((option) => option.value === who)) {
-    whoOptions.push({ value: who, label: t('actors.formerMember') });
-  }
-  return { eventOptions, whoOptions, who };
-}
-
 /**
  * The trail's filters. The areas are links with their counts, so one click
  * narrows the list and the numbers say where to look; the rest is a plain GET
@@ -106,24 +63,28 @@ export async function AuditFilters({
   websites,
 }: AuditFiltersProps) {
   const t = await getTranslations<'audit'>({ locale, namespace: 'audit' });
+  const { total, bySource } = tallyAuditSources(types);
   const countOf = (source: AuditSource | null) =>
-    types
-      .filter((entry) => source === null || entry.source === source)
-      .reduce((sum, entry) => sum + entry.count, 0);
-  // Choosing an area starts its events afresh: an event belongs to one area.
+    source === null ? total : (bySource.get(source) ?? 0);
+
+  // Choosing an area starts its events afresh while preserving the active page size.
   const areaHref = (source: AuditSource | null) =>
-    `${pathname}${buildQueryString(auditParamsOf({ ...filter, source, type: null }))}`;
+    `${pathname}${buildQueryString({
+      ...auditParamsOf({ ...filter, source, type: null }),
+      pageSize,
+    })}`;
   const areas = [
     null,
     ...AUDIT_SOURCES.filter((source) => countOf(source) > 0 || source === filter.source),
   ];
 
-  const { eventOptions, whoOptions, who } = choicesOf({
+  const { eventOptions, whoOptions, who, websiteOptions } = buildAuditFilterChoices({
     locale,
     filter,
     types,
     eventLabels,
     members,
+    websites,
     t,
   });
 
@@ -145,10 +106,10 @@ export async function AuditFilters({
       </div>
 
       {/*
-       * The fields only take their starting value when they mount. Links (an
-       * area, "everything by …", reset) change the filter without a reload, so
-       * the form is keyed by the filter: a new filter is a new form.
-       */}
+        The fields only take their starting value when they mount. Links (an
+        area, "everything by ...", reset) change the filter without a reload, so
+        the form is keyed by the filter: a new filter is a new form.
+      */}
       <FilterBar
         key={JSON.stringify(auditParamsOf(filter))}
         action={pathname}
@@ -160,15 +121,12 @@ export async function AuditFilters({
       >
         {filter.source !== null && <input type="hidden" name="area" value={filter.source} />}
         <input type="hidden" name="pageSize" value={pageSize} />
-        {websites !== undefined && (
+        {websiteOptions !== undefined && (
           <FilterSelect
             id="audit-website"
             name="website"
             label={t('filters.website')}
-            options={[
-              { value: ANY_CHOICE, label: t('filters.anyWebsite') },
-              ...websites.map((website) => ({ value: website.id, label: website.name })),
-            ]}
+            options={websiteOptions}
             defaultValue={filter.websiteId ?? ANY_CHOICE}
           />
         )}

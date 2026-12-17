@@ -20,7 +20,8 @@ export interface EntryContext {
   readonly eventLabels: Readonly<Record<string, string>>;
   readonly names: Readonly<Record<string, string>> | null;
   readonly subjects: AuditSubjects;
-  readonly websites?: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined;
+  /** Website names by id in the cross-website trail; absent in a single-website trail. */
+  readonly websiteNames?: ReadonlyMap<string, string> | undefined;
   readonly websiteAuditHref?: ((websiteId: string) => string) | undefined;
   /** When the trail was read: "today" and "yesterday" are measured from it. */
   readonly readAt: Date;
@@ -52,9 +53,9 @@ export function isSameDay(a: AuditEntryView, b: AuditEntryView, { format }: Entr
   return format.date(a.occurredAt) === format.date(b.occurredAt);
 }
 
-/** An entry's words: what happened, who did it, where, about what, and at what time of its day (the day is the row group's heading). */
+/** An entry's words: what happened, who did it, where, about what, and at what time of its day. */
 export function describeEntry(entry: AuditEntryView, ctx: EntryContext): EntryDescription {
-  const { t, format, eventLabels, names, subjects, websites } = ctx;
+  const { t, format, eventLabels, names, subjects, websiteNames } = ctx;
   const facts = factsOf(entry.details, subjects);
 
   return {
@@ -63,9 +64,7 @@ export function describeEntry(entry: AuditEntryView, ctx: EntryContext): EntryDe
     area: t(SOURCE_MESSAGE_KEYS[entry.source]),
     facts,
     websiteName:
-      websites === undefined
-        ? null
-        : (websites.find((website) => website.id === entry.websiteId)?.name ?? entry.websiteId),
+      websiteNames === undefined ? null : (websiteNames.get(entry.websiteId) ?? entry.websiteId),
     headline: headlineOf(facts),
     when: format.date(entry.occurredAt, { timeStyle: 'short' }),
   };

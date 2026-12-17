@@ -5,7 +5,7 @@ import { getMessages } from '@i18n/server';
 import { isJsonRecord, unique } from '@lib/utils';
 
 /** The namespace that words the audit events of a kind (`release.published` -> kind `release`). */
-const NAMESPACE_OF_KIND: Readonly<Record<string, string>> = {
+const NAMESPACE_OF_KIND = {
   authorization: 'auth',
   membership: 'auth',
   invitation: 'auth',
@@ -18,7 +18,13 @@ const NAMESPACE_OF_KIND: Readonly<Record<string, string>> = {
   map: 'map',
   release: 'release',
   website: 'website',
-};
+} as const satisfies Readonly<Record<string, string>>;
+
+function namespaceOf(kind: string): string | undefined {
+  return Object.hasOwn(NAMESPACE_OF_KIND, kind)
+    ? NAMESPACE_OF_KIND[kind as keyof typeof NAMESPACE_OF_KIND]
+    : undefined;
+}
 
 /**
  * The words for the audit events a screen shows, from the `auditEvents` of the module that records
@@ -28,13 +34,21 @@ export async function loadAuditEventLabels(
   locale: Locale,
   entries: ReadonlyArray<{ readonly type: string }>,
 ): Promise<Readonly<Record<string, string>>> {
+  const types = unique(entries.map((entry) => entry.type));
+  if (types.length === 0) {
+    return {};
+  }
+
   const messages: unknown = await getMessages({ locale });
+  if (!isJsonRecord(messages)) {
+    return {};
+  }
+
   const labels: Record<string, string> = {};
-  for (const type of unique(entries.map((entry) => entry.type))) {
+  for (const type of types) {
     const [kind = '', name = ''] = type.split('.');
-    const namespace = NAMESPACE_OF_KIND[kind];
-    const words =
-      isJsonRecord(messages) && namespace !== undefined ? messages[namespace] : undefined;
+    const namespace = namespaceOf(kind);
+    const words = namespace === undefined ? undefined : messages[namespace];
     const events = isJsonRecord(words) ? words['auditEvents'] : undefined;
     const ofKind = isJsonRecord(events) ? events[kind] : undefined;
     const label = isJsonRecord(ofKind) ? ofKind[name] : undefined;

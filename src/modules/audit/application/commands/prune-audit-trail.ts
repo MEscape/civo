@@ -1,6 +1,6 @@
 import type { InfrastructureAppError } from '@lib/errors';
 import type { AppResultAsync } from '@lib/result';
-import { MS_PER_DAY } from '@lib/utils';
+import { MS_PER_DAY, invariant } from '@lib/utils';
 
 import type { AuditRetentionDependencies } from '../audit-dependencies';
 
@@ -12,7 +12,12 @@ import type { AuditRetentionDependencies } from '../audit-dependencies';
  * @authorization system Runs on the server's own daily schedule; no request and no actor are involved.
  */
 export class PruneAuditTrail {
-  constructor(private readonly deps: AuditRetentionDependencies) {}
+  constructor(private readonly deps: AuditRetentionDependencies) {
+    invariant(
+      Number.isInteger(deps.retentionDays) && deps.retentionDays > 0,
+      `AUDIT_RETENTION_DAYS must be a positive integer, received ${String(deps.retentionDays)}.`,
+    );
+  }
 
   execute(): AppResultAsync<number, InfrastructureAppError> {
     const { entries, clock, audit, retentionDays } = this.deps;
