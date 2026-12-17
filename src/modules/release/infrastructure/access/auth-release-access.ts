@@ -29,15 +29,14 @@ export class AuthReleaseAccess implements ReleaseAccess {
     permission: Permission,
     rawWebsiteId: unknown,
   ): AppResultAsync<ReleaseScope, ReleaseAccessError> {
-    return this.authorization.requireActor().andThen((actor) => {
+    return this.authorization.requireActor().andThen(() => {
       if (typeof rawWebsiteId !== 'string') {
         return errAsync(fieldValidationFailed('websiteId', RELEASE_VALIDATION_CODES.idInvalid));
       }
       return parseWebsiteId(rawWebsiteId).asyncAndThen((websiteId) =>
         this.getQueries()
           .authorizeWebsiteAccess.execute(permission, websiteId)
-          // Audit and rate-limit subjects belong to the authorized target, even when another website is open.
-          .map((tenantId) => ({ websiteId, actor: { ...actor, tenantId } })),
+          .map(({ actor }) => ({ websiteId, actor })),
       );
     });
   }

@@ -1,5 +1,4 @@
 import { createPersistenceFailures, dateToInstant, db } from '@lib/db';
-import { infrastructureError } from '@lib/errors';
 import type { InfrastructureAppError } from '@lib/errors';
 import { offsetOf, toPage } from '@lib/pagination';
 import type { Page, PageRequest } from '@lib/pagination';
@@ -113,9 +112,8 @@ export class PrismaInvitationRepository implements InvitationRepository {
       isMapped
         ? ok(toPage(items, total, page))
         : err(
-            infrastructureError(
-              AUTH_ERROR_CODES.invitationFailed,
-              'An invitation matched the query but could not be mapped.',
+            failures.infraOnly('listOpen')(
+              new Error('An invitation matched the query but could not be mapped.'),
             ),
           ),
     );

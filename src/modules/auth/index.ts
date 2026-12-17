@@ -17,6 +17,7 @@ export { actorHasPermission } from './domain/models/authorize';
 export type { AuthorizationError, AuthorizationService } from './application/authorization-service';
 export {
   getAccessControl,
+  getAuditQueries,
   getAuthQueries,
   getCurrentTenantId,
   getHeldPermissions,

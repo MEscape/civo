@@ -77,22 +77,27 @@ export class ListPlatformUsers {
             found.items.map((user) => user.id),
             tenantIds ?? undefined,
           )
-          .map((memberships) => ({
-            canManagePlatform: tenantIds === null,
-            manageableTenantIds: tenantIds,
-            users: {
-              ...found,
-              items: found.items.map((user) => ({
-                ...toAccountView(user, adminIds.has(user.id)),
-                // Enforce scope again: a manager sees only the websites they manage.
-                memberships: (memberships.get(user.id) ?? [])
-                  .filter(({ tenantId }) => tenantIds === null || tenantIds.includes(tenantId))
-                  .map(({ tenantId, roles }) => ({ tenantId, roles })),
-              })),
-            },
-            isTruncated: narrowed.isTruncated || isScopeTruncated || isAdminListTruncated,
-            selfId: actor.id,
-          })),
+          .map((memberships) => {
+            const allowedTenants = tenantIds === null ? null : new Set(tenantIds);
+            return {
+              canManagePlatform: tenantIds === null,
+              manageableTenantIds: tenantIds,
+              users: {
+                ...found,
+                items: found.items.map((user) => ({
+                  ...toAccountView(user, adminIds.has(user.id)),
+                  // Enforce scope again: a manager sees only the websites they manage.
+                  memberships: (memberships.get(user.id) ?? [])
+                    .filter(
+                      ({ tenantId }) => allowedTenants === null || allowedTenants.has(tenantId),
+                    )
+                    .map(({ tenantId, roles }) => ({ tenantId, roles })),
+                })),
+              },
+              isTruncated: narrowed.isTruncated || isScopeTruncated || isAdminListTruncated,
+              selfId: actor.id,
+            };
+          }),
       );
     });
   }

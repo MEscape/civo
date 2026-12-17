@@ -32,7 +32,7 @@ export class SetUserAccess {
       if (roles.isErr()) {
         return errAsync(roles.error);
       }
-      return resolveAccessChange(this.deps, website, input)
+      return resolveAccessChange(this.deps, website, { ...input, requireVerified: true })
         .andThen(({ subject, options }) =>
           this.deps.members
             .replaceRolesKeepingAdministrator(subject, website.tenantId, {

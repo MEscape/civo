@@ -91,8 +91,8 @@ export interface AcceptInvitationDependencies
   readonly bootstrapAdminEmails: ReadonlySet<string>;
 }
 
-/** What looking at an invitation needs: its token, expiry, and the public website name. */
+/** What looking at an invitation needs: its token, expiry, inviter authority, and the public website name. */
 export type PreviewInvitationDependencies = Pick<
   UserAdministrationDependencies,
-  'invitations' | 'tokens' | 'clock' | 'tenants' | 'directory'
+  'invitations' | 'tokens' | 'clock' | 'tenants' | 'directory' | 'members' | 'bootstrapAdminEmails'
 > & { readonly currentActor: CurrentActorProvider };

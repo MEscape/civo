@@ -4,6 +4,7 @@ import type { PreviewInvitationDependencies } from '@modules/auth/application/au
 import { PreviewInvitation } from '@modules/auth/application/queries/preview-invitation';
 import { unauthenticated } from '@modules/auth/domain/errors/auth-errors';
 import { toInvitationId, toActorId, toTenantId } from '@modules/auth/domain/models/ids';
+import { BOOTSTRAP_INVITER_ID } from '@modules/auth/domain/models/invitation';
 import type { Invitation } from '@modules/auth/domain/models/invitation';
 
 import { infrastructureError } from '@lib/errors';
@@ -13,10 +14,11 @@ import { errAsync, okAsync } from '@lib/result';
 const NOW = new Date('2027-01-05T12:00:00Z');
 const SITE_1 = '00000000-0000-4000-8000-000000000001';
 const OTHER_SITE = '00000000-0000-4000-8000-000000000002';
+const INVITATION_ID = '00000000-0000-4000-8000-000000000010';
 
 function invitation(overrides: Partial<Invitation> = {}): Invitation {
   return {
-    id: toInvitationId('inv-1'),
+    id: toInvitationId(INVITATION_ID),
     tenantId: toTenantId(SITE_1),
     email: 'ada@example.org',
     role: 'editor',
@@ -35,6 +37,9 @@ function query(
     readonly isDown?: boolean;
     readonly websiteDown?: boolean;
     readonly websiteName?: string | null;
+    readonly inviterIsPlatformAdmin?: boolean;
+    readonly inviterRoles?: ReadonlyArray<'admin' | 'editor' | 'viewer'>;
+    readonly bootstrapAdminEmails?: ReadonlySet<string>;
   } = {},
 ) {
   const deps: PreviewInvitationDependencies = {
@@ -60,6 +65,23 @@ function query(
       findByEmails: () => okAsync([]),
       search: (request) => okAsync(toPage([], 0, request.page)),
     },
+    members: {
+      isPlatformAdmin: () => okAsync(options.inviterIsPlatformAdmin ?? false),
+      listPlatformAdmins: () => okAsync({ ids: [], isTruncated: false }),
+      grantPlatformAdmin: () => okAsync('granted'),
+      revokePlatformAdmin: () => okAsync('revoked'),
+      findFirstTenant: () => okAsync(null),
+      findRoles: () => okAsync(options.inviterRoles ?? ['admin']),
+      countMembers: () => okAsync({ members: 0, byRole: new Map() }),
+      findMemberIds: () => okAsync({ ids: [], isTruncated: false }),
+      findTenantIdsWithRoles: () => okAsync({ tenantIds: [], isTruncated: false }),
+      listMembershipsOf: () => okAsync(new Map()),
+      listMembers: () => okAsync({ members: new Map(), isTruncated: false }),
+      replaceRolesKeepingAdministrator: () => okAsync('updated'),
+      removeMemberKeepingAdministrator: () => okAsync('updated'),
+      findMembersAmong: () => okAsync([]),
+    },
+    bootstrapAdminEmails: options.bootstrapAdminEmails ?? new Set<string>(),
     tenants: {
       listNames: () => okAsync({ websites: [], isTruncated: false }),
       exists: () => okAsync(true),
@@ -143,9 +165,41 @@ describe('looking at an invitation before accepting it', () => {
   it('represents platform invitations without looking for a website', async () => {
     const result = await query(
       invitation({ tenantId: toTenantId('platform'), role: 'platform_admin' }),
-      { websiteDown: true },
+      { websiteDown: true, inviterIsPlatformAdmin: true },
     ).execute('token');
     expect(result._unsafeUnwrap()).toMatchObject({ role: 'platform_admin', organisation: null });
+  });
+
+  it('hides invitations whose inviter lost authority or was removed from bootstrap configuration', async () => {
+    const revokedWebsiteInviter = await query(invitation(), {
+      inviterIsPlatformAdmin: false,
+      inviterRoles: ['viewer'],
+    }).execute('token');
+    expect(revokedWebsiteInviter._unsafeUnwrap()).toBeNull();
+
+    const removedBootstrap = await query(
+      invitation({
+        tenantId: toTenantId('platform'),
+        role: 'platform_admin',
+        invitedBy: BOOTSTRAP_INVITER_ID,
+      }),
+      { bootstrapAdminEmails: new Set() },
+    ).execute('token');
+    expect(removedBootstrap._unsafeUnwrap()).toBeNull();
+
+    const configuredBootstrap = await query(
+      invitation({
+        tenantId: toTenantId('platform'),
+        role: 'platform_admin',
+        invitedBy: BOOTSTRAP_INVITER_ID,
+      }),
+      { bootstrapAdminEmails: new Set(['ada@example.org']) },
+    ).execute('token');
+    expect(configuredBootstrap._unsafeUnwrap()).toMatchObject({
+      email: 'ada@example.org',
+      role: 'platform_admin',
+      organisation: null,
+    });
   });
 
   it('rejects mismatched platform roles and reserved scopes', async () => {

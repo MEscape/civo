@@ -4,7 +4,7 @@ import type {
   NotFoundAppError,
   ValidationAppError,
 } from '@lib/errors';
-import { errAsync, okAsync } from '@lib/result';
+import { ResultAsync, errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import {
@@ -70,48 +70,48 @@ function isVisibleTo(
     return okAsync(true);
   }
   return resolveTenantReach(deps, actor, 'user.manage').andThen(({ tenantIds }) =>
-    deps.members
-      .listMembershipsOf([subject], tenantIds ?? undefined)
-      .map((found) => (found.get(subject) ?? []).length > 0),
+    deps.members.findMembersAmong([subject], tenantIds).map((found) => found.length > 0),
   );
 }
 
 /**
- * Resolves the target account after verifying website existence and visibility to the acting manager.
- * Accounts outside a manager's websites answer like missing accounts so ids cannot probe existence.
+ * Resolves the target account after verifying website existence, email verification (when granting
+ * roles), and visibility to the acting manager. Accounts outside a manager's websites answer like
+ * missing accounts so ids cannot probe existence.
  */
 function resolveAccessTarget(
   deps: PlatformAccessDependencies,
-  { actor, tenantId }: AuthorizedScope,
-  rawUserId: string,
+  target: {
+    readonly scope: AuthorizedScope;
+    readonly rawUserId: string;
+    readonly requireVerified: boolean;
+  },
 ): AppResultAsync<{ readonly subject: ActorId; readonly email: string }, AccessTargetError> {
-  const parsed = parseActorId(rawUserId);
-  if (parsed.isErr()) {
-    return errAsync(userNotFound());
-  }
-  const subject = parsed.value;
-
-  return deps.tenants
-    .exists(tenantId)
-    .andThen((isWebsite): AppResultAsync<void, AccessTargetError> =>
-      isWebsite ? okAsync(undefined) : errAsync(tenantInvalid()),
-    )
-    .andThen(() => findAccount(deps.directory, subject))
-    .andThen(
-      (
-        account,
-      ): AppResultAsync<
+  const {
+    scope: { actor, tenantId },
+    rawUserId,
+    requireVerified,
+  } = target;
+  return parseActorId(rawUserId).asyncAndThen((subject) =>
+    ResultAsync.combine([
+      deps.tenants.exists(tenantId),
+      findAccount(deps.directory, subject),
+      isVisibleTo(deps, actor, subject),
+    ] as const).andThen(
+      ([isWebsite, account, isVisible]): AppResultAsync<
         { readonly subject: ActorId; readonly email: string },
         AccessTargetError
       > => {
-        if (account === null) {
+        if (!isWebsite) {
+          return errAsync(tenantInvalid());
+        }
+        if (account === null || !isVisible || (requireVerified && !account.emailVerified)) {
           return errAsync(userNotFound());
         }
-        return isVisibleTo(deps, actor, subject).andThen((isVisible) =>
-          isVisible ? okAsync({ subject, email: account.email }) : errAsync(userNotFound()),
-        );
+        return okAsync({ subject, email: account.email });
       },
-    );
+    ),
+  );
 }
 
 /**
@@ -122,19 +122,25 @@ function resolveAccessTarget(
 export function resolveAccessChange(
   deps: PlatformAccessDependencies,
   scope: AuthorizedScope,
-  input: { readonly userId: string; readonly expectedRoles?: readonly string[] | undefined },
+  input: {
+    readonly userId: string;
+    readonly expectedRoles?: readonly string[] | undefined;
+    readonly requireVerified?: boolean | undefined;
+  },
 ): AppResultAsync<AccessChange, AccessTargetError> {
   const writeOptions = membershipWriteOptions(scope.actor, input.expectedRoles);
   if (writeOptions.isErr()) {
     return errAsync(writeOptions.error);
   }
 
-  return resolveAccessTarget(deps, scope, input.userId).andThen(
-    ({ subject, email }): AppResultAsync<AccessChange, AccessTargetError> => {
-      if (scope.actor.id === subject && !hasPlatformAuthority(scope.actor)) {
-        return errAsync(lastAdmin());
-      }
-      return okAsync({ subject, options: { ...writeOptions.value, subjectEmail: email } });
-    },
-  );
+  return resolveAccessTarget(deps, {
+    scope,
+    rawUserId: input.userId,
+    requireVerified: input.requireVerified ?? false,
+  }).andThen(({ subject, email }): AppResultAsync<AccessChange, AccessTargetError> => {
+    if (scope.actor.id === subject && !hasPlatformAuthority(scope.actor)) {
+      return errAsync(lastAdmin());
+    }
+    return okAsync({ subject, options: { ...writeOptions.value, subjectEmail: email } });
+  });
 }

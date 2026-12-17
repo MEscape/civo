@@ -8,17 +8,16 @@ import {
   recordPermissionDenial,
 } from '../services/load-authorized-user-management';
 
-import type { TenantId } from '../../domain/models/ids';
 import type { Permission } from '../../domain/models/permission';
 import type { WebsiteAccessDependencies } from '../auth-dependencies';
-import type { ScopeError } from '../services/load-authorized-user-management';
+import type { AuthorizedScope, ScopeError } from '../services/load-authorized-user-management';
 
 export type AuthorizeWebsiteAccessError = ScopeError;
 
 /**
- * Whether the signed-in actor holds `permission` in the named website, decided from the actor's own
- * memberships in that website (a platform administrator reaches every website that exists).
- * Fails with the one `forbidden` error for a stranger and a missing website alike, auditing denials.
+ * Authorizes the signed-in actor for `permission` in the named website and returns the target-scoped
+ * `Actor` (carrying roles resolved for `tenantId`, never another website's roles) plus `tenantId`.
+ * Fails with the single `forbidden` error for a stranger and a missing website alike, auditing denials.
  */
 export class AuthorizeWebsiteAccess {
   constructor(private readonly deps: WebsiteAccessDependencies) {}
@@ -26,21 +25,21 @@ export class AuthorizeWebsiteAccess {
   execute(
     permission: Permission,
     rawTenantId: string,
-  ): AppResultAsync<TenantId, AuthorizeWebsiteAccessError> {
+  ): AppResultAsync<AuthorizedScope, AuthorizeWebsiteAccessError> {
     return loadAuthorizedWebsite(this.deps, { permission, tenantId: rawTenantId }).andThen(
-      ({ actor, tenantId }): AppResultAsync<TenantId, AuthorizeWebsiteAccessError> => {
-        if (!hasPlatformAuthority(actor)) {
-          return okAsync(tenantId);
+      (scope): AppResultAsync<AuthorizedScope, AuthorizeWebsiteAccessError> => {
+        if (!hasPlatformAuthority(scope.actor)) {
+          return okAsync(scope);
         }
         // A member's website exists by their membership; platform authority also reaches ids that name no website.
-        return this.deps.tenants.exists(tenantId).andThen((exists) =>
+        return this.deps.tenants.exists(scope.tenantId).andThen((exists) =>
           exists
-            ? okAsync(tenantId)
+            ? okAsync(scope)
             : errAsync(
                 recordPermissionDenial({
                   audit: this.deps.audit,
                   // Log under PLATFORM_TENANT_ID so a non-existent website id never writes a phantom AuditEntry row.
-                  actor: { ...actor, tenantId: PLATFORM_TENANT_ID },
+                  actor: { ...scope.actor, tenantId: PLATFORM_TENANT_ID },
                   permission,
                 }),
               ),

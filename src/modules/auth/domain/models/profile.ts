@@ -4,7 +4,7 @@ import type { AppResult } from '@lib/result';
 
 import { AUTH_VALIDATION_CODES, createAuthErrorBag } from '../errors/auth-errors';
 
-import { CREDENTIAL_LIMITS } from './credentials';
+import { checkName } from './credentials';
 
 /** Below the framework's 1 MB action limit, including multipart overhead. */
 export const PROFILE_IMAGE_MAX_BYTES = 524_288;
@@ -49,12 +49,7 @@ export function createProfileDraft(
 ): AppResult<ProfileDraft, ValidationAppError> {
   const bag = createAuthErrorBag();
   const name = input.name.trim();
-
-  if (name.length === 0) {
-    bag.add('name', AUTH_VALIDATION_CODES.nameRequired);
-  } else if (name.length > CREDENTIAL_LIMITS.nameMax) {
-    bag.add('name', AUTH_VALIDATION_CODES.nameTooLong);
-  }
+  checkName(name, bag);
 
   if (
     input.image &&

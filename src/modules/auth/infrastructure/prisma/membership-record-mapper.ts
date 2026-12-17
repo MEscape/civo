@@ -25,11 +25,10 @@ export interface MembershipRecord {
 export const MEMBERSHIP_SELECT = ['role'] as const satisfies ReadonlyArray<keyof MembershipRecord>;
 
 /**
- * One row per (actor, tenant, role) and a unique constraint on that triple,
- * so an actor can never hold more rows than there are roles. That bound is
- * also the query's `limit` (performance.md: every list is bounded).
+ * One row per (actor, tenant, role) and a unique constraint on that triple.
+ * Double headroom ensures unknown stored roles cannot crowd valid roles past the limit.
  */
-export const MAX_MEMBERSHIP_ROWS = ROLES.length;
+export const MAX_MEMBERSHIP_ROWS = ROLES.length * 2;
 
 /**
  * Fail closed on unrecognized data. A stored role this code does not know

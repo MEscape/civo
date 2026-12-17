@@ -180,6 +180,20 @@ export function userManagementScopeWorld(
       }
       return okAsync(found);
     },
+    findMembersAmong: (actorIds, tenantIds) => {
+      const found = new Set<ActorId>();
+      for (const [tenantId, rows] of roster) {
+        if (tenantIds !== null && !tenantIds.includes(tenantId)) {
+          continue;
+        }
+        for (const id of actorIds) {
+          if (rows.has(id)) {
+            found.add(id);
+          }
+        }
+      }
+      return okAsync([...found]);
+    },
     replaceRolesKeepingAdministrator: replace,
     removeMemberKeepingAdministrator: (id, tenantId, write) =>
       replace(id, tenantId, { ...write, roles: [] }),

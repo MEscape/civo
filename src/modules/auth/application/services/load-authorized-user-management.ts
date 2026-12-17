@@ -120,7 +120,7 @@ export function nameReachedWebsites(
 export function selectWebsiteInScope(
   tenantIds: readonly TenantId[] | null,
   rawTenantId: string,
-  denial?: {
+  denial: {
     readonly audit: SecurityAuditLog;
     readonly actor: Actor;
     readonly permission: Permission;
@@ -132,14 +132,12 @@ export function selectWebsiteInScope(
   }
   if (tenantIds !== null && !tenantIds.includes(selected)) {
     return err(
-      denial === undefined
-        ? permissionDenied()
-        : recordPermissionDenial({
-            audit: denial.audit,
-            actor: denial.actor,
-            permission: denial.permission,
-            reason: selected !== denial.actor.tenantId ? 'tenant_mismatch' : 'permission_missing',
-          }),
+      recordPermissionDenial({
+        audit: denial.audit,
+        actor: denial.actor,
+        permission: denial.permission,
+        reason: selected !== denial.actor.tenantId ? 'tenant_mismatch' : 'permission_missing',
+      }),
     );
   }
   return ok(selected);

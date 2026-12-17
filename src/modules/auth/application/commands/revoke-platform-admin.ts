@@ -42,21 +42,19 @@ export class RevokePlatformAdmin {
     actor: Actor,
     rawUserId: string,
   ): AppResultAsync<DirectoryUser, RevokePlatformAdminError> {
-    const subject = parseActorId(rawUserId);
-    if (subject.isErr()) {
-      return errAsync(userNotFound());
-    }
-    if (subject.value === actor.id) {
-      return errAsync(cannotRevokeSelf());
-    }
-    return findAccount(this.deps.directory, subject.value).andThen((account) => {
-      if (account === null) {
-        return errAsync(userNotFound());
+    return parseActorId(rawUserId).asyncAndThen((subject) => {
+      if (subject === actor.id) {
+        return errAsync(cannotRevokeSelf());
       }
-      if (isConfiguredPlatformAdmin(this.deps.bootstrapAdminEmails, account)) {
-        return errAsync(platformRoleConfigured());
-      }
-      return okAsync(account);
+      return findAccount(this.deps.directory, subject).andThen((account) => {
+        if (account === null) {
+          return errAsync(userNotFound());
+        }
+        if (isConfiguredPlatformAdmin(this.deps.bootstrapAdminEmails, account)) {
+          return errAsync(platformRoleConfigured());
+        }
+        return okAsync(account);
+      });
     });
   }
 

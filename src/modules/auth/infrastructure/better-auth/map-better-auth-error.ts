@@ -1,5 +1,6 @@
 import { isAPIError } from 'better-auth/api';
 
+import { matchAppError } from '@lib/errors';
 import type { AppError, InfrastructureAppError } from '@lib/errors';
 import { logger } from '@lib/logger';
 import { isDefined, isString, objectOf } from '@lib/utils';
@@ -10,9 +11,12 @@ import {
   emailNotVerified,
   invalidCredentials,
   invalidToken,
+  providerFailed,
   reauthenticationRequired,
   unauthenticated,
 } from '../../domain/errors/auth-errors';
+
+import type { AuthenticatorError } from '../../domain/ports/authenticator.port';
 
 const authLogger = logger.withContext({ module: 'auth.better-auth' });
 
@@ -120,11 +124,15 @@ function readProviderCode(body: unknown): string | undefined {
 export function mapBetterAuthError(
   thrown: unknown,
   onUnclassified: (cause: unknown) => InfrastructureAppError,
+  options?: { readonly log?: boolean },
 ): AppError {
+  const shouldLog = options?.log ?? true;
   if (!isAPIError(thrown)) {
     const fallback = onUnclassified(thrown);
-    // Provider messages may contain credentials or account data. Keep the cause on the result, not in the log.
-    authLogger.error('auth.provider_failed', { kind: fallback.kind, code: fallback.code });
+    if (shouldLog) {
+      // Provider messages may contain credentials or account data. Keep the cause on the result, not in the log.
+      authLogger.error('auth.provider_failed', { kind: fallback.kind, code: fallback.code });
+    }
     return fallback;
   }
 
@@ -140,10 +148,29 @@ export function mapBetterAuthError(
   }
 
   const fallback = onUnclassified(thrown);
-  authLogger.warn('auth.unclassified_provider_error', {
-    mappedTo: fallback.code,
-    status: thrown.status,
-    providerCode: code,
-  });
+  if (shouldLog) {
+    authLogger.warn('auth.unclassified_provider_error', {
+      mappedTo: fallback.code,
+      status: thrown.status,
+      providerCode: code,
+    });
+  }
   return fallback;
+}
+
+/**
+ * Narrows any mapped provider error to the subset `Authenticator` and `ProfileAccount` ports allow.
+ * Anything outside it fails closed to `providerFailed`; exhaustive match forces a decision if `AppError` grows.
+ */
+export function narrowAuthenticatorError(error: AppError): AuthenticatorError {
+  return matchAppError<AuthenticatorError>(error, {
+    unauthorized: (allowed) => allowed,
+    forbidden: (allowed) => allowed,
+    validation: (allowed) => allowed,
+    infrastructure: (allowed) => allowed,
+    not_found: providerFailed,
+    conflict: providerFailed,
+    rate_limited: providerFailed,
+    unexpected: providerFailed,
+  });
 }

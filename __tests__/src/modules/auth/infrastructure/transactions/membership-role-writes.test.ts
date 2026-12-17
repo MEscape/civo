@@ -24,6 +24,7 @@ vi.mock('@lib/db', () => {
   };
   return {
     advisoryLock: async () => undefined,
+    advisorySharedLock: async () => undefined,
     retryTransient: async (operation: () => Promise<unknown>) => operation(),
     db: {
       transaction: async (operation: (transaction: typeof tx) => Promise<unknown>) => operation(tx),

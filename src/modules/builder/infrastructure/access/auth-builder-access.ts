@@ -28,13 +28,13 @@ export class AuthBuilderAccess implements BuilderAccess {
     permission: Permission,
     rawWebsiteId: unknown,
   ): AppResultAsync<BuilderScope, BuilderAccessError> {
-    return this.authorization.requireActor().andThen((actor) => {
+    return this.authorization.requireActor().andThen(() => {
       if (typeof rawWebsiteId !== 'string') {
         return errAsync(fieldValidationFailed('websiteId', BUILDER_VALIDATION_CODES.idInvalid));
       }
       return this.getQueries()
         .authorizeWebsiteAccess.execute(permission, rawWebsiteId)
-        .map((tenantId) => ({ actorId: actor.id, tenantId }));
+        .map(({ actor, tenantId }) => ({ actorId: actor.id, tenantId }));
     });
   }
 

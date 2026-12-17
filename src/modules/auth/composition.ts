@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 
 import { headers } from 'next/headers';
 
-import { setAuditAccessAdapter, withAuditTrail } from '@modules/audit';
+import { createAuditQueries, withAuditTrail } from '@modules/audit';
+import type { AuditQueries } from '@modules/audit';
 
 import type { Locale } from '@i18n';
 
@@ -141,7 +142,6 @@ const auditLog = withAuditTrail(loggerSecurityAuditLog, {
   source: 'auth',
   levels: LEVEL_BY_EVENT,
   policy: TRAIL_BY_EVENT,
-  isWebsite: isValidWebsiteTenantId,
 });
 
 /** The Better Auth instance. Throws when auth is disabled: there is nothing to hand out. */
@@ -265,17 +265,14 @@ export const getAuthQueries = once(() => {
 });
 
 /**
- * Registers auth's access and scoped member-name adapters into the audit module without
- * introducing a static dependency from audit to auth. Also called explicitly from `runAuthStartup`
- * so server bootstrap guarantees registration regardless of bundler chunk evaluation order.
+ * Wires audit's read queries to auth's access and scoped member-name adapters explicitly.
+ * Lives in auth's composition root (preserving `auth -> audit` without a cycle or mutable globals).
  */
-function registerAuditAccess(): void {
-  setAuditAccessAdapter(new AuthAuditAccess(getAuthQueries), (memberIds, scope) =>
+export const getAuditQueries = once<AuditQueries>(() =>
+  createAuditQueries(new AuthAuditAccess(getAuthQueries), (memberIds, scope) =>
     getAuthQueries().resolveMemberNames.execute(memberIds, scope),
-  );
-}
-
-registerAuditAccess();
+  ),
+);
 
 const getAuthenticationDependencies = once((): AuthenticationDependencies => ({
   authenticator: new BetterAuthAuthenticator({
@@ -323,16 +320,14 @@ export const authRouteHandlers = createAuthRouteHandlers({
   admit: () => getAuthCommands().admitLinkRequest.execute(),
 });
 
-/** The language of the first mail, before anyone has chosen one: the platform's default locale. */
-const BOOTSTRAP_MAIL_LOCALE: Locale = 'de';
+/** Matches `I18N_CONFIG.defaultLocale` without importing runtime i18n into the module root. */
+const BOOTSTRAP_MAIL_LOCALE: Locale = 'en';
 
 /**
- * Work the server does once when it starts: guarantees audit access wiring and invites configured
- * bootstrap platform administrators who do not yet have accounts. Failures are logged, never thrown.
+ * Work the server does once when it starts: invites configured bootstrap platform administrators
+ * who do not yet have accounts. Failures are logged, never thrown.
  */
 export async function runAuthStartup(): Promise<void> {
-  registerAuditAccess();
-
   const emails = serverEnv.AUTH_PLATFORM_ADMIN_EMAILS;
   if (!serverEnv.AUTH_ENABLED || emails.length === 0) {
     return;

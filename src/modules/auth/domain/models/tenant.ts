@@ -1,6 +1,6 @@
 import { ResultAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
-import { isUuid } from '@lib/utils';
+import { isUuid, normalizeUuid } from '@lib/utils';
 
 import { toTenantId } from './ids';
 
@@ -15,22 +15,24 @@ export const PLATFORM_TENANT_ID = toTenantId('platform');
 /** Where someone with no membership stands. Holds nothing, so every permission is denied. */
 export const UNASSIGNED_TENANT_ID = toTenantId('unassigned');
 
-const RESERVED_TENANTS: ReadonlySet<string> = new Set([PLATFORM_TENANT_ID, UNASSIGNED_TENANT_ID]);
-
-/** Canonical website-tenant id predicate shared across domain, application, and boundary schemas. */
+/**
+ * Canonical website-tenant id predicate shared across domain, application, and boundary schemas.
+ * Reserved scopes (`platform`, `unassigned`) are not UUIDs and are automatically rejected.
+ */
 export function isValidWebsiteTenantId(raw: string): boolean {
-  return isUuid(raw) && !RESERVED_TENANTS.has(raw);
+  return isUuid(raw);
 }
 
 /**
- * Brands a tenant id that arrived with a request, after checking its canonical website shape;
- * `null` when it is invalid or names one of the reserved platform/unassigned scopes.
+ * Brands and lowercases a website tenant UUID that arrived with a request; `null` when it is
+ * invalid or names one of the reserved platform/unassigned scopes.
  */
 export function parseTenantHint(raw: string | null): TenantId | null {
-  if (raw === null || !isValidWebsiteTenantId(raw)) {
+  if (raw === null) {
     return null;
   }
-  return toTenantId(raw);
+  const normalized = normalizeUuid(raw);
+  return normalized === null ? null : toTenantId(normalized);
 }
 
 /**

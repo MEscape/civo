@@ -32,12 +32,6 @@ export interface AuthMailer {
   sendVerification(message: AuthLinkMessage): AppResultAsync<void, InfrastructureAppError>;
   sendPasswordReset(message: AuthLinkMessage): AppResultAsync<void, InfrastructureAppError>;
   /**
-   * Sent when someone tries to sign up with an address that already has an
-   * account. Sign-up answers identically for known and unknown addresses
-   * (enumeration protection), so this email is the only way the real owner
-   * learns about the attempt.
-   */
-  /**
    * Sent to the address an administrator invited. `token` is the single-use
    * secret the adapter turns into the accept link; it must never be logged.
    */
@@ -49,6 +43,12 @@ export interface AuthMailer {
     readonly websiteName?: string | null;
   }): AppResultAsync<void, InfrastructureAppError>;
 
+  /**
+   * Sent when someone tries to sign up with an address that already has an
+   * account. Sign-up answers identically for known and unknown addresses
+   * (enumeration protection), so this email is the only way the real owner
+   * learns about the attempt.
+   */
   sendExistingAccountNotice(message: {
     readonly to: string;
     /** Runtime-resolved from request headers; falls back to i18n default. */

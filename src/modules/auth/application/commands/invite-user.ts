@@ -1,5 +1,5 @@
 import type { ConflictAppError, InfrastructureAppError, RateLimitedAppError } from '@lib/errors';
-import { errAsync, okAsync, ResultAsync } from '@lib/result';
+import { errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { fromRateLimitFailure, membershipExists } from '../../domain/errors/auth-errors';
@@ -67,16 +67,11 @@ export class InviteUser {
   }
 
   private issue(
-    { actor, tenantId, email, role }: InvitationTarget,
+    { actor, tenantId, email, role, websiteName }: InvitationTarget,
     locale: InviteUserInput['locale'],
   ): AppResultAsync<undefined, InfrastructureAppError | ConflictAppError> {
-    const { directory, tenants } = this.deps;
-
-    return ResultAsync.combine([
-      findAccount(directory, actor.id),
-      tenantId === PLATFORM_TENANT_ID ? okAsync(null) : tenants.findName(tenantId),
-    ] as const)
-      .andThen(([inviter, websiteName]) =>
+    return findAccount(this.deps.directory, actor.id)
+      .andThen((inviter) =>
         issueInvitation(this.deps, {
           tenantId,
           email,

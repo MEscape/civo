@@ -1,4 +1,4 @@
-import { advisoryLock, db, retryTransient } from '@lib/db';
+import { advisoryLock, advisorySharedLock, db, retryTransient } from '@lib/db';
 import type { Transaction } from '@lib/db';
 
 import { actorHasPermission } from '../../domain/models/authorize';
@@ -31,6 +31,15 @@ const MAX_ROLE_ROWS = ROLES.length * 2;
 /** Every grant, role replacement and removal shares this lock, so their effects cannot interleave. */
 export async function lockTenantRoster(tx: Transaction, tenantId: TenantId): Promise<void> {
   await advisoryLock(tx, `membership:${tenantId}`);
+}
+
+/**
+ * Shared lock on the platform roster for website-scoped operations that only read platform-admin
+ * authority. Allows concurrent writes to different websites while still serializing against
+ * platform-admin grant and revoke operations (which acquire the exclusive lock).
+ */
+export async function lockPlatformRosterShared(tx: Transaction): Promise<void> {
+  await advisorySharedLock(tx, `membership:${PLATFORM_TENANT_ID}`);
 }
 
 /**
@@ -178,9 +187,9 @@ export function replaceMembershipRoles(
   const { actor } = options;
   return retryTransient(() =>
     db.transaction(async (tx): Promise<MembershipWriteOutcome> => {
-      // Platform first, then website: invitation acceptance uses the same lock order.
+      // Shared platform lock first, then exclusive website lock: matches website invitation acceptance.
       if (actor !== undefined) {
-        await lockTenantRoster(tx, PLATFORM_TENANT_ID);
+        await lockPlatformRosterShared(tx);
       }
       await lockTenantRoster(tx, tenantId);
       if (!(await lockWebsite(tx, tenantId))) {

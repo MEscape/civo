@@ -54,7 +54,8 @@ export function createSecurityAuditOptions(
         if (ctx.path.startsWith(SIGN_IN_PATH_PREFIX) && isAPIError(returned)) {
           return record({
             type: 'authentication.sign_in_failed',
-            errorCode: mapBetterAuthError(returned, providerFailed).code,
+            // Do not log unclassified provider errors here; the calling adapter already logs them once.
+            errorCode: mapBetterAuthError(returned, providerFailed, { log: false }).code,
           });
         }
         return Promise.resolve();

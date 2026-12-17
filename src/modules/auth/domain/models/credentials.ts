@@ -103,7 +103,7 @@ function checkNewPassword(
   }
 }
 
-function checkName(name: string, bag: FieldErrorBag): void {
+export function checkName(name: string, bag: FieldErrorBag): void {
   if (name.length === 0) {
     bag.add('name', CODES.nameRequired);
   } else if (name.length > CREDENTIAL_LIMITS.nameMax) {

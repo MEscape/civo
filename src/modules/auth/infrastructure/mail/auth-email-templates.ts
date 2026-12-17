@@ -13,10 +13,9 @@ export type AuthEmailKind = 'verification' | 'password_reset' | 'existing_accoun
 interface EmailCopy {
   readonly subject: string;
   readonly intro: string;
-  /** Null when the message carries no link. */
-  readonly actionLabel: string | null;
+  readonly actionLabel: string;
   /** Under the button: how long the link lasts, or where else to go. */
-  readonly note: string | null;
+  readonly note: string;
   /** Why this arrived and what to do when it was not meant for the reader. */
   readonly outro: string;
 }
@@ -161,13 +160,13 @@ export function renderAuthEmail(input: {
     ...(name === '' ? {} : { greeting: GREETING[input.locale].replace('{name}', () => name) }),
     intro: input.kind === 'invitation' ? withInvitationContext(input.locale, intro, input) : intro,
     action:
-      copy.actionLabel !== null && input.url !== null
-        ? {
+      input.url === null
+        ? null
+        : {
             label: copy.actionLabel,
             url: input.url,
-            ...(copy.note === null ? {} : { note: interpolate(copy.note, input.appName) }),
-          }
-        : null,
+            note: interpolate(copy.note, input.appName),
+          },
     outro: interpolate(copy.outro, input.appName),
   });
 }

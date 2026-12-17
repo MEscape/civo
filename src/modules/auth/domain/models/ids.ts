@@ -1,4 +1,5 @@
 import { createIdParser } from '@lib/result';
+import { isOpaqueId, isUuid, normalizeUuid } from '@lib/utils';
 import type { Brand } from '@lib/utils';
 
 import { AUTH_VALIDATION_CODES, authValidationFailed, userNotFound } from '../errors/auth-errors';
@@ -11,25 +12,12 @@ export type ActorId = Brand<string, 'ActorId'>;
 /** Opaque identity of a tenant. */
 export type TenantId = Brand<string, 'TenantId'>;
 
-/** Opaque identity of an invitation. */
+/** UUID identity of an invitation. */
 export type InvitationId = Brand<string, 'InvitationId'>;
-
-const ASCII_SPACE_CODE = 0x20;
-const ASCII_DEL_CODE = 0x7f;
-
-function hasDisallowedIdChar(raw: string): boolean {
-  for (let index = 0; index < raw.length; index += 1) {
-    const code = raw.charCodeAt(index);
-    if (code <= ASCII_SPACE_CODE || code === ASCII_DEL_CODE) {
-      return true;
-    }
-  }
-  return false;
-}
 
 /** Rejects empty, oversized, whitespace, and control-character identifiers. */
 export function isValidOpaqueId(raw: string): boolean {
-  return raw.length > 0 && raw.length <= CREDENTIAL_LIMITS.idMax && !hasDisallowedIdChar(raw);
+  return isOpaqueId(raw, CREDENTIAL_LIMITS.idMax);
 }
 
 /**
@@ -62,9 +50,9 @@ export const parseActorId = createIdParser({
   mapError: () => userNotFound(),
 });
 
-/** Brands an invitation id that arrived from a request, after checking its shape. */
+/** Brands and normalizes an invitation UUID that arrived from a request. */
 export const parseInvitationId = createIdParser({
-  isValid: isValidOpaqueId,
-  brand: toInvitationId,
+  isValid: isUuid,
+  brand: (raw) => toInvitationId(normalizeUuid(raw) ?? raw),
   mapError: () => authValidationFailed({ invitationId: [AUTH_VALIDATION_CODES.tokenInvalid] }),
 });

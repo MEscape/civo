@@ -25,13 +25,13 @@ export class AuthMediaAccess implements MediaAccess {
     permission: Permission,
     rawWebsiteId: unknown,
   ): AppResultAsync<MediaScope, MediaAccessError> {
-    return this.authorization.requireActor().andThen((actor) => {
+    return this.authorization.requireActor().andThen(() => {
       if (typeof rawWebsiteId !== 'string') {
         return errAsync(fieldValidationFailed('websiteId', MEDIA_VALIDATION_CODES.websiteInvalid));
       }
       return this.getQueries()
         .authorizeWebsiteAccess.execute(permission, rawWebsiteId)
-        .map((tenantId) => ({ actorId: actor.id, tenantId }));
+        .map(({ actor, tenantId }) => ({ actorId: actor.id, tenantId }));
     });
   }
 }

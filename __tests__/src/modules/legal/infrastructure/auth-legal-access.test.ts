@@ -22,7 +22,13 @@ function createAccess(authorizeWebsiteAccess: ReturnType<typeof vi.fn>) {
 
 describe('AuthLegalAccess', () => {
   it('authorizes website access and returns target tenant scope with actor id', async () => {
-    const authorize = vi.fn(() => okAsync(toTenantId('tenant-target')));
+    const targetTenantId = toTenantId('tenant-target');
+    const authorize = vi.fn(() =>
+      okAsync({
+        actor: { id: actor.id, tenantId: targetTenantId, roles: ['editor'] },
+        tenantId: targetTenantId,
+      }),
+    );
 
     const result = await createAccess(authorize).authorizeWebsite('website.update', 'site-1');
 

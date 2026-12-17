@@ -4,7 +4,7 @@ import type { AppResult, AppResultAsync } from '@lib/result';
 import { unique } from '@lib/utils';
 
 import { AUTH_ERROR_CODES, invitationFailed } from '../../domain/errors/auth-errors';
-import { EMAIL_PATTERN, normalizeEmail } from '../../domain/models/credentials';
+import { CREDENTIAL_LIMITS, EMAIL_PATTERN, normalizeEmail } from '../../domain/models/credentials';
 import { BOOTSTRAP_INVITER_ID } from '../../domain/models/invitation';
 import { PLATFORM_ADMIN_ROLE } from '../../domain/models/role';
 import { PLATFORM_TENANT_ID } from '../../domain/models/tenant';
@@ -87,7 +87,7 @@ export class InviteBootstrapAdmins {
     email: string,
     locale: MailLocale,
   ): AppResultAsync<InviteOutcome, InviteOneError> {
-    if (!EMAIL_PATTERN.test(email)) {
+    if (email.length > CREDENTIAL_LIMITS.emailMax || !EMAIL_PATTERN.test(email)) {
       return errAsync(
         invitationFailed('an address in the platform administrator list is not valid'),
       );

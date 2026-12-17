@@ -328,6 +328,18 @@ describe('website access mutations from global scope', () => {
     expect(roster.get(IDS.a)?.get(IDS.shared)).toEqual(['editor', 'contributor']);
   });
 
+  it('refuses granting website access to an unverified account', async () => {
+    const { deps, roster } = userManagementScopeWorld({ unverified: [IDS.shared] });
+    const result = await new SetUserAccess(deps).execute({
+      userId: IDS.shared,
+      tenantId: IDS.a,
+      roles: ['admin'],
+      expectedRoles: ['editor'],
+    });
+    expect(result._unsafeUnwrapErr().code).toBe('auth.user_not_found');
+    expect(roster.get(IDS.a)?.get(IDS.shared)).toEqual(['editor']);
+  });
+
   it('refuses a queued write after the manager loses authority', async () => {
     const { deps, roster } = userManagementScopeWorld();
     const search = deps.directory.search;

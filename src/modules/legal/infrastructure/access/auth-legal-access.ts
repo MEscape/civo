@@ -30,7 +30,7 @@ export class AuthLegalAccess implements LegalAccess {
     AuthorizedLegalScope,
     AuthorizationError | ValidationAppError | InfrastructureAppError
   > {
-    return this.authorization.requireActor().andThen((actor) => {
+    return this.authorization.requireActor().andThen(() => {
       if (typeof rawWebsiteId !== 'string') {
         return errAsync(
           legalInvalidInput({ websiteId: [LEGAL_VALIDATION_CODES.websiteIdInvalid] }),
@@ -39,7 +39,7 @@ export class AuthLegalAccess implements LegalAccess {
       return parseWebsiteId(rawWebsiteId).asyncAndThen((websiteId) =>
         this.getQueries()
           .authorizeWebsiteAccess.execute(permission, websiteId)
-          .map((tenantId) => ({ websiteId, tenantId, actorId: actor.id })),
+          .map(({ actor, tenantId }) => ({ websiteId, tenantId, actorId: actor.id })),
       );
     });
   }

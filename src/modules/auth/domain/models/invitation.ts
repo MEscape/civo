@@ -63,13 +63,14 @@ export function createInvitationOffer(
   const bag = createAuthErrorBag();
   const email = normalizeEmail(input.email);
   checkEmail(email, bag);
-  if (!isRole(input.role)) {
+  const role = isRole(input.role) ? input.role : null;
+  if (role === null) {
     bag.add('role', AUTH_VALIDATION_CODES.roleInvalid);
   }
-  if (bag.hasErrors || !isRole(input.role)) {
+  if (bag.hasErrors || role === null) {
     return err(bag.toError());
   }
-  return ok({ email, role: input.role });
+  return ok({ email, role });
 }
 
 /** The platform's own offer: a normalised address and the one role the platform scope hands out. */

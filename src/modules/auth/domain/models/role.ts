@@ -133,11 +133,14 @@ const PLATFORM_ONLY_PERMISSIONS: readonly Permission[] = [
   'platform.admin.manage',
 ];
 
+const PLATFORM_ADMIN_PERMISSIONS: readonly Permission[] = [
+  ...ROLE_PERMISSIONS.admin,
+  ...PLATFORM_ONLY_PERMISSIONS,
+];
+
 /** Every permission a single role grants. Combining roles is `decide`'s job. */
 export function permissionsForRole(role: Role): readonly Permission[] {
-  return role === PLATFORM_ADMIN_ROLE
-    ? [...ROLE_PERMISSIONS.admin, ...PLATFORM_ONLY_PERMISSIONS]
-    : ROLE_PERMISSIONS[role];
+  return role === PLATFORM_ADMIN_ROLE ? PLATFORM_ADMIN_PERMISSIONS : ROLE_PERMISSIONS[role];
 }
 
 /** The tenant roles that grant `permission`: the single place that answers "who may" from the role table. */

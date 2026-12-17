@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 
 import { AuditAdministration } from '@modules/audit';
+import { getAuditQueries } from '@modules/auth';
 import { websiteRoutes } from '@modules/website/client';
 
 import { AdminPage, AdminPageHeader } from '@components/layout/admin-page';
@@ -45,6 +46,7 @@ async function AuditContent({ params, searchParams }: RouteProps) {
         pathname={websiteRoutes.audit(websiteId)}
         scope={{ kind: 'website', websiteId }}
         searchParams={query}
+        queries={getAuditQueries()}
         resolveSubjects={auditSubjectResolver(websiteId, access)}
       />
     </AdminPage>

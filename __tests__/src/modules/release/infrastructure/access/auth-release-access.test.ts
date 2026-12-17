@@ -21,15 +21,21 @@ function accessWith(authorizeWebsiteAccess: ReturnType<typeof vi.fn>) {
 }
 
 describe('AuthReleaseAccess', () => {
-  it('scopes the actor to the authorized website, not the one the request has open', async () => {
-    const authorize = vi.fn(() => okAsync(toTenantId('target-site')));
+  it('scopes the actor and roles to the authorized website, not the one the request has open', async () => {
+    const targetTenantId = toTenantId('target-site');
+    const authorize = vi.fn(() =>
+      okAsync({
+        actor: { id: actor.id, tenantId: targetTenantId, roles: ['viewer'] },
+        tenantId: targetTenantId,
+      }),
+    );
 
     const scope = await accessWith(authorize).authorizeWebsite('release.read', 'target-site');
 
     expect(authorize).toHaveBeenCalledWith('release.read', 'target-site');
-    expect(scope._unsafeUnwrap()).toMatchObject({
+    expect(scope._unsafeUnwrap()).toEqual({
       websiteId: 'target-site',
-      actor: { id: 'actor-1', tenantId: 'target-site' },
+      actor: { id: 'actor-1', tenantId: 'target-site', roles: ['viewer'] },
     });
   });
 

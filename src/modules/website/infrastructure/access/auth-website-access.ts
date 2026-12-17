@@ -40,14 +40,14 @@ export class AuthWebsiteAccess implements WebsiteAccess {
     permission: Permission,
     rawWebsiteId: unknown,
   ): AppResultAsync<WebsiteScope, WebsiteAccessError> {
-    return this.authorization.requireActor().andThen((actor) => {
+    return this.authorization.requireActor().andThen(() => {
       if (typeof rawWebsiteId !== 'string') {
         return errAsync(fieldValidationFailed('id', WEBSITE_VALIDATION_CODES.idInvalid));
       }
       return parseWebsiteId(rawWebsiteId).asyncAndThen((websiteId) =>
         this.getQueries()
           .authorizeWebsiteAccess.execute(permission, websiteId)
-          .map((tenantId) => ({ websiteId, tenantId, actorId: actor.id })),
+          .map(({ actor, tenantId }) => ({ websiteId, tenantId, actorId: actor.id })),
       );
     });
   }

@@ -1,7 +1,12 @@
 import { notFound } from 'next/navigation';
 
 import { AuditOverview } from '@modules/audit';
-import { getAuthQueries, loadMemberNames, MemberOverviewTile } from '@modules/auth';
+import {
+  getAuditQueries,
+  getAuthQueries,
+  loadMemberNames,
+  MemberOverviewTile,
+} from '@modules/auth';
 import { BookingOverviewTile } from '@modules/booking';
 import { PagesOverviewTile } from '@modules/builder';
 import { builderRoutes } from '@modules/builder/client';
@@ -109,7 +114,11 @@ export async function WebsiteOverview({ websiteId, locale }: OverviewProps) {
         onboarding: <OverviewOnboarding {...props} />,
         metrics: buildMetricTiles(access, props),
         activity: access.maySection('audit') ? (
-          <AuditOverview {...props} auditHref={websiteRoutes.audit(websiteId)} />
+          <AuditOverview
+            {...props}
+            auditHref={websiteRoutes.audit(websiteId)}
+            queries={getAuditQueries()}
+          />
         ) : null,
         releases:
           status === null ? null : (

@@ -1,4 +1,4 @@
-﻿import type { AuthorizationService, getAuthQueries } from '@modules/auth';
+import type { AuthorizationService, getAuthQueries } from '@modules/auth';
 
 import { errAsync } from '@lib/result';
 
@@ -18,13 +18,13 @@ export class AuthMapAccess implements MapAccess {
     permission: 'page.read' | 'page.update' | 'release.publish',
     rawWebsiteId: unknown,
   ) {
-    return this.authorization.requireActor().andThen((actor) =>
+    return this.authorization.requireActor().andThen(() =>
       typeof rawWebsiteId !== 'string'
         ? errAsync(mapInvalidInput())
         : parseWebsiteId(rawWebsiteId).asyncAndThen((websiteId) =>
             this.queries()
               .authorizeWebsiteAccess.execute(permission, websiteId)
-              .map(() => ({ websiteId, actorId: actor.id })),
+              .map(({ actor }) => ({ websiteId, actorId: actor.id })),
           ),
     );
   }

@@ -13,7 +13,9 @@ export {
 } from '../../domain/models/credentials';
 export { ROLES } from '../../domain/models/role';
 export type { Role, TenantRole } from '../../domain/models/role';
+export { isInvitationToken } from '../../domain/models/invitation';
 export type { InvitationRole } from '../../domain/models/invitation';
+export { INVITATION_PAGE_SIZE } from '../auth-limits';
 export { USER_SORT_FIELDS } from '../../domain/ports/user-directory.port';
 export type { UserSortField } from '../../domain/ports/user-directory.port';
 export { isValidOpaqueId } from '../../domain/models/ids';

@@ -18,13 +18,13 @@ export class AuthDataSourceAccess implements DataSourceAccess {
   ) {}
 
   authorizeWebsite(permission: Permission, rawWebsiteId: unknown) {
-    return this.authorization.requireActor().andThen((actor) =>
+    return this.authorization.requireActor().andThen(() =>
       typeof rawWebsiteId !== 'string'
         ? errAsync(fieldValidationFailed('websiteId', DATA_SOURCE_VALIDATION_CODES.idInvalid))
         : parseWebsiteId(rawWebsiteId).asyncAndThen((websiteId) =>
             this.getQueries()
               .authorizeWebsiteAccess.execute(permission, websiteId)
-              .map((tenantId) => ({ websiteId, tenantId, actorId: actor.id })),
+              .map(({ actor, tenantId }) => ({ websiteId, tenantId, actorId: actor.id })),
           ),
     );
   }

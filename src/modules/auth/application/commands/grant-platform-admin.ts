@@ -33,12 +33,10 @@ export class GrantPlatformAdmin {
   private loadVerifiedAccount(
     rawUserId: string,
   ): AppResultAsync<DirectoryUser, GrantPlatformAdminError> {
-    const subject = parseActorId(rawUserId);
-    if (subject.isErr()) {
-      return errAsync(userNotFound());
-    }
-    return findAccount(this.deps.directory, subject.value).andThen((account) =>
-      account?.emailVerified ? okAsync(account) : errAsync(userNotFound()),
+    return parseActorId(rawUserId).asyncAndThen((subject) =>
+      findAccount(this.deps.directory, subject).andThen((account) =>
+        account?.emailVerified ? okAsync(account) : errAsync(userNotFound()),
+      ),
     );
   }
 

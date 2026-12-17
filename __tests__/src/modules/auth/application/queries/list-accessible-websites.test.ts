@@ -95,7 +95,7 @@ describe('ListAccessibleWebsites and AuthorizeWebsiteAccess', () => {
     expect(value.websites.map((w) => w.id)).toEqual([SITE_1, SITE_2]);
   });
 
-  it('authorizes website access when user has permission in tenant', async () => {
+  it('authorizes website access and returns an actor scoped to the target website roles', async () => {
     const actor = {
       id: toActorId('user-1'),
       tenantId: toTenantId(SITE_1),
@@ -108,17 +108,32 @@ describe('ListAccessibleWebsites and AuthorizeWebsiteAccess', () => {
           tenantId === SITE_1 ? okAsync(actor) : errAsync(permissionDenied()),
       },
       members: {
-        findRoles: (_actorId: string, tenantId: string) =>
-          tenantId === SITE_1 ? okAsync(['admin']) : okAsync([]),
+        findRoles: (_actorId: string, tenantId: string) => {
+          if (tenantId === SITE_1) {
+            return okAsync(['admin']);
+          }
+          if (tenantId === SITE_2) {
+            return okAsync(['viewer']);
+          }
+          return okAsync([]);
+        },
       },
       audit: { record: () => undefined },
     };
 
     const query = new AuthorizeWebsiteAccess(deps as never);
     const allowed = await query.execute('audit.read', SITE_1);
+    const crossSite = await query.execute('website.read', SITE_2);
     const denied = await query.execute('audit.read', SITE_FORBIDDEN);
 
-    expect(allowed.isOk()).toBe(true);
+    expect(allowed._unsafeUnwrap()).toEqual({
+      actor: { id: toActorId('user-1'), tenantId: toTenantId(SITE_1), roles: ['admin'] },
+      tenantId: toTenantId(SITE_1),
+    });
+    expect(crossSite._unsafeUnwrap()).toEqual({
+      actor: { id: toActorId('user-1'), tenantId: toTenantId(SITE_2), roles: ['viewer'] },
+      tenantId: toTenantId(SITE_2),
+    });
     expect(denied.isErr()).toBe(true);
     expect(denied._unsafeUnwrapErr().kind).toBe('forbidden');
   });

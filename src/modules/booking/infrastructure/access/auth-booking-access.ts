@@ -30,16 +30,16 @@ export class AuthBookingAccess implements BookingAccess {
     permission: Permission,
     rawWebsiteId: unknown,
   ): AppResultAsync<BookingAccessScope, BookingAccessError> {
-    return this.authorization.requireActor().andThen((actor) => {
+    return this.authorization.requireActor().andThen(() => {
       if (typeof rawWebsiteId !== 'string') {
         return errAsync(fieldValidationFailed('websiteId', BOOKING_VALIDATION_CODES.idInvalid));
       }
       return parseWebsiteId(rawWebsiteId).asyncAndThen((websiteId) =>
         this.getQueries()
           .authorizeWebsiteAccess.execute(permission, websiteId)
-          .map((tenantId) => ({
+          .map(({ actor, tenantId }) => ({
             websiteId,
-            actor: { ...actor, tenantId },
+            actor,
             scope: { tenantId, websiteId },
           })),
       );

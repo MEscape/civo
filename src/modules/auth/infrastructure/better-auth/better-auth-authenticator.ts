@@ -1,4 +1,3 @@
-import { matchAppError } from '@lib/errors';
 import type { AppError } from '@lib/errors';
 import { errAsync, fromThrowableAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
@@ -7,7 +6,7 @@ import { buildQueryString } from '@lib/utils';
 import { invalidToken, providerFailed } from '../../domain/errors/auth-errors';
 import { isInvitationToken } from '../../domain/models/invitation';
 
-import { mapBetterAuthError } from './map-better-auth-error';
+import { mapBetterAuthError, narrowAuthenticatorError } from './map-better-auth-error';
 
 import type { AuthenticationApi } from './better-auth-authentication-api';
 import type {
@@ -27,26 +26,6 @@ export interface BetterAuthAuthenticatorDeps {
     readonly afterEmailVerification: string;
     readonly passwordReset: string;
   };
-}
-
-/**
- * The port only allows unauthorized, forbidden, validation or infrastructure
- * failures. `mapBetterAuthError` can produce other kinds (not found, a
- * conflict, unexpected), and returning one would break the port's contract.
- * Anything outside it is collapsed to an infrastructure error, which fails
- * closed. The exhaustive match forces a decision if `AppError` gains a kind.
- */
-function narrowAuthenticatorError(error: AppError): AuthenticatorError {
-  return matchAppError<AuthenticatorError>(error, {
-    unauthorized: (allowed) => allowed,
-    forbidden: (allowed) => allowed,
-    validation: (allowed) => allowed,
-    infrastructure: (allowed) => allowed,
-    not_found: providerFailed,
-    conflict: providerFailed,
-    rate_limited: providerFailed,
-    unexpected: providerFailed,
-  });
 }
 
 export class BetterAuthAuthenticator implements Authenticator {

@@ -10,7 +10,12 @@ import { findAccount } from './find-account';
 import { isConfiguredPlatformAdmin } from './is-platform-administrator';
 
 import type { Invitation } from '../../domain/models/invitation';
-import type { AcceptInvitationDependencies } from '../auth-dependencies';
+import type { UserAdministrationDependencies } from '../auth-dependencies';
+
+export type InvitationAuthorityDependencies = Pick<
+  UserAdministrationDependencies,
+  'directory' | 'members' | 'bootstrapAdminEmails'
+>;
 
 export interface InvitationAuthority {
   readonly isAllowed: boolean;
@@ -22,25 +27,9 @@ const BOOTSTRAP: InvitationAuthority = { isAllowed: true, bootstrapAuthority: tr
 const GRANTED: InvitationAuthority = { isAllowed: true, bootstrapAuthority: false };
 const DENIED: InvitationAuthority = { isAllowed: false, bootstrapAuthority: false };
 
-/** Bootstrap authority comes only from current verified deployment configuration. */
-function hasBootstrapAuthority(
-  deps: AcceptInvitationDependencies,
-  invitation: Invitation,
-): AppResultAsync<boolean, InfrastructureAppError> {
-  if (invitation.invitedBy === BOOTSTRAP_INVITER_ID) {
-    return okAsync(
-      invitation.role === PLATFORM_ADMIN_ROLE &&
-        deps.bootstrapAdminEmails.has(normalizeEmail(invitation.email)),
-    );
-  }
-  return findAccount(deps.directory, invitation.invitedBy).map(
-    (inviter) => inviter !== null && isConfiguredPlatformAdmin(deps.bootstrapAdminEmails, inviter),
-  );
-}
-
 /** Only platform authority can offer the platform role; a website offer needs a manager of that website. */
 function inviterManagesWebsite(
-  deps: AcceptInvitationDependencies,
+  deps: InvitationAuthorityDependencies,
   invitation: Invitation,
 ): AppResultAsync<boolean, InfrastructureAppError> {
   if (invitation.role === PLATFORM_ADMIN_ROLE) {
@@ -53,7 +42,7 @@ function inviterManagesWebsite(
 
 /** Authority held through a stored membership: a platform administrator, or a manager of the offer's website. */
 function hasStoredAuthority(
-  deps: AcceptInvitationDependencies,
+  deps: InvitationAuthorityDependencies,
   invitation: Invitation,
 ): AppResultAsync<boolean, InfrastructureAppError> {
   return deps.members
@@ -63,15 +52,26 @@ function hasStoredAuthority(
     );
 }
 
-/** Recheck before account setup as well as inside the grant transaction; revoked offers cannot create accounts. */
+/** Recheck before previewing or account setup as well as inside the grant transaction; revoked offers are inert. */
 export function resolveInvitationAuthority(
-  deps: AcceptInvitationDependencies,
+  deps: InvitationAuthorityDependencies,
   invitation: Invitation,
 ): AppResultAsync<InvitationAuthority, InfrastructureAppError> {
-  return hasBootstrapAuthority(deps, invitation).andThen(
-    (isBootstrap): AppResultAsync<InvitationAuthority, InfrastructureAppError> =>
-      isBootstrap
-        ? okAsync(BOOTSTRAP)
-        : hasStoredAuthority(deps, invitation).map((isAllowed) => (isAllowed ? GRANTED : DENIED)),
+  if (invitation.invitedBy === BOOTSTRAP_INVITER_ID) {
+    const isCurrentBootstrap =
+      invitation.role === PLATFORM_ADMIN_ROLE &&
+      deps.bootstrapAdminEmails?.has(normalizeEmail(invitation.email)) === true;
+    return okAsync(isCurrentBootstrap ? BOOTSTRAP : DENIED);
+  }
+
+  return findAccount(deps.directory, invitation.invitedBy).andThen(
+    (inviter): AppResultAsync<InvitationAuthority, InfrastructureAppError> => {
+      if (inviter !== null && isConfiguredPlatformAdmin(deps.bootstrapAdminEmails, inviter)) {
+        return okAsync(BOOTSTRAP);
+      }
+      return hasStoredAuthority(deps, invitation).map((isAllowed) =>
+        isAllowed ? GRANTED : DENIED,
+      );
+    },
   );
 }

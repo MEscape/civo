@@ -9,6 +9,7 @@ import { INVITATION_SELECT, toInvitation } from '../prisma/invitation-record-map
 import {
   addMembership,
   isPlatformAdminMember,
+  lockPlatformRosterShared,
   lockTenantRoster,
   lockWebsite,
   managesUsersIn,
@@ -69,14 +70,16 @@ async function loadOpenOffer(
 }
 
 /**
- * Platform roster first, then the website's roster and row: the order `replaceMembershipRoles` uses.
- * Locking the website row stops its deletion from invalidating a grant before this transaction commits.
+ * Platform grants take the exclusive platform lock. Website grants take a shared platform lock
+ * (so a concurrent platform-admin revocation waits) followed by the exclusive website lock and
+ * website row lock, matching `replaceMembershipRoles` so website grants never contend globally.
  */
 async function lockScope(tx: Transaction, invitation: Invitation): Promise<boolean> {
-  await lockTenantRoster(tx, PLATFORM_TENANT_ID);
   if (invitation.role === PLATFORM_ADMIN_ROLE) {
+    await lockTenantRoster(tx, PLATFORM_TENANT_ID);
     return true;
   }
+  await lockPlatformRosterShared(tx);
   await lockTenantRoster(tx, invitation.tenantId);
   return lockWebsite(tx, invitation.tenantId);
 }

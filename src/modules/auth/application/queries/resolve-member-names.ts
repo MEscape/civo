@@ -61,7 +61,7 @@ export class ResolveMemberNames {
     readonly isTruncated: boolean;
   }): AppResultAsync<MemberNameListing, InfrastructureAppError> {
     if (wantedIds.length === 0) {
-      return okAsync({ names: [], isTruncated: false });
+      return okAsync({ names: [], isTruncated });
     }
     if (hasPlatformAuthority(actor)) {
       return this.lookupNames(wantedIds, isTruncated);

@@ -12,3 +12,6 @@ export const MAX_PLATFORM_ADMINS_LISTED = 500;
 
 /** The employees one team listing names (one directory page). */
 export const MAX_EMPLOYEES_LISTED = 100;
+
+/** Open invitations shown per page in user administration. */
+export const INVITATION_PAGE_SIZE = 20;
