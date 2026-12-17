@@ -7,6 +7,7 @@ import { PLATFORM_TENANT_ID } from '../../domain/models/tenant';
 
 import {
   invalidateInvitationsIssuedBy,
+  invalidateOrphanedWebsiteInvitationsIssuedBy,
   invalidatePendingInvitations,
 } from './invalidate-pending-invitations';
 
@@ -16,6 +17,9 @@ import type { Role, TenantRole } from '../../domain/models/role';
 import type {
   MembershipRepository,
   MembershipWriteOptions,
+  MembershipWriteOutcome,
+  PlatformGrantOutcome,
+  PlatformRevokeOutcome,
 } from '../../domain/ports/membership.repository';
 
 const ADMINISTRATOR: TenantRole = 'admin';
@@ -78,12 +82,10 @@ export async function addMembership(
   });
 }
 
-/** In-memory counterpart of `managesUsersIn`, for role sets already read. */
 function holdsManagement(roles: readonly string[]): boolean {
   return roles.some((role) => isRole(role) && MANAGEMENT_ROLES.includes(role));
 }
 
-/** A person who no longer manages users in this tenant (and has no platform membership) cannot leave offers behind. */
 async function revokeLostInviterAuthority(
   tx: Transaction,
   input: {
@@ -99,7 +101,6 @@ async function revokeLostInviterAuthority(
   }
 }
 
-/** Makes the role set exact inside the transaction; failures roll back every added or removed role. */
 async function writeRoles(
   tx: Transaction,
   { actorId, tenantId }: { readonly actorId: ActorId; readonly tenantId: TenantId },
@@ -115,7 +116,6 @@ async function writeRoles(
   const wanted: readonly string[] = roles;
   for (const { id, role } of held) {
     if (!wanted.includes(role)) {
-      // Delete by stored identity so obsolete role values need no coercion into the generated enum.
       await tx.orm.public.Membership.where({ id, actorId, tenantId }).deleteAndCount();
     }
   }
@@ -129,7 +129,6 @@ function matchesBaseline(
     return true;
   }
   const expectedRoles: readonly string[] = expected;
-  // Editors see known tenant roles only. Legacy or newer-deploy rows must not make every baseline stale.
   const knownRoles = held.filter(isRole);
   return (
     knownRoles.length === expected.length &&
@@ -170,41 +169,25 @@ async function mayWriteMembership(
   return managesUsersIn(tx, actor.id, tenantId);
 }
 
-/** Atomic additive grants preserve existing roles, including concurrent grants from other invitations. */
-export function grantMembershipRole(
-  actorId: ActorId,
-  tenantId: TenantId,
-  role: TenantRole,
-): Promise<void> {
-  return retryTransient(() =>
-    db.transaction(async (tx) => {
-      await lockTenantRoster(tx, tenantId);
-      if (await lockWebsite(tx, tenantId)) {
-        await addMembership(tx, { actorId, tenantId, role });
-      }
-    }),
-  );
-}
-
 /** Last-administrator protection and the complete replacement commit together, serialized per tenant. */
 export function replaceMembershipRoles(
   actorId: ActorId,
   tenantId: TenantId,
   options: MembershipWriteOptions & { readonly roles: readonly TenantRole[] },
-): Promise<boolean | 'last_admin'> {
+): Promise<MembershipWriteOutcome> {
   const { actor } = options;
   return retryTransient(() =>
-    db.transaction(async (tx) => {
+    db.transaction(async (tx): Promise<MembershipWriteOutcome> => {
       // Platform first, then website: invitation acceptance uses the same lock order.
       if (actor !== undefined) {
         await lockTenantRoster(tx, PLATFORM_TENANT_ID);
       }
       await lockTenantRoster(tx, tenantId);
       if (!(await lockWebsite(tx, tenantId))) {
-        return false;
+        return 'tenant_not_found';
       }
       if (actor !== undefined && !(await mayWriteMembership(tx, tenantId, actor))) {
-        return false;
+        return 'unauthorized';
       }
       const heldRows = await tx.orm.public.Membership.where({ actorId, tenantId })
         .select('id', 'role')
@@ -212,58 +195,63 @@ export function replaceMembershipRoles(
         .all();
       const held = heldRows.map((record) => record.role);
       if (!matchesBaseline(held, options.expectedRoles)) {
-        return false;
+        return 'baseline_mismatch';
       }
       if (!(await keepsAdministrator(tx, { tenantId, held, wanted: options.roles }))) {
-        return 'last_admin' as const;
+        return 'last_admin';
       }
       await writeRoles(tx, { actorId, tenantId }, { held: heldRows, roles: options.roles });
       await invalidatePendingInvitations(tx, { tenantId, email: options.subjectEmail });
       await revokeLostInviterAuthority(tx, { actorId, tenantId, held, wanted: options.roles });
-      return true;
+      return 'updated';
     }),
   );
 }
 
-/** Platform changes share one scope lock, including grants made through bootstrap invitations. */
+/** Platform changes share one scope lock; distinguishes a new grant from an idempotent repeat. */
 export function grantPlatformMembership(
   actorId: ActorId,
   options?: MembershipWriteOptions,
-): Promise<boolean> {
+): Promise<PlatformGrantOutcome> {
   return retryTransient(() =>
-    db.transaction(async (tx) => {
+    db.transaction(async (tx): Promise<PlatformGrantOutcome> => {
       await lockTenantRoster(tx, PLATFORM_TENANT_ID);
       if (
         options?.actor !== undefined &&
         !(await mayWriteMembership(tx, PLATFORM_TENANT_ID, options.actor))
       ) {
-        return false;
+        return 'unauthorized';
       }
-      await addMembership(tx, {
-        actorId,
-        tenantId: PLATFORM_TENANT_ID,
-        role: PLATFORM_ADMIN_ROLE,
-      });
+      const alreadyAdmin = await isPlatformAdminMember(tx, actorId);
+      if (!alreadyAdmin) {
+        await addMembership(tx, {
+          actorId,
+          tenantId: PLATFORM_TENANT_ID,
+          role: PLATFORM_ADMIN_ROLE,
+        });
+      }
       await invalidatePendingInvitations(tx, {
         tenantId: PLATFORM_TENANT_ID,
         email: options?.subjectEmail,
       });
-      return true;
+      return alreadyAdmin ? 'already_admin' : 'granted';
     }),
   );
 }
 
-/** A revoked membership actor cannot complete a queued permission mutation using stale authority. */
+/**
+ * Revokes platform membership under the platform lock and withdraws both platform invitations and
+ * orphaned website invitations issued by the revoked administrator.
+ */
 export function revokePlatformMembership(
   subjectId: ActorId,
   actor: Parameters<MembershipRepository['revokePlatformAdmin']>[1],
-): Promise<boolean> {
+): Promise<PlatformRevokeOutcome> {
   return retryTransient(() =>
-    db.transaction(async (tx) => {
+    db.transaction(async (tx): Promise<PlatformRevokeOutcome> => {
       await lockTenantRoster(tx, PLATFORM_TENANT_ID);
-      // Bootstrap authority comes from configuration; a membership's must still exist under the lock.
       if (actor.authority === 'membership' && !(await isPlatformAdminMember(tx, actor.actorId))) {
-        return false;
+        return 'unauthorized';
       }
       const removed = await tx.orm.public.Membership.where({
         actorId: subjectId,
@@ -279,8 +267,9 @@ export function revokePlatformMembership(
           tenantId: PLATFORM_TENANT_ID,
           invitedBy: subjectId,
         });
+        await invalidateOrphanedWebsiteInvitationsIssuedBy(tx, { invitedBy: subjectId });
       }
-      return true;
+      return removed > 0 ? 'revoked' : 'not_admin';
     }),
   );
 }

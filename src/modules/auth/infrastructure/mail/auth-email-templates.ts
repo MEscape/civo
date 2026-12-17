@@ -21,19 +21,16 @@ interface EmailCopy {
   readonly outro: string;
 }
 
-/** Labels of the line that tells an invitee who invited them and to what. */
 interface InvitationContext {
   readonly inviter: string;
   readonly website: string;
   readonly platform: string;
-  /** The inviter's name when the invitation came from the system itself. */
   readonly system: string;
 }
 
 const LINK_LIFETIME_MINUTES = AUTH_LINK_LIFETIME_SECONDS / SECONDS_PER_MINUTE;
 const INVITATION_LIFETIME_DAYS = INVITATION_LIFETIME_MS / MS_PER_DAY;
 
-/** `{name}` is the name on the account; a message to someone without one has no greeting. */
 const GREETING: Record<MailLocale, string> = { de: 'Hallo {name},', en: 'Hello {name},' };
 
 const INVITATION_CONTEXT: Record<MailLocale, InvitationContext> = {
@@ -51,12 +48,6 @@ const INVITATION_CONTEXT: Record<MailLocale, InvitationContext> = {
   },
 };
 
-/**
- * Email copy lives in the adapter, not in the app's translation files
- * (auth-mailer.port.ts): there is no request locale when a mail is sent
- * from a provider hook, so the locale is configuration.
- * `{appName}`, `{minutes}` and `{days}` are the only placeholders.
- */
 const COPY: Record<MailLocale, Record<AuthEmailKind, EmailCopy>> = {
   de: {
     verification: {
@@ -131,7 +122,6 @@ const COPY: Record<MailLocale, Record<AuthEmailKind, EmailCopy>> = {
   },
 };
 
-/** Replacements are functions so a `$` in a value is never read as a replacement pattern. */
 function interpolate(template: string, appName: string): string {
   return template
     .replaceAll('{appName}', () => appName)
@@ -139,11 +129,6 @@ function interpolate(template: string, appName: string): string {
     .replaceAll('{days}', String(INVITATION_LIFETIME_DAYS));
 }
 
-/**
- * Says who invited the reader and to what, ahead of the copy. The names come from people, so this runs
- * after the copy's placeholders are filled: a name that contains `{appName}` stays as it was typed.
- * No website means the invitation is to the platform itself.
- */
 function withInvitationContext(
   locale: MailLocale,
   intro: string,
@@ -157,16 +142,11 @@ function withInvitationContext(
   return `${labels.inviter}: ${inviterName ?? labels.system}. ${scope}. ${intro}`;
 }
 
-/**
- * Renders one message as plain text and HTML in the platform's look. The
- * layout and its escaping are shared (`@lib/mail`); only the words are here.
- */
 export function renderAuthEmail(input: {
   readonly kind: AuthEmailKind;
   readonly locale: MailLocale;
   readonly appName: string;
   readonly url: string | null;
-  /** The name on the account, when the message is for an account holder. */
   readonly name?: string | null | undefined;
   readonly inviterName?: string | null | undefined;
   readonly websiteName?: string | null | undefined;

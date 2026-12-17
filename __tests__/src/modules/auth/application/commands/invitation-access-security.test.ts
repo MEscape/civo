@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { InviteUser } from '@modules/auth/application/commands/invite-user';
 import { toActorId } from '@modules/auth/domain/models/ids';
 
-import { administrationWorld } from '../support/administration-world';
+import {
+  DEFAULT_TENANT_ID,
+  OTHER_TENANT_ID,
+  administrationWorld,
+} from '../support/administration-world';
 
 const WEBSITE = { kind: 'website', role: 'viewer' } as const;
 const SIGNUP = { token: 'token-1', name: 'Ada', password: 'a-long-password-1' };
@@ -106,7 +110,7 @@ describe('invitation identity and current authority', () => {
     await invite(current, 'new@example.org');
     await current.accept.execute(SIGNUP);
     current.authenticate('new@example.org');
-    current.websites.delete('default');
+    current.websites.delete(DEFAULT_TENANT_ID);
     expect((await current.accept.execute({ token: 'token-1' }))._unsafeUnwrapErr().code).toBe(
       'auth.invalid_token',
     );
@@ -173,8 +177,8 @@ describe('invitation deduplication and distinct scopes', () => {
     const current = administrationWorld({ actorRoles: ['platform_admin'] });
     const command = new InviteUser(current.deps);
     for (const scope of [
-      { ...WEBSITE, tenantId: 'default' },
-      { ...WEBSITE, tenantId: 'other-site' },
+      { ...WEBSITE, tenantId: DEFAULT_TENANT_ID },
+      { ...WEBSITE, tenantId: OTHER_TENANT_ID },
       { kind: 'platform' as const },
     ]) {
       expect(

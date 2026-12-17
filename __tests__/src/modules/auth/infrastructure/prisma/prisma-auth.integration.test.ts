@@ -64,8 +64,8 @@ describe('auth persistence (real Postgres)', () => {
       memberships.replaceRolesKeepingAdministrator(second, tenantId, { roles: ['editor'] }),
     ]);
 
-    expect([a, b].map((result) => (result.isOk() ? result.value : result.error.code))).toEqual(
-      expect.arrayContaining([true, 'auth.last_admin']),
+    expect([a, b].map((result) => result._unsafeUnwrap())).toEqual(
+      expect.arrayContaining(['updated', 'last_admin']),
     );
     expect(await holdersOf('admin')).toBe(1);
   });
@@ -79,24 +79,24 @@ describe('auth persistence (real Postgres)', () => {
       memberships.removeMemberKeepingAdministrator(second, tenantId),
     ]);
 
-    expect([a, b].map((result) => (result.isOk() ? result.value : result.error.code))).toEqual(
-      expect.arrayContaining([true, 'auth.last_admin']),
+    expect([a, b].map((result) => result._unsafeUnwrap())).toEqual(
+      expect.arrayContaining(['updated', 'last_admin']),
     );
     expect(await holdersOf('admin')).toBe(1);
   });
 
   it('refuses to remove the last administrator and removes anyone else', async () => {
-    await memberships.grantRole(first, tenantId, 'admin');
-    await memberships.grantRole(editor, tenantId, 'editor');
+    await memberships.replaceRolesKeepingAdministrator(first, tenantId, { roles: ['admin'] });
+    await memberships.replaceRolesKeepingAdministrator(editor, tenantId, { roles: ['editor'] });
 
     const lastAdmin = await memberships.removeMemberKeepingAdministrator(
       await soleAdmin(),
       tenantId,
     );
-    expect(lastAdmin._unsafeUnwrapErr().code).toBe('auth.last_admin');
+    expect(lastAdmin._unsafeUnwrap()).toBe('last_admin');
 
     const removed = await memberships.removeMemberKeepingAdministrator(editor, tenantId);
-    expect(removed._unsafeUnwrap()).toBe(true);
+    expect(removed._unsafeUnwrap()).toBe('updated');
     expect(await holdersOf('editor')).toBe(0);
   });
 

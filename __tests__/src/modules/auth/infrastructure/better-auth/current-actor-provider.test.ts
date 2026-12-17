@@ -10,8 +10,10 @@ import { DevCurrentActorProvider } from '@modules/auth/infrastructure/dev/dev-cu
 import { okAsync } from '@lib/result';
 
 const NOW = new Date('2027-01-01T12:00:00Z');
-const T1 = toTenantId('site-1');
-const T2 = toTenantId('site-2');
+const siteUuid = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+const T1 = toTenantId(siteUuid(1));
+const T2 = toTenantId(siteUuid(2));
+const T3 = toTenantId(siteUuid(3));
 
 interface Person {
   readonly sessionCreatedAt?: Date;
@@ -142,7 +144,7 @@ describe('who the actor is, and in which tenant', () => {
 
   describe('a member of a tenant', () => {
     it('works in their own tenant, whatever website the request names', async () => {
-      const actor = await actorOf(providerFor({ memberships: [['site-1', ['editor']]] }, 'site-2'));
+      const actor = await actorOf(providerFor({ memberships: [[T1, ['editor']]] }, T2));
 
       expect(actor.tenantId).toBe(T1);
       expect(actor.roles).toEqual(['editor']);
@@ -151,12 +153,12 @@ describe('who the actor is, and in which tenant', () => {
     it('works in the tenant the request names when they belong to several', async () => {
       const person = {
         memberships: [
-          ['site-1', ['editor']],
-          ['site-2', ['viewer']],
+          [T1, ['editor']],
+          [T2, ['viewer']],
         ],
       } satisfies Person;
 
-      expect((await actorOf(providerFor(person, 'site-2'))).roles).toEqual(['viewer']);
+      expect((await actorOf(providerFor(person, T2))).roles).toEqual(['viewer']);
       expect((await actorOf(providerFor(person, null))).tenantId).toBe(T1);
     });
 
@@ -164,24 +166,24 @@ describe('who the actor is, and in which tenant', () => {
       const person: Person = {
         memberships: Array.from(
           { length: 80 },
-          (_, index) => [`site-${index}`, ['viewer']] as const,
+          (_, index) => [siteUuid(index), ['viewer']] as const,
         ),
       };
-      expect((await actorOf(providerFor(person, 'site-79'))).tenantId).toBe('site-79');
-      expect((await actorOf(providerFor(person, null))).tenantId).toBe('site-0');
+      expect((await actorOf(providerFor(person, siteUuid(79)))).tenantId).toBe(siteUuid(79));
+      expect((await actorOf(providerFor(person, null))).tenantId).toBe(siteUuid(0));
     });
 
     it('holds in each tenant only what that tenant gave them, and never a role from the other', async () => {
       const person = {
         memberships: [
-          ['site-1', ['admin']],
-          ['site-2', ['viewer']],
+          [T1, ['admin']],
+          [T2, ['viewer']],
         ],
       } satisfies Person;
 
-      const inFirst = await actorOf(providerFor(person, 'site-1'));
-      const inSecond = await actorOf(providerFor(person, 'site-2'));
-      const nowhere = await actorOf(providerFor(person, 'site-3'));
+      const inFirst = await actorOf(providerFor(person, T1));
+      const inSecond = await actorOf(providerFor(person, T2));
+      const nowhere = await actorOf(providerFor(person, T3));
 
       expect([inFirst.tenantId, inFirst.roles]).toEqual([T1, ['admin']]);
       expect([inSecond.tenantId, inSecond.roles]).toEqual([T2, ['viewer']]);
@@ -191,7 +193,7 @@ describe('who the actor is, and in which tenant', () => {
 
     it('never holds the platform role from a membership inside a tenant', async () => {
       const actor = await actorOf(
-        providerFor({ memberships: [['site-1', ['viewer', 'platform_admin']]] }, 'site-1'),
+        providerFor({ memberships: [[T1, ['viewer', 'platform_admin']]] }, T1),
       );
 
       expect(actor.roles).toEqual(['viewer']);
@@ -199,7 +201,7 @@ describe('who the actor is, and in which tenant', () => {
   });
 
   it('holds nothing, anywhere, without a membership', async () => {
-    const actor = await actorOf(providerFor({}, 'site-1'));
+    const actor = await actorOf(providerFor({}, T1));
 
     expect(actor.tenantId).toBe(UNASSIGNED_TENANT_ID);
     expect(actor.roles).toEqual([]);
@@ -216,7 +218,7 @@ describe('the development actor', () => {
     });
 
   it('has the configured role, in the website the address names', async () => {
-    const actor = (await make('editor', 'site-1').getCurrentActor())._unsafeUnwrap();
+    const actor = (await make('editor', T1).getCurrentActor())._unsafeUnwrap();
 
     expect(actor.roles).toEqual(['editor']);
     expect(actor.tenantId).toBe(T1);

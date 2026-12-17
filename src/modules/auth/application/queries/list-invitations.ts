@@ -28,33 +28,31 @@ export class ListInvitations {
     AuthorizationError | InfrastructureAppError | ValidationAppError
   > {
     const { invitations, tenants, clock } = this.deps;
+
     return loadAuthorizedInvitationScope(this.deps, scope).andThen(({ tenantIds, isTruncated }) =>
       loadClampedPage(page, (selectedPage) =>
         invitations.listOpenForTenants(tenantIds, clock.now(), selectedPage),
-      ).andThen((found) =>
-        // Only the websites of this page are named: the platform's own scope is no website.
-        tenants
-          .listNames(
-            unique(found.items.map(({ tenantId }) => tenantId)).filter(
-              (id) => id !== PLATFORM_TENANT_ID,
-            ),
-            MAX_WEBSITE_OPTIONS,
-          )
-          .map(({ websites }) => ({
+      ).andThen((found) => {
+        const websiteIds = unique(found.items.map(({ tenantId }) => tenantId)).filter(
+          (id) => id !== PLATFORM_TENANT_ID,
+        );
+        return tenants.listNames(websiteIds, MAX_WEBSITE_OPTIONS).map(({ websites }) => {
+          const websiteNames = new Map(websites.map((website) => [website.id, website.name]));
+          return {
             ...found,
             isTruncated,
             items: found.items.map((invitation): InvitationView => ({
               id: invitation.id,
               tenantId: invitation.tenantId,
-              websiteName:
-                websites.find((website) => website.id === invitation.tenantId)?.name ?? null,
+              websiteName: websiteNames.get(invitation.tenantId) ?? null,
               email: invitation.email,
               role: invitation.role,
               expiresAt: invitation.expiresAt,
               createdAt: invitation.createdAt,
             })),
-          })),
-      ),
+          };
+        });
+      }),
     );
   }
 }

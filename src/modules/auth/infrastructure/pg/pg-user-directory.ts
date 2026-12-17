@@ -4,8 +4,10 @@ import { offsetOf, toPage } from '@lib/pagination';
 import type { Page } from '@lib/pagination';
 import { errAsync, fromThrowableAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
+import { unique } from '@lib/utils';
 
 import { directoryFailed } from '../../domain/errors/auth-errors';
+import { normalizeEmail } from '../../domain/models/credentials';
 import { toActorId } from '../../domain/models/ids';
 
 import type {
@@ -25,10 +27,6 @@ interface UserRecord {
   readonly createdAt: Date;
 }
 
-/**
- * A row of the page query: the count comes with every row. When the requested page is empty, one
- * row remains with every user column null, so callers can still clamp to the last page.
- */
 type EmptyUserRecord = { readonly [Column in keyof UserRecord]: null };
 type UserPageRow = (UserRecord | EmptyUserRecord) & { readonly total: string };
 
@@ -65,11 +63,8 @@ function toDirectoryUser(row: UserRecord): DirectoryUser {
 }
 
 /**
- * Reads accounts straight from Better Auth's `user` table over the auth pool
- * (Prisma never touches that database). Read-only: accounts are created and
- * changed only through the provider's own API. The caller passes the ids of
- * a tenant's members, so filtering, sorting and paging all happen in SQL on
- * a set bounded by the tenant, with the total from the same statement.
+ * Read-only view of Better Auth's `user` table over the auth pool (Prisma never touches that
+ * database). Accounts are created and changed only through Better Auth's API.
  */
 export class PgUserDirectory implements UserDirectory {
   constructor(private readonly getPool: () => Pool) {}
@@ -113,7 +108,7 @@ export class PgUserDirectory implements UserDirectory {
       async () =>
         this.getPool().query<UserRecord>(
           `SELECT "id", "email", "name", "image", "emailVerified", "createdAt"
-           FROM "user" WHERE lower("email") = lower($1) LIMIT 2`,
+             FROM "user" WHERE lower("email") = lower($1) LIMIT 2`,
           [email],
         ),
       mapDirectoryFailure,
@@ -125,6 +120,40 @@ export class PgUserDirectory implements UserDirectory {
       }
       const [row] = rows;
       return okAsync(row === undefined ? null : toDirectoryUser(row));
+    });
+  }
+
+  findByEmails(
+    emails: readonly string[],
+  ): AppResultAsync<readonly DirectoryUser[], InfrastructureAppError> {
+    const normalized = unique(emails.map(normalizeEmail).filter((email) => email !== ''));
+    if (normalized.length === 0) {
+      return okAsync([]);
+    }
+    return fromThrowableAsync(
+      async () =>
+        this.getPool().query<UserRecord>(
+          `SELECT "id", "email", "name", "image", "emailVerified", "createdAt"
+             FROM "user"
+            WHERE lower("email") = ANY($1::text[])
+            ORDER BY "id" ASC`,
+          [normalized],
+        ),
+      mapDirectoryFailure,
+    ).andThen(({ rows }) => {
+      const seen = new Set<string>();
+      for (const row of rows) {
+        const key = normalizeEmail(row.email);
+        if (seen.has(key)) {
+          return errAsync(
+            mapDirectoryFailure(
+              new Error('More than one account has the normalized email address.'),
+            ),
+          );
+        }
+        seen.add(key);
+      }
+      return okAsync(rows.map(toDirectoryUser));
     });
   }
 }

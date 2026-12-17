@@ -2,7 +2,7 @@ import type { ValidationAppError } from '@lib/errors';
 import { err, ok } from '@lib/result';
 import type { AppResult } from '@lib/result';
 
-import { AUTH_VALIDATION_CODES, authValidationFailed } from '../errors/auth-errors';
+import { AUTH_VALIDATION_CODES, createAuthErrorBag } from '../errors/auth-errors';
 
 import { CREDENTIAL_LIMITS } from './credentials';
 
@@ -43,26 +43,30 @@ function hasImageSignature({ bytes, contentType }: ProfileImage): boolean {
   );
 }
 
+/** Validates every profile field together using the module's standard `FieldErrorBag`. */
 export function createProfileDraft(
   input: ProfileDraft,
 ): AppResult<ProfileDraft, ValidationAppError> {
+  const bag = createAuthErrorBag();
   const name = input.name.trim();
-  if (name.length === 0 || name.length > CREDENTIAL_LIMITS.nameMax) {
-    return err(
-      authValidationFailed({
-        name: [
-          name.length === 0
-            ? AUTH_VALIDATION_CODES.nameRequired
-            : AUTH_VALIDATION_CODES.nameTooLong,
-        ],
-      }),
-    );
+
+  if (name.length === 0) {
+    bag.add('name', AUTH_VALIDATION_CODES.nameRequired);
+  } else if (name.length > CREDENTIAL_LIMITS.nameMax) {
+    bag.add('name', AUTH_VALIDATION_CODES.nameTooLong);
   }
+
   if (
     input.image &&
-    (input.image.bytes.byteLength > PROFILE_IMAGE_MAX_BYTES || !hasImageSignature(input.image))
+    (input.image.bytes.byteLength === 0 ||
+      input.image.bytes.byteLength > PROFILE_IMAGE_MAX_BYTES ||
+      !hasImageSignature(input.image))
   ) {
-    return err(authValidationFailed({ image: [AUTH_VALIDATION_CODES.profileImageInvalid] }));
+    bag.add('image', AUTH_VALIDATION_CODES.profileImageInvalid);
+  }
+
+  if (bag.hasErrors) {
+    return err(bag.toError());
   }
   return ok({ ...input, name });
 }

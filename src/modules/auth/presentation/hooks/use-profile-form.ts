@@ -8,8 +8,6 @@ import { useController, useForm, useWatch } from 'react-hook-form';
 
 import { useReportUnsavedChanges } from '@hooks/use-unsaved-changes';
 
-import { useTranslations } from '@i18n/client';
-
 import { applyActionError } from '@lib/actions';
 
 import {
@@ -17,16 +15,22 @@ import {
   AUTH_VALIDATION_CODES,
 } from '../../application/contracts/auth-constraints';
 import { updateOwnProfileAction } from '../actions/update-own-profile-action';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../messages/message-keys';
 import { profileSchema } from '../schemas/profile-schema';
+
+import { useAuthErrorText } from './use-auth-error-text';
 
 import type { ProfileView } from '../../application/contracts/profile-views';
 import type { z } from 'zod';
 
 type ProfileValues = z.infer<typeof profileSchema>;
 
+interface CommittedImageState {
+  readonly base: string | null;
+  readonly url: string | null;
+}
+
 export function useProfileForm(profile: ProfileView) {
-  const t = useTranslations('auth');
+  const errorText = useAuthErrorText();
   const form = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: { name: profile.name, removeImage: false, image: undefined },
@@ -34,27 +38,38 @@ export function useProfileForm(profile: ProfileView) {
   const [isPending, startTransition] = useTransition();
   const [isSaved, setIsSaved] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [selectedPreviewUrl, setSelectedPreviewUrl] = useState<string | null>(null);
+  const [committedImage, setCommittedImage] = useState<CommittedImageState | null>(null);
   const [imageErrorCode, setImageErrorCode] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const photoButton = useRef<HTMLButtonElement | null>(null);
   const submitting = useRef(false);
+
   const removeImage = useWatch({ control: form.control, name: 'removeImage' });
+  const selectedImage = useWatch({ control: form.control, name: 'image' });
   const { field: controlledImage } = useController({ control: form.control, name: 'image' });
   const { field: nameField } = useController({ control: form.control, name: 'name' });
-  const selectedImage = useWatch({ control: form.control, name: 'image' });
+
   useReportUnsavedChanges(form.formState.isDirty);
+
   useEffect(
     () => () => {
-      if (previewUrl !== null) {
-        URL.revokeObjectURL(previewUrl);
+      if (selectedPreviewUrl !== null) {
+        URL.revokeObjectURL(selectedPreviewUrl);
       }
     },
-    [previewUrl],
+    [selectedPreviewUrl],
   );
 
-  const errorText = (code: string | undefined) =>
-    code === undefined ? undefined : t(messageKeyForCode(code), MESSAGE_PARAMS);
+  const committedUrl = committedImage?.url ?? null;
+  useEffect(
+    () => () => {
+      if (committedUrl !== null) {
+        URL.revokeObjectURL(committedUrl);
+      }
+    },
+    [committedUrl],
+  );
 
   function chooseImage(file: File | undefined) {
     setIsSaved(false);
@@ -63,7 +78,7 @@ export function useProfileForm(profile: ProfileView) {
     setImageErrorCode(isValid ? null : AUTH_VALIDATION_CODES.profileImageInvalid);
     form.setValue('image', isValid ? file : undefined, { shouldDirty: true, shouldValidate: true });
     form.setValue('removeImage', false, { shouldDirty: true });
-    setPreviewUrl(file !== undefined && isValid ? URL.createObjectURL(file) : null);
+    setSelectedPreviewUrl(file !== undefined && isValid ? URL.createObjectURL(file) : null);
   }
 
   function clearPhotoSelection() {
@@ -98,11 +113,17 @@ export function useProfileForm(profile: ProfileView) {
           setErrorCode(applyActionError(result.error, form.setError));
           return;
         }
+        if (values.removeImage) {
+          setCommittedImage({ base: profile.image, url: null });
+        } else if (values.image) {
+          // Dedicated object URL with independent cleanup until RSC delivers the new `profile.image`.
+          setCommittedImage({ base: profile.image, url: URL.createObjectURL(values.image) });
+        }
+        setSelectedPreviewUrl(null);
         form.reset({ name: values.name, removeImage: false, image: undefined });
         if (fileInput.current) {
           fileInput.current.value = '';
         }
-        setPreviewUrl(null);
         setIsSaved(true);
       } catch {
         setErrorCode(AUTH_ERROR_CODES.providerFailed);
@@ -129,6 +150,11 @@ export function useProfileForm(profile: ProfileView) {
     },
   };
 
+  const persistedImage =
+    committedImage !== null && committedImage.base === profile.image
+      ? committedImage.url
+      : profile.image;
+
   return {
     form,
     isPending,
@@ -147,8 +173,8 @@ export function useProfileForm(profile: ProfileView) {
     imageError: errorText(imageErrorCode ?? form.formState.errors.image?.message),
     chooseImage,
     removePhoto,
-    image: removeImage ? null : (previewUrl ?? profile.image),
-    formError: errorCode === null ? null : errorText(errorCode),
+    image: removeImage ? null : (selectedPreviewUrl ?? persistedImage),
+    formError: errorText(errorCode) ?? null,
     handleSubmit,
   };
 }

@@ -29,12 +29,8 @@ function administratorsAmong(
 }
 
 /**
- * Everyone with an account, across every website, filtered by text, website,
- * role or being an administrator of the platform, sorted and paginated, each
- * with the websites they work in. Needs the platform administrator's
- * permission. The membership records decide who matches a website or role
- * (the directory knows no tenants), the directory names and pages them, and
- * their memberships are read once for the whole page.
+ * Everyone with an account across managed websites, filtered by text, website,
+ * role, or platform administrator status, sorted and paginated with memberships attached.
  */
 export class ListPlatformUsers {
   constructor(private readonly deps: PlatformUserListDependencies) {}
@@ -45,7 +41,11 @@ export class ListPlatformUsers {
         if (options.tenantId === null) {
           return this.list(options, scope, null);
         }
-        const selected = selectWebsiteInScope(scope.tenantIds, options.tenantId);
+        const selected = selectWebsiteInScope(scope.tenantIds, options.tenantId, {
+          audit: this.deps.audit,
+          actor: scope.actor,
+          permission: 'user.manage',
+        });
         return selected.isErr()
           ? errAsync(selected.error)
           : this.list(options, scope, selected.value);
@@ -84,7 +84,7 @@ export class ListPlatformUsers {
               ...found,
               items: found.items.map((user) => ({
                 ...toAccountView(user, adminIds.has(user.id)),
-                // The scope is enforced again here: a manager sees only the websites they manage.
+                // Enforce scope again: a manager sees only the websites they manage.
                 memberships: (memberships.get(user.id) ?? [])
                   .filter(({ tenantId }) => tenantIds === null || tenantIds.includes(tenantId))
                   .map(({ tenantId, roles }) => ({ tenantId, roles })),

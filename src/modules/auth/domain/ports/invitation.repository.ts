@@ -45,17 +45,10 @@ export interface InvitationRepository {
   /** Public lookup by the hash of an emailed token: the token is the credential. */
   findByTokenHash(tokenHash: string): AppResultAsync<Invitation | null, InfrastructureAppError>;
 
-  /** Exact lookup for startup deduplication; no bounded roster scan can hide an existing offer. */
-  hasOpenForEmail(
-    tenantId: TenantId,
-    email: string,
-    now: Date,
-  ): AppResultAsync<boolean, InfrastructureAppError>;
-
   /** How many invitations of the tenant can still be accepted at `now`. */
   countOpen(tenantId: TenantId, now: Date): AppResultAsync<number, InfrastructureAppError>;
 
-  /** Open invitations of the authorized tenants, newest first; one authorized set determines rows, ordering and totals before pagination; `null` is every scope, the platform's own included, for platform authority only. */
+  /** Open invitations of the authorized tenants, newest first; `null` is every scope, for platform authority only. */
   listOpenForTenants(
     tenantIds: readonly TenantId[] | null,
     now: Date,

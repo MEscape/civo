@@ -23,11 +23,6 @@ export interface UsersFiltersProps {
   readonly websiteId?: string | null;
 }
 
-/**
- * The filters of the member list as a plain GET form: the state is the
- * address, so a filtered list can be shared and needs no script. Drawn as one
- * row of equal-height controls under the member panel's header.
- */
 export async function UsersFilters({
   pathname,
   text,
@@ -48,6 +43,18 @@ export async function UsersFilters({
     value: String(size),
     label: t('users.filters.perPage', { size }),
   }));
+  const websiteOptions =
+    websites === undefined
+      ? undefined
+      : [
+          { value: ANY_WEBSITE, label: t('users.filters.anyWebsite') },
+          ...websites.map((website) => ({ value: website.id, label: website.name })),
+          ...(websiteId !== null &&
+          websiteId !== undefined &&
+          !websites.some((website) => website.id === websiteId)
+            ? [{ value: websiteId, label: websiteId }]
+            : []),
+        ];
 
   return (
     <FilterBar
@@ -66,16 +73,13 @@ export async function UsersFilters({
         defaultValue={text ?? ''}
         placeholder={t('users.filters.search')}
       />
-      {websites !== undefined && (
+      {websiteOptions !== undefined && (
         <FilterSelect
           id="users-website"
           name="website"
           label={t('users.filters.website')}
           defaultValue={websiteId ?? ANY_WEBSITE}
-          options={[
-            { value: ANY_WEBSITE, label: t('users.filters.anyWebsite') },
-            ...websites.map((website) => ({ value: website.id, label: website.name })),
-          ]}
+          options={websiteOptions}
         />
       )}
       <FilterSelect

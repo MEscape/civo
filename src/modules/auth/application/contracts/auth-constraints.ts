@@ -16,3 +16,5 @@ export type { Role, TenantRole } from '../../domain/models/role';
 export type { InvitationRole } from '../../domain/models/invitation';
 export { USER_SORT_FIELDS } from '../../domain/ports/user-directory.port';
 export type { UserSortField } from '../../domain/ports/user-directory.port';
+export { isValidOpaqueId } from '../../domain/models/ids';
+export { isValidWebsiteTenantId, PLATFORM_TENANT_ID } from '../../domain/models/tenant';

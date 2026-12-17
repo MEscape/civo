@@ -22,7 +22,10 @@ const authorizationFor = (actor: Actor): AuthorizationService => ({
 });
 const actorOf = (role: Actor['roles'][number]): Actor => ({
   id: toActorId(`actor-${role}`),
-  tenantId: role === PLATFORM_ADMIN_ROLE ? PLATFORM_TENANT_ID : toTenantId('site-1'),
+  tenantId:
+    role === PLATFORM_ADMIN_ROLE
+      ? PLATFORM_TENANT_ID
+      : toTenantId('00000000-0000-4000-8000-000000000001'),
   roles: [role],
 });
 
@@ -58,17 +61,20 @@ function world(actor: Actor) {
       listPlatformAdmins: () => okAsync({ ids: [...admins].map(toActorId), isTruncated: false }),
       grantPlatformAdmin: (id: string) => {
         admins.add(id);
-        return okAsync(true);
+        return okAsync('granted' as const);
       },
       revokePlatformAdmin: (
         id: string,
         requestingActor: { actorId: string; authority: 'bootstrap' | 'membership' },
       ) => {
         if (requestingActor.authority === 'membership' && !admins.has(requestingActor.actorId)) {
-          return okAsync(false);
+          return okAsync('unauthorized' as const);
+        }
+        if (!admins.has(id)) {
+          return okAsync('not_admin' as const);
         }
         admins.delete(id);
-        return okAsync(true);
+        return okAsync('revoked' as const);
       },
     },
     directory: {

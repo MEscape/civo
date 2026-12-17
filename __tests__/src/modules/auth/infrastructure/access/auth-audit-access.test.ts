@@ -80,9 +80,11 @@ describe('auth permissions integrated with audit reads', () => {
   it('refuses a platform read of a website that does not exist', async () => {
     const { trail, deps, entries } = world({ platform: true });
     deps.tenants.exists = () => okAsync(false);
-    expect((await trail.execute('missing', EMPTY_AUDIT_FILTER))._unsafeUnwrapErr().kind).toBe(
-      'forbidden',
-    );
+    expect(
+      (
+        await trail.execute('00000000-0000-4000-8000-000000000099', EMPTY_AUDIT_FILTER)
+      )._unsafeUnwrapErr().kind,
+    ).toBe('forbidden');
     expect(entries.reads).toEqual([]);
   });
 

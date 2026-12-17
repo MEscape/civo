@@ -32,7 +32,9 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
       slug: tenantId,
       templateKey: 'basic',
     });
-    (await members.grantRole(inviter, tenantId, 'admin'))._unsafeUnwrap();
+    (
+      await members.replaceRolesKeepingAdministrator(inviter, tenantId, { roles: ['admin'] })
+    )._unsafeUnwrap();
   });
   afterEach(async () => {
     await db.orm.public.Invitation.where({ invitedBy: inviter }).deleteAndCount();
@@ -175,7 +177,7 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
         })
       )._unsafeUnwrap(),
     ).toBe('unavailable');
-    await members.grantRole(inviter, tenantId, 'admin');
+    await members.replaceRolesKeepingAdministrator(inviter, tenantId, { roles: ['admin'] });
     await db.orm.public.Website.where({ id: tenantId }).deleteAndCount();
     expect(
       (
@@ -205,7 +207,7 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
   });
 
   it('reports already_member, consumes the offer and never overwrites or widens an existing role', async () => {
-    await members.grantRole(recipient, tenantId, 'viewer');
+    await members.replaceRolesKeepingAdministrator(recipient, tenantId, { roles: ['viewer'] });
     const invitation = await pending({ ...offer('existing'), role: 'admin' });
     const input = { id: invitation.id, actorId: recipient, now: NOW, bootstrapAuthority: false };
     expect((await repository.accept(input))._unsafeUnwrap()).toBe('already_member');
@@ -251,8 +253,8 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
       slug: other,
       templateKey: 'basic',
     });
-    await members.grantRole(inviter, other, 'admin');
-    await members.grantRole(manager, tenantId, 'admin');
+    await members.replaceRolesKeepingAdministrator(inviter, other, { roles: ['admin'] });
+    await members.replaceRolesKeepingAdministrator(manager, tenantId, { roles: ['admin'] });
     try {
       await pending(offer('mine', 'mine@example.org'));
       await pending({ ...offer('elsewhere', 'elsewhere@example.org'), tenantId: other });
@@ -341,8 +343,7 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
     const replaced = await members.replaceRolesKeepingAdministrator(recipient, tenantId, {
       roles: ['viewer'],
     });
-    expect(replaced._unsafeUnwrap()).toBe(false);
-    (await members.grantRole(recipient, tenantId, 'viewer'))._unsafeUnwrap();
+    expect(replaced._unsafeUnwrap()).toBe('tenant_not_found');
     expect((await members.findRoles(recipient, tenantId))._unsafeUnwrap()).toEqual([]);
   });
 

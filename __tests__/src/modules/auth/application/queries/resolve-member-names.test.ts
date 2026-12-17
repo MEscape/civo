@@ -9,7 +9,7 @@ import type { Role } from '@modules/auth/domain/models/role';
 import { toPage } from '@lib/pagination';
 import { errAsync, okAsync } from '@lib/result';
 
-const TENANT = toTenantId('default');
+const TENANT = toTenantId('00000000-0000-4000-8000-000000000001');
 const ANNA = toActorId('anna');
 const BEN = toActorId('ben');
 const STRANGER = toActorId('stranger');
@@ -40,6 +40,8 @@ function world(role: Role = 'viewer', platformAuthority?: 'membership') {
           ]),
           isTruncated: false,
         }),
+      findMembersAmong: (actorIds: readonly string[]) =>
+        okAsync(actorIds.filter((id) => id === ANNA || id === BEN)),
       listPlatformAdmins: () => okAsync({ ids: [ADMIN], isTruncated: false }),
     },
     directory: {
@@ -88,7 +90,7 @@ describe('resolving the names of members', () => {
   });
 
   it('names a person of another website for a platform administrator, whose trail spans every website', async () => {
-    const w = world('viewer', 'membership');
+    const w = world('platform_admin', 'membership');
 
     const result = (await run(w, ['anna', STRANGER]))._unsafeUnwrap();
 

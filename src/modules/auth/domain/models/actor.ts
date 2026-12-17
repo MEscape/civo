@@ -1,3 +1,5 @@
+import { normalizeEmail } from './credentials';
+
 import type { ActorId, TenantId } from './ids';
 import type { Role } from './role';
 
@@ -16,4 +18,15 @@ export interface Actor {
   readonly roles: readonly Role[];
   /** Trusted origin of platform authority, resolved from the session rather than request input. */
   readonly platformAuthority?: 'bootstrap' | 'membership';
+}
+
+/**
+ * Single source of truth for whether an account holds bootstrap platform authority via verified
+ * operator configuration (`AUTH_PLATFORM_ADMIN_EMAILS`). Shared by actor resolution and admin checks.
+ */
+export function isConfiguredPlatformAdmin(
+  configuredEmails: ReadonlySet<string> | undefined,
+  account: { readonly email: string; readonly emailVerified: boolean },
+): boolean {
+  return account.emailVerified && configuredEmails?.has(normalizeEmail(account.email)) === true;
 }

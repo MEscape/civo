@@ -40,7 +40,7 @@ describe('RevokeInvitation', () => {
       'forbidden',
     );
     expect(removed).toEqual([]);
-    expect(events).toEqual([]);
+    expect(events.map((event) => event.type)).toEqual(['authorization.denied']);
   });
 
   it('treats malformed and already absent invitations as idempotent success without events', async () => {

@@ -11,11 +11,13 @@ import { toPage } from '@lib/pagination';
 import { errAsync, okAsync } from '@lib/result';
 
 const NOW = new Date('2027-01-05T12:00:00Z');
+const SITE_1 = '00000000-0000-4000-8000-000000000001';
+const OTHER_SITE = '00000000-0000-4000-8000-000000000002';
 
 function invitation(overrides: Partial<Invitation> = {}): Invitation {
   return {
     id: toInvitationId('inv-1'),
-    tenantId: toTenantId('site-1'),
+    tenantId: toTenantId(SITE_1),
     email: 'ada@example.org',
     role: 'editor',
     invitedBy: toActorId('admin-1'),
@@ -40,7 +42,6 @@ function query(
       createPending: () => errAsync(infrastructureError('auth.persistence_failed', 'not used')),
       accept: () => okAsync('unavailable'),
       revoke: () => okAsync(false),
-      hasOpenForEmail: () => okAsync(false),
       countOpen: () => okAsync(0),
       listOpenForTenants: (_tenantIds, _now, page) => okAsync(toPage([], 0, page)),
       findByTokenHash: (hash: string) =>
@@ -56,6 +57,7 @@ function query(
     currentActor: { getCurrentActor: () => errAsync(unauthenticated()) },
     directory: {
       findByEmail: () => okAsync(null),
+      findByEmails: () => okAsync([]),
       search: (request) => okAsync(toPage([], 0, request.page)),
     },
     tenants: {
@@ -66,7 +68,7 @@ function query(
           return errAsync(infrastructureError('auth.website_failed', 'down'));
         }
         const name = options.websiteName === undefined ? 'Ada Town' : options.websiteName;
-        return okAsync(tenantId === 'site-1' ? name : null);
+        return okAsync(tenantId === SITE_1 ? name : null);
       },
     },
   };
@@ -121,7 +123,7 @@ describe('looking at an invitation before accepting it', () => {
     ).toBeNull();
     expect(
       (
-        await query(invitation({ tenantId: toTenantId('other-site') })).execute('token')
+        await query(invitation({ tenantId: toTenantId(OTHER_SITE) })).execute('token')
       )._unsafeUnwrap(),
     ).toBeNull();
   });

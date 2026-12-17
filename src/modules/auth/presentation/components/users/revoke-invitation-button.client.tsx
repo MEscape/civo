@@ -9,8 +9,8 @@ import { Button } from '@components/ui/button';
 
 import { useTranslations } from '@i18n/client';
 
+import { useAuthErrorText } from '../../hooks/use-auth-error-text';
 import { useRevokeInvitation } from '../../hooks/use-revoke-invitation';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../../messages/message-keys';
 
 export interface RevokeInvitationButtonProps {
   readonly invitationId: string;
@@ -18,13 +18,13 @@ export interface RevokeInvitationButtonProps {
   readonly tenantId?: string | undefined;
 }
 
-/** Withdraws a pending invitation behind a question that names it, so its link stops working. */
 export function RevokeInvitationButton({
   invitationId,
   email,
   tenantId,
 }: RevokeInvitationButtonProps) {
   const t = useTranslations('auth');
+  const errorText = useAuthErrorText();
   const id = useId();
   const { isAsking, isPending, errorCode, handleOpen, handleCancel, handleConfirm } =
     useRevokeInvitation(invitationId, tenantId);
@@ -44,7 +44,7 @@ export function RevokeInvitationButton({
       </Button>
       <FieldMessage
         id={`${id}-error`}
-        message={errorCode === null ? undefined : t(messageKeyForCode(errorCode), MESSAGE_PARAMS)}
+        message={errorText(errorCode)}
         className="max-w-xs text-right"
       />
       <ConfirmDialog

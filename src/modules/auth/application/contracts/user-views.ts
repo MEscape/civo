@@ -174,3 +174,9 @@ export interface UserListReaders {
 export type InvitationListScope =
   | { readonly kind: 'website'; readonly tenantId: string }
   | { readonly kind: 'global'; readonly tenantId?: string };
+
+/** Optional scope narrowing which websites' members may be resolved by id. */
+export type ResolveMemberNamesScope =
+  | { readonly kind: 'website'; readonly websiteId: string }
+  | { readonly kind: 'websites'; readonly websiteIds: readonly string[] }
+  | { readonly kind: 'platform' };

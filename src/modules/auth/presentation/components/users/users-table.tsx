@@ -24,33 +24,20 @@ import type { AuthTranslator } from '../../translation/translator';
 export interface UsersTableProps {
   readonly users: readonly PlatformUserView[];
   readonly selfId: string;
-  /** Where the table is shown: inside one website the access column names no website. */
   readonly scope: UsersScope['kind'];
-  /** Whether any access control is drawn at all. */
   readonly canManage: boolean;
   readonly canManagePlatform: boolean;
-  /** Every website the controls may offer, named. */
   readonly websites: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-  /** The websites the viewer may change access in; `null` is every website. */
   readonly manageableTenantIds: readonly string[] | null;
-  /** The page that manages one website's people, for the controls to link to; absent inside a website. */
   readonly websiteHrefs?: Readonly<Record<string, string>> | undefined;
-  /** Inside one website: where access to other websites is managed. */
   readonly globalUsersHref?: string | undefined;
   readonly sort: SortSpec<UserSortField>;
-  /** The address that sorts by `field` (flipping the direction when it is the current one). */
   readonly sortHref: (field: UserSortField) => string;
-  /** Every person that matches, not only this page. */
   readonly total: number;
-  /** The filters, drawn as a strip between the panel's header and the rows. */
   readonly toolbar?: ReactNode;
-  /** The page links, drawn in the panel's footer. */
   readonly pagination?: ReactNode;
-  /** Whether a search or filter narrows the list: an empty list then means "no match", not "nobody". */
   readonly isFiltered: boolean;
-  /** The unfiltered list. */
   readonly resetHref: string;
-  /** Where to invite someone; absent for a viewer who may not. */
   readonly inviteHref?: string | undefined;
 }
 
@@ -61,7 +48,6 @@ interface UsersEmptyStateProps {
   readonly inviteHref?: string | undefined;
 }
 
-/** "No match" offers to clear the filters; an empty list offers the invitation that fills it. */
 function UsersEmptyState({ t, isFiltered, resetHref, inviteHref }: UsersEmptyStateProps) {
   if (isFiltered) {
     return (
@@ -96,7 +82,6 @@ function UsersEmptyState({ t, isFiltered, resetHref, inviteHref }: UsersEmptySta
   );
 }
 
-/** The people rows. Management controls are drawn only for people who may use them. */
 export async function UsersTable({
   users,
   selfId,
@@ -117,6 +102,8 @@ export async function UsersTable({
   inviteHref,
 }: UsersTableProps) {
   const [t, format] = await Promise.all([getTranslations('auth'), getAppFormatters()]);
+  const websiteNames = new Map(websites.map((website) => [website.id, website.name]));
+
   return (
     <DataPanel
       title={t('users.table.title')}
@@ -130,7 +117,7 @@ export async function UsersTable({
         rowKey={(user) => user.id}
         rowDetails={(user) =>
           hasAccessDetails(user, scope === 'global') ? (
-            <UserAccessDetails user={user} websites={websites} scope={scope} t={t} />
+            <UserAccessDetails user={user} websiteNames={websiteNames} scope={scope} t={t} />
           ) : null
         }
         columns={usersTableColumns({
@@ -141,6 +128,7 @@ export async function UsersTable({
           canManage,
           canManagePlatform,
           websites,
+          websiteNames,
           manageableTenantIds,
           websiteHrefs,
           globalUsersHref,

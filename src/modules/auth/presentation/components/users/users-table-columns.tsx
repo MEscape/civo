@@ -20,19 +20,14 @@ interface UsersTableColumnsInput {
   readonly canManage: boolean;
   readonly canManagePlatform: boolean;
   readonly websites: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+  readonly websiteNames: ReadonlyMap<string, string>;
   readonly manageableTenantIds: readonly string[] | null;
   readonly websiteHrefs?: Readonly<Record<string, string>> | undefined;
-  /** Inside one website: where access to other websites is managed. */
   readonly globalUsersHref?: string | undefined;
   readonly sort: SortSpec<UserSortField>;
   readonly sortHref: (field: UserSortField) => string;
 }
 
-/**
- * The columns of the people list: identity, the access each person has, since when, and, only for
- * those who may manage access, the controls. Whether a control is drawn follows the viewer's
- * rights; the server still authorizes every change.
- */
 export function usersTableColumns({
   t,
   format,
@@ -41,14 +36,16 @@ export function usersTableColumns({
   canManage,
   canManagePlatform,
   websites,
+  websiteNames,
   manageableTenantIds,
   websiteHrefs,
   globalUsersHref,
   sort,
   sortHref,
 }: UsersTableColumnsInput): ReadonlyArray<ResponsiveColumn<PlatformUserView>> {
-  const isManageable = (tenantId: string) =>
-    manageableTenantIds === null || manageableTenantIds.includes(tenantId);
+  const manageableSet = manageableTenantIds === null ? null : new Set(manageableTenantIds);
+  const isManageable = (tenantId: string) => manageableSet === null || manageableSet.has(tenantId);
+  const manageableWebsites = websites.filter(({ id }) => isManageable(id));
 
   return [
     ...userIdentityColumns<PlatformUserView>({
@@ -68,7 +65,12 @@ export function usersTableColumns({
       label: t('users.table.access'),
       width: '@3xl:w-1/4',
       cell: (user) => (
-        <UserAccessSummary user={user} websites={websites} isGlobal={scope === 'global'} t={t} />
+        <UserAccessSummary
+          user={user}
+          websiteNames={websiteNames}
+          isGlobal={scope === 'global'}
+          t={t}
+        />
       ),
     },
     {
@@ -96,7 +98,7 @@ export function usersTableColumns({
                     isPlatformAdmin={user.isPlatformAdmin}
                     canManagePlatform={scope === 'global' && canManagePlatform}
                     memberships={user.memberships.filter(({ tenantId }) => isManageable(tenantId))}
-                    websites={websites.filter(({ id }) => isManageable(id))}
+                    websites={manageableWebsites}
                     websiteHrefs={websiteHrefs}
                     globalUsersHref={globalUsersHref}
                   />

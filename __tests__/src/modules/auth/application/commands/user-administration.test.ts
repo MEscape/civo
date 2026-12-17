@@ -5,7 +5,7 @@ import { SetUserAccess } from '@modules/auth/application/commands/set-user-acces
 import { toActorId } from '@modules/auth/domain/models/ids';
 import { permissionsForRole } from '@modules/auth/domain/models/role';
 
-import { administrationWorld as world } from '../support/administration-world';
+import { DEFAULT_TENANT_ID, administrationWorld as world } from '../support/administration-world';
 
 const ADMIN = toActorId('admin-1');
 
@@ -37,7 +37,7 @@ describe('setting website roles through shared access management', () => {
     const { deps, roles } = world();
 
     const result = await new SetUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
       roles: ['viewer', 'employee'],
     });
@@ -50,13 +50,13 @@ describe('setting website roles through shared access management', () => {
     const { deps, auditEvents } = world();
 
     await new SetUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
       roles: ['viewer'],
       expectedRoles: ['editor'],
     });
     await new SetUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
       roles: ['employee'],
     });
@@ -65,7 +65,7 @@ describe('setting website roles through shared access management', () => {
       {
         type: 'membership.roles_changed',
         actorId: ADMIN,
-        tenantId: 'default',
+        tenantId: DEFAULT_TENANT_ID,
         subjectId: 'editor-1',
         roles: ['viewer'],
         previousRoles: ['editor'],
@@ -73,7 +73,7 @@ describe('setting website roles through shared access management', () => {
       {
         type: 'membership.roles_changed',
         actorId: ADMIN,
-        tenantId: 'default',
+        tenantId: DEFAULT_TENANT_ID,
         subjectId: 'editor-1',
         roles: ['employee'],
         previousRoles: undefined,
@@ -85,7 +85,7 @@ describe('setting website roles through shared access management', () => {
     const { deps } = world({ actorRoles: ['editor'] });
 
     const result = await new SetUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'nope',
       roles: ['x'],
     });
@@ -97,7 +97,7 @@ describe('setting website roles through shared access management', () => {
     const { deps } = world();
 
     const result = await new SetUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'admin-1',
       roles: ['viewer'],
     });
@@ -114,12 +114,12 @@ describe('setting website roles through shared access management', () => {
 
     // Two administrators remain (editor-1 and admin-3): demoting one is fine, the second is not.
     const first = await new SetUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
       roles: ['viewer'],
     });
     const second = await new SetUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'admin-3',
       roles: ['viewer'],
     });
@@ -132,12 +132,12 @@ describe('setting website roles through shared access management', () => {
     const { deps } = world();
 
     const empty = await new SetUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
       roles: [],
     });
     const unknown = await new SetUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
       roles: ['root'],
     });
@@ -150,7 +150,7 @@ describe('setting website roles through shared access management', () => {
     const { deps } = world();
 
     const result = await new SetUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'stranger',
       roles: ['viewer'],
     });
@@ -164,11 +164,11 @@ describe('removing website access through shared access management', () => {
     const { deps, roles } = world();
 
     const removed = await new RemoveUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
     });
     const self = await new RemoveUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'admin-1',
     });
 
@@ -181,7 +181,7 @@ describe('removing website access through shared access management', () => {
     const { deps, auditEvents } = world();
 
     await new RemoveUserAccess(deps).execute({
-      tenantId: 'default',
+      tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
       expectedRoles: ['editor'],
     });
@@ -190,7 +190,7 @@ describe('removing website access through shared access management', () => {
       {
         type: 'membership.removed',
         actorId: ADMIN,
-        tenantId: 'default',
+        tenantId: DEFAULT_TENANT_ID,
         subjectId: 'editor-1',
         removedRoles: ['editor'],
       },

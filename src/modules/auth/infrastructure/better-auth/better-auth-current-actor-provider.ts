@@ -9,9 +9,9 @@ import {
   sessionLookupFailed,
   unauthenticated,
 } from '../../domain/errors/auth-errors';
-import { normalizeEmail } from '../../domain/models/credentials';
+import { isConfiguredPlatformAdmin } from '../../domain/models/actor';
 import { toActorId } from '../../domain/models/ids';
-import { isRole, PLATFORM_ADMIN_ROLE } from '../../domain/models/role';
+import { PLATFORM_ADMIN_ROLE, isRole } from '../../domain/models/role';
 import { hasExceededMaxLifetime } from '../../domain/models/session-policy';
 import {
   PLATFORM_TENANT_ID,
@@ -40,8 +40,7 @@ export interface BetterAuthCurrentActorProviderDeps {
   readonly clock: Clock;
   /**
    * Addresses that are platform administrators whatever the memberships say
-   * (lower case). The bootstrap of a deployment: the first administrator
-   * has to come from somewhere. Only a verified address counts.
+   * (lower case). Only verified addresses count.
    */
   readonly platformAdminEmails: ReadonlySet<string>;
   /**
@@ -67,7 +66,6 @@ export class BetterAuthCurrentActorProvider implements CurrentActorProvider {
   }
 
   private resolveActor(session: SessionSnapshot | null): AppResultAsync<Actor, CurrentActorError> {
-    // No session is the normal "not signed in" outcome, not a failure of the provider.
     if (session === null) {
       return errAsync(unauthenticated());
     }
@@ -82,10 +80,7 @@ export class BetterAuthCurrentActorProvider implements CurrentActorProvider {
     }
 
     const actorId = toActorId(session.user.id);
-    const isBootstrapAdmin =
-      session.user.emailVerified &&
-      this.deps.platformAdminEmails.has(normalizeEmail(session.user.email));
-    if (isBootstrapAdmin) {
+    if (isConfiguredPlatformAdmin(this.deps.platformAdminEmails, session.user)) {
       return this.resolvePlatformAdmin(actorId, 'bootstrap');
     }
     return this.deps.memberships
@@ -111,11 +106,8 @@ export class BetterAuthCurrentActorProvider implements CurrentActorProvider {
   }
 
   /**
-   * Everyone else is resolved from their memberships alone: the tenant they
-   * belong to (the one the request names when they belong to several), and
-   * their roles in it. No membership is a valid state: the actor is
-   * authenticated but holds nothing anywhere, so authorization denies every
-   * permission. It must not be an error here.
+   * Everyone else is resolved from their memberships alone: the tenant they belong to (preferring
+   * the request hint when they hold roles there), or unassigned when they hold no membership.
    */
   private resolveMember(actorId: ActorId): AppResultAsync<Actor, CurrentActorError> {
     return readTenantHint(this.deps.getTenantHint).andThen((hint) => {
@@ -143,10 +135,7 @@ export class BetterAuthCurrentActorProvider implements CurrentActorProvider {
     );
   }
 
-  /**
-   * The roles held inside a tenant. The platform role is never a tenant role: a membership row that
-   * names it here is discarded, whatever the repository returned.
-   */
+  /** The platform role is never a tenant role: any unexpected role row is discarded. */
   private tenantRolesOf(
     actorId: ActorId,
     tenantId: TenantId,
@@ -155,14 +144,6 @@ export class BetterAuthCurrentActorProvider implements CurrentActorProvider {
   }
 }
 
-/**
- * The port only allows unauthorized or infrastructure failures from a
- * session lookup. `mapBetterAuthError` can produce other kinds (a conflict
- * or validation error is meaningless for reading a session), and returning
- * one would break the port's contract. Anything outside the contract is
- * collapsed to an infrastructure error, which fails closed. The exhaustive
- * match forces a decision if `AppError` ever gains a kind.
- */
 function narrowSessionLookupError(error: AppError): CurrentActorError {
   return matchAppError<CurrentActorError>(error, {
     unauthorized: (allowed) => allowed,

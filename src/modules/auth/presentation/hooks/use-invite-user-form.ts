@@ -15,15 +15,21 @@ import { useTranslations } from '@i18n/client';
 
 import { applyActionError } from '@lib/actions';
 
-import { AUTH_VALIDATION_CODES, ROLES } from '../../application/contracts/auth-constraints';
+import {
+  AUTH_ERROR_CODES,
+  AUTH_VALIDATION_CODES,
+  ROLES,
+} from '../../application/contracts/auth-constraints';
 import { inviteUserAction } from '../actions/invite-user-action';
-import { MESSAGE_PARAMS, ROLE_MESSAGE_KEYS, messageKeyForCode } from '../messages/message-keys';
+import { ROLE_MESSAGE_KEYS } from '../messages/message-keys';
 import {
   INVITE_STEPS,
   INVITE_STEP_FIELDS,
   PLATFORM_TARGET,
   inviteFormSchema,
 } from '../schemas/invite-user-form-schema';
+
+import { useAuthErrorText } from './use-auth-error-text';
 
 import type { TenantRole } from '../../application/contracts/auth-constraints';
 import type { InviteStep, InviteValues } from '../schemas/invite-user-form-schema';
@@ -34,21 +40,13 @@ type InviteInput = z.infer<typeof inviteUserSchema>;
 
 export interface InviteUserFormOptions {
   readonly step: InviteStep;
-  /** The users list: where the person returns after sending, told that it was sent. */
   readonly listHref: string;
   readonly initialRole: TenantRole;
-  /** The website invited to; inside one website it is that website and cannot change. */
   readonly initialTenantId?: string | undefined;
-  /** Across websites: the websites the person may invite to. Absent inside one website. */
   readonly websites?: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined;
   readonly canInvitePlatformAdmin?: boolean;
 }
 
-/**
- * The invite wizard's state: the address, target and role over three steps, what the server
- * answered, and the send. After sending, the person goes back to the list, which says so and
- * shows the invitation among the open ones; the form keeps nothing.
- */
 export function useInviteUserForm({
   step,
   listHref,
@@ -58,6 +56,7 @@ export function useInviteUserForm({
   canInvitePlatformAdmin = false,
 }: InviteUserFormOptions) {
   const t = useTranslations('auth');
+  const errorText = useAuthErrorText();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [formErrorCode, setFormErrorCode] = useState<string | null>(null);
@@ -70,10 +69,6 @@ export function useInviteUserForm({
   const wizard = useWizardSteps({ steps: INVITE_STEPS, fields: INVITE_STEP_FIELDS, step, form });
   const tenantId = useWatch({ control: form.control, name: 'tenantId' });
 
-  const errorText = (code: string | undefined) =>
-    code === undefined ? undefined : t(messageKeyForCode(code), MESSAGE_PARAMS);
-
-  /** What is sent, or `null` (with the field marked) for a target this person may not choose. */
   function toInput(values: InviteValues): InviteInput | null {
     if (websites !== undefined) {
       if (canInvitePlatformAdmin && values.tenantId === PLATFORM_TARGET) {
@@ -105,6 +100,8 @@ export function useInviteUserForm({
         }
         form.reset();
         router.replace(`${listHref}?invited=1`);
+      } catch {
+        setFormErrorCode(AUTH_ERROR_CODES.invitationFailed);
       } finally {
         submitting.current = false;
       }
@@ -116,7 +113,7 @@ export function useInviteUserForm({
     wizard,
     isPending,
     errorText,
-    formError: errorText(formErrorCode ?? undefined),
+    formError: errorText(formErrorCode),
     isPlatformTarget: websites !== undefined && tenantId === PLATFORM_TARGET,
     roleOptions: ROLES.map((role) => ({ value: role, label: t(ROLE_MESSAGE_KEYS[role]) })),
     targetOptions: [
@@ -125,7 +122,6 @@ export function useInviteUserForm({
         : []),
       ...(websites ?? []).map((website) => ({ value: website.id, label: website.name })),
     ],
-    /** The chosen target's name, for the review. */
     targetName:
       tenantId === PLATFORM_TARGET
         ? t('users.invite.platformTarget')

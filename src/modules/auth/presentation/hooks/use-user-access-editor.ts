@@ -12,7 +12,8 @@ import { grantPlatformAdminAction } from '../actions/grant-platform-admin-action
 import { removeUserAccessAction } from '../actions/remove-user-access-action';
 import { revokePlatformAdminAction } from '../actions/revoke-platform-admin-action';
 import { setUserAccessAction } from '../actions/set-user-access-action';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../messages/message-keys';
+
+import { useAuthErrorText } from './use-auth-error-text';
 
 import type { TenantRole } from '../../application/contracts/auth-constraints';
 import type { AccessChange } from '../components/users/website-access-card';
@@ -51,6 +52,7 @@ export function useUserAccessEditor({
   canManagePlatform = false,
 }: UserAccessEditorInput) {
   const t = useTranslations('auth');
+  const translateError = useAuthErrorText();
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(new Map());
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
@@ -61,8 +63,8 @@ export function useUserAccessEditor({
   const [platformAdmin, setPlatformAdmin] = useState(isPlatformAdmin);
   const [originalPlatformAdmin, setOriginalPlatformAdmin] = useState(isPlatformAdmin);
 
-  const nameOf = (tenantId: string) =>
-    websites.find((website) => website.id === tenantId)?.name ?? tenantId;
+  const websiteNames = new Map(websites.map((website) => [website.id, website.name]));
+  const nameOf = (tenantId: string) => websiteNames.get(tenantId) ?? tenantId;
   const addable = websites.filter((website) => !draft.has(website.id));
 
   function changeOf(tenantId: string, roles: readonly TenantRole[]): AccessChange {
@@ -195,7 +197,7 @@ export function useUserAccessEditor({
             ? grantPlatformAdminAction({ userId })
             : revokePlatformAdminAction({ userId }));
           if (!adminResult.ok) {
-            const reason = t(messageKeyForCode(adminResult.error.code), MESSAGE_PARAMS);
+            const reason = translateError(adminResult.error.code) ?? t('errors.unexpected');
             reportSaveFailure(completed, reason);
             return;
           }
@@ -217,7 +219,7 @@ export function useUserAccessEditor({
                 expectedRoles: original.get(tenantId) ?? [],
               }));
           if (!result.ok) {
-            const reason = t(messageKeyForCode(result.error.code), MESSAGE_PARAMS);
+            const reason = translateError(result.error.code) ?? t('errors.unexpected');
             reportSaveFailure(completed, reason);
             return;
           }

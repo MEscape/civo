@@ -16,18 +16,20 @@ import { InviteUserForm } from './invite-user-form.client';
 
 export interface InviteUserAdministrationProps {
   readonly locale: Locale;
-  /** Inside one website (already authorized by the route), or across the websites the viewer manages. */
   readonly scope:
     { readonly kind: 'website'; readonly websiteId: string } | { readonly kind: 'global' };
-  /** The users list this page belongs to: the breadcrumb, cancel, and where a sent invitation returns. */
   readonly listHref: string;
-  /** The raw query of the request; parsed here, never trusted. */
   readonly searchParams: Readonly<Record<string, string | string[] | undefined>>;
 }
 
-/** Reads the websites a cross-website invitation may target; a person who manages none gets "not found". */
+/**
+ * Self-authorizes both scopes before rendering the invite wizard: inside one website requires
+ * `user.manage` on that website; across websites requires at least one manageable website.
+ */
 async function readTargets(scope: InviteUserAdministrationProps['scope']) {
+  const queries = getAuthQueries();
   if (scope.kind === 'website') {
+    await orNotFound(queries.authorizeWebsiteAccess.execute('user.manage', scope.websiteId));
     return {
       websites: undefined,
       isTruncated: false,
@@ -35,13 +37,14 @@ async function readTargets(scope: InviteUserAdministrationProps['scope']) {
       descriptionKey: 'users.invite.websiteDescription',
     } as const;
   }
+
   const [options, held] = await Promise.all([
-    getAuthQueries().listManageableWebsites.execute(),
+    queries.listManageableWebsites.execute(),
     getHeldPermissions(['platform.admin.manage']),
   ]);
   const { websites, isTruncated } = orNotFound(options);
-  // Only decides whether the choice is offered; the server authorizes the invitation itself.
   const canInvitePlatformAdmin = held.has('platform.admin.manage');
+
   return {
     websites,
     isTruncated,
@@ -52,7 +55,6 @@ async function readTargets(scope: InviteUserAdministrationProps['scope']) {
   } as const;
 }
 
-/** The page that invites one person: a wizard from the address over the access to a last look. */
 export async function InviteUserAdministration({
   locale,
   scope,

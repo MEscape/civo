@@ -17,8 +17,8 @@ import { errAsync, okAsync } from '@lib/result';
 const ADMIN = toActorId('platform-admin');
 const ANNA = toActorId('anna');
 const BEN = toActorId('ben');
-const SITE_A = toTenantId('site-a');
-const SITE_B = toTenantId('site-b');
+const SITE_A = toTenantId('00000000-0000-4000-8000-00000000000a');
+const SITE_B = toTenantId('00000000-0000-4000-8000-00000000000b');
 const PAGE = { page: 1, pageSize: 25 };
 const SORT = { field: 'name', direction: 'asc' } as const;
 
@@ -88,18 +88,18 @@ function world(options: { readonly actorRoles?: readonly Role[] } = {}) {
     ) => {
       const isLast = rolesOf(id, tenant).includes('admin') && administrators(tenant) <= 1;
       if (isLast && !next.includes('admin')) {
-        return okAsync(false);
+        return okAsync('last_admin' as const);
       }
       memberships.set(`${id}|${tenant}`, [...next]);
-      return okAsync(true);
+      return okAsync('updated' as const);
     },
     removeMemberKeepingAdministrator: (id: ActorId, tenant: TenantId) => {
       const isLast = rolesOf(id, tenant).includes('admin') && administrators(tenant) <= 1;
       if (isLast) {
-        return okAsync(false);
+        return okAsync('last_admin' as const);
       }
       memberships.delete(`${id}|${tenant}`);
-      return okAsync(true);
+      return okAsync('updated' as const);
     },
   };
 

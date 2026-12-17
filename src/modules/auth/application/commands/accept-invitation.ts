@@ -1,5 +1,5 @@
 import type { InfrastructureAppError, UnauthorizedAppError, ValidationAppError } from '@lib/errors';
-import { errAsync, okAsync } from '@lib/result';
+import { ResultAsync, errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import {
@@ -66,22 +66,23 @@ export class AcceptInvitation {
     const isRepeat = invitation.acceptedAt !== null;
     const refuse = (error: AcceptInvitationError) => errAsync(isRepeat ? invalidToken() : error);
 
-    return this.deps.directory.findByEmail(invitation.email).andThen((account) =>
-      findSignedInActor(this.deps.currentActor).andThen((actor): Outcome => {
-        if (account === null) {
-          return actor === null && !isRepeat
-            ? this.createAccount(invitation, input)
-            : refuse(invitationAccountRequired());
-        }
-        if (actor?.id !== account.id) {
-          return refuse(invitationAccountRequired());
-        }
-        if (!account.emailVerified) {
-          return refuse(emailNotVerified());
-        }
-        return this.grantAccess(invitation, account.id, bootstrapAuthority);
-      }),
-    );
+    return ResultAsync.combine([
+      this.deps.directory.findByEmail(invitation.email),
+      findSignedInActor(this.deps.currentActor),
+    ] as const).andThen(([account, actor]): Outcome => {
+      if (account === null) {
+        return actor === null && !isRepeat
+          ? this.createAccount(invitation, input)
+          : refuse(invitationAccountRequired());
+      }
+      if (actor?.id !== account.id) {
+        return refuse(invitationAccountRequired());
+      }
+      if (!account.emailVerified) {
+        return refuse(emailNotVerified());
+      }
+      return this.grantAccess(invitation, account.id, bootstrapAuthority);
+    });
   }
 
   private grantAccess(

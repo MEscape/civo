@@ -63,7 +63,7 @@ describe('membership role replacement baselines', () => {
         expectedRoles: ['viewer'],
         roles: ['editor'],
       }),
-    ).toBe(true);
+    ).toBe('updated');
     expect([...stored]).toEqual(['editor']);
   });
 
@@ -76,7 +76,7 @@ describe('membership role replacement baselines', () => {
         expectedRoles: ['viewer'],
         roles: ['employee'],
       }),
-    ).toBe(false);
+    ).toBe('baseline_mismatch');
     expect([...stored]).toEqual(['future_role', 'editor']);
   });
 
@@ -88,7 +88,7 @@ describe('membership role replacement baselines', () => {
         expectedRoles: [],
         roles: [],
       }),
-    ).toBe(true);
+    ).toBe('updated');
     expect([...stored]).toEqual([]);
   });
 });

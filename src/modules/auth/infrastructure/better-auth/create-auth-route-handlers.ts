@@ -18,26 +18,30 @@ const RATE_LIMITED_STATUS = 429;
 const UNAVAILABLE_STATUS = 503;
 
 /**
- * The only requests that have a consumer here: the emailed links, opened by a browser. Everything else
- * Better Auth could serve (sign-in, sign-up, session reads) is reached in-process by the use cases, which
- * carry the budgets and the audit trail, so over HTTP it does not exist.
+ * The only requests that have an HTTP consumer here: emailed verification and reset links.
+ * Every other Better Auth endpoint runs in-process through rate-limited, audited use cases.
  */
 const LINK_PATHS: readonly RegExp[] = [
   /^\/api\/auth\/verify-email$/,
   /^\/api\/auth\/reset-password\/[^/]+$/,
 ];
 
-const isLink = (request: Request) =>
-  request.method === 'GET' && LINK_PATHS.some((path) => path.test(new URL(request.url).pathname));
+function isAllowedLinkPath(url: string): boolean {
+  try {
+    const { pathname } = new URL(url);
+    return LINK_PATHS.some((path) => path.test(pathname));
+  } catch {
+    return false;
+  }
+}
+
+function emptyStatus(code: number, headers?: Record<string, string>): Response {
+  return new Response(null, { status: code, ...(headers === undefined ? {} : { headers }) });
+}
 
 /**
- * Handlers for `app/api/auth/[...all]/route.ts`. This is a Route Handler with a real HTTP consumer: the
- * emailed verification and reset links are opened by a browser and land here. A link is served only after
- * `admit` (the platform's rate limiter, in the module's own use case) lets it through; the token checks
- * run inside Better Auth, whose own limiter is switched off so there is one budget, not two.
- *
- * The instance is created on the first request, not at import, so a build that imports the route does not
- * need auth configuration. While auth is disabled the endpoint answers 404 instead of throwing.
+ * Handlers for `app/api/auth/[...all]/route.ts`. Only `GET` link paths are served, gated by the
+ * platform rate limiter (`admit`). `POST` always answers 404.
  */
 export function createAuthRouteHandlers(options: {
   readonly isEnabled: boolean;
@@ -45,22 +49,23 @@ export function createAuthRouteHandlers(options: {
   readonly admit: () => AppResultAsync<void, RateLimitedAppError | InfrastructureAppError>;
 }): AuthRouteHandlers {
   const getHandlers = once(() => toNextJsHandler(options.getAuth()));
-  const status = (code: number, headers?: Record<string, string>) =>
-    new Response(null, { status: code, ...(headers === undefined ? {} : { headers }) });
 
-  const handle: RouteHandler = async (request) => {
-    if (!options.isEnabled || !isLink(request)) {
-      return status(NOT_FOUND_STATUS);
+  const handleGet: RouteHandler = async (request) => {
+    if (!options.isEnabled || !isAllowedLinkPath(request.url)) {
+      return emptyStatus(NOT_FOUND_STATUS);
     }
     const admitted = await options.admit();
     if (admitted.isErr()) {
       const { error } = admitted;
       return error.kind === 'rate_limited'
-        ? status(RATE_LIMITED_STATUS, { 'Retry-After': String(error.retryAfterSeconds) })
-        : status(UNAVAILABLE_STATUS);
+        ? emptyStatus(RATE_LIMITED_STATUS, { 'Retry-After': String(error.retryAfterSeconds) })
+        : emptyStatus(UNAVAILABLE_STATUS);
     }
     return getHandlers().GET(request);
   };
 
-  return { GET: handle, POST: handle };
+  return {
+    GET: handleGet,
+    POST: () => Promise.resolve(emptyStatus(NOT_FOUND_STATUS)),
+  };
 }

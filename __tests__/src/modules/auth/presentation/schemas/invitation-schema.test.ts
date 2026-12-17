@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { acceptInvitationSchema } from '@modules/auth/presentation/schemas/accept-invitation-schema';
 import { inviteUserSchema } from '@modules/auth/presentation/schemas/user-admin-schema';
 
+const SITE_1 = '00000000-0000-4000-8000-000000000001';
 const INVITE = { scope: 'website' as const, email: 'ada@example.org', role: 'viewer' };
 
 describe('invitation boundary validation', () => {
@@ -11,9 +12,9 @@ describe('invitation boundary validation', () => {
   });
   it('accepts the current website flow and an explicit platform-selected website', () => {
     expect(inviteUserSchema.safeParse(INVITE).success).toBe(true);
-    const parsed = inviteUserSchema.parse({ ...INVITE, tenantId: 'site-1' });
+    const parsed = inviteUserSchema.parse({ ...INVITE, tenantId: SITE_1 });
     if (parsed.scope === 'website') {
-      expect(parsed.tenantId).toBe('site-1');
+      expect(parsed.tenantId).toBe(SITE_1);
     }
   });
 
@@ -29,13 +30,18 @@ describe('invitation boundary validation', () => {
   });
 
   it('rejects malformed target identifiers instead of truncating or normalizing them', () => {
-    for (const tenantId of ['', 'a'.repeat(65), ' site-1', 'site-1 ', 'site/1', ['site-1'], null]) {
+    for (const tenantId of [
+      '',
+      'a'.repeat(64),
+      ' site-1',
+      'site-1 ',
+      'site/1',
+      ['site-1'],
+      null,
+      'platform',
+      'unassigned',
+    ]) {
       expect(inviteUserSchema.safeParse({ ...INVITE, tenantId }).success).toBe(false);
-    }
-    const exact = 'a'.repeat(64);
-    const parsed = inviteUserSchema.parse({ ...INVITE, tenantId: exact });
-    if (parsed.scope === 'website') {
-      expect(parsed.tenantId).toBe(exact);
     }
   });
 

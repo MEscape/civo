@@ -10,6 +10,7 @@ import { PLATFORM_TENANT_ID } from '@modules/auth/domain/models/tenant';
 import type {
   MembershipRepository,
   MembershipWriteOptions,
+  MembershipWriteOutcome,
   TenantMembership,
 } from '@modules/auth/domain/ports/membership.repository';
 import type { DirectoryUser, UserDirectory } from '@modules/auth/domain/ports/user-directory.port';
@@ -21,9 +22,9 @@ import { errAsync, okAsync } from '@lib/result';
 import { administrationWorld } from './administration-world';
 
 export const SCOPE_IDS = {
-  a: toTenantId('site-a'),
-  b: toTenantId('site-b'),
-  c: toTenantId('site-c'),
+  a: toTenantId('00000000-0000-4000-8000-00000000000a'),
+  b: toTenantId('00000000-0000-4000-8000-00000000000b'),
+  c: toTenantId('00000000-0000-4000-8000-00000000000c'),
   manager: toActorId('manager'),
   shared: toActorId('shared'),
   alpha: toActorId('alpha'),
@@ -104,28 +105,28 @@ export function userManagementScopeWorld(
     const next = write.roles;
     const rows = roster.get(tenantId);
     if (rows === undefined) {
-      return okAsync(false);
+      return okAsync<MembershipWriteOutcome>('tenant_not_found');
     }
     const current = rows.get(id) ?? [];
     if (write?.expectedRoles !== undefined && !rolesMatch(current, write.expectedRoles)) {
-      return okAsync(false);
+      return okAsync<MembershipWriteOutcome>('baseline_mismatch');
     }
     if (!canWrite(write?.actor, tenantId, rows)) {
-      return okAsync(false);
+      return okAsync<MembershipWriteOutcome>('unauthorized');
     }
     if (
       current.includes('admin') &&
       !next.includes('admin') &&
       [...rows.values()].filter((roles) => roles.includes('admin')).length <= 1
     ) {
-      return okAsync(false);
+      return okAsync<MembershipWriteOutcome>('last_admin');
     }
     if (next.length === 0) {
       rows.delete(id);
     } else {
       rows.set(id, next);
     }
-    return okAsync(true);
+    return okAsync<MembershipWriteOutcome>('updated');
   }
   const members: MembershipRepository = {
     ...base.members,
@@ -202,6 +203,10 @@ export function userManagementScopeWorld(
   const directory: UserDirectory = {
     findByEmail: (email) =>
       okAsync(accounts.find((account) => account.email === email.toLowerCase()) ?? null),
+    findByEmails: (emails) => {
+      const normalized = new Set(emails.map((email) => email.toLowerCase()));
+      return okAsync(accounts.filter((account) => normalized.has(account.email.toLowerCase())));
+    },
     search: (query) => {
       directoryReads.push(query.ids);
       const found = accounts.filter(

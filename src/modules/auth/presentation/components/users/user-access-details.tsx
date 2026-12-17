@@ -7,10 +7,6 @@ import type { PlatformUserView } from '../../../application/contracts/user-views
 import type { UsersScope } from '../../loaders/load-users-administration';
 import type { AuthTranslator } from '../../translation/translator';
 
-/**
- * Inside one website the person has one set of roles: each with what it allows, as one aligned list. Across
- * websites every membership is a card of its own, grouped by website.
- */
 function WebsiteRoles({
   roles,
   t,
@@ -21,7 +17,6 @@ function WebsiteRoles({
   return (
     <ul className="grid grid-cols-[max-content_1fr] items-baseline gap-x-4 gap-y-2">
       {roles.map((role) => (
-        // One row per role, the same two columns in every row: the names line up, and so do the explanations.
         <li key={role} className="col-span-2 grid grid-cols-subgrid items-baseline">
           <Badge variant="outline" className="justify-self-start">
             {t(ROLE_MESSAGE_KEYS[role])}
@@ -36,12 +31,12 @@ function WebsiteRoles({
 /** Every readable membership, grouped by website, without increasing the collapsed row's height. */
 export function UserAccessDetails({
   user,
-  websites,
+  websiteNames,
   scope,
   t,
 }: {
   readonly user: PlatformUserView;
-  readonly websites: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+  readonly websiteNames: ReadonlyMap<string, string>;
   readonly scope: UsersScope['kind'];
   readonly t: AuthTranslator;
 }) {
@@ -62,9 +57,7 @@ export function UserAccessDetails({
             key={tenantId}
             className="space-y-2 rounded-token border border-border bg-surface p-3"
           >
-            <p className="text-sm font-medium">
-              {websites.find(({ id }) => id === tenantId)?.name ?? tenantId}
-            </p>
+            <p className="text-sm font-medium">{websiteNames.get(tenantId) ?? tenantId}</p>
             <div className="flex flex-wrap gap-1">
               {roles.map((role) => (
                 <Badge key={role} variant="outline">

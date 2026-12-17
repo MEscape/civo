@@ -43,16 +43,6 @@ function world(
   const bootstrapAdminEmails = new Set(['admin@example.org']);
 
   const invitations: InvitationRepository = {
-    hasOpenForEmail: (tenantId, email, now) =>
-      okAsync(
-        [...stored.values()].some(
-          (entry) =>
-            entry.tenantId === tenantId &&
-            entry.email === email &&
-            entry.acceptedAt === null &&
-            entry.expiresAt > now,
-        ),
-      ),
     createPending: (draft: NewInvitation, now: Date) => {
       if (
         [...stored.values()].some(
@@ -119,6 +109,19 @@ function world(
         accounts.has(email)
           ? { id: EXISTING, email, name: 'Known', emailVerified: true, createdAt: NOW }
           : null,
+      ),
+    findByEmails: (emails) =>
+      okAsync(
+        emails
+          .map((email) => email.toLowerCase())
+          .filter((email) => accounts.has(email))
+          .map((email) => ({
+            id: EXISTING,
+            email,
+            name: 'Known',
+            emailVerified: true,
+            createdAt: NOW,
+          })),
       ),
   };
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, useTransition } from 'react';
+import { useId, useRef, useState, useTransition } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
@@ -14,8 +14,9 @@ import { useTranslations } from '@i18n/client';
 
 import { applyActionError } from '@lib/actions';
 
+import { AUTH_ERROR_CODES } from '../../../application/contracts/auth-constraints';
 import { signInAction } from '../../actions/sign-in-action';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../../messages/message-keys';
+import { useAuthErrorText } from '../../hooks/use-auth-error-text';
 import { authRoutes } from '../../routes';
 import { signInSchema } from '../../schemas/sign-in-schema';
 import { PasswordField } from '../password/password-field';
@@ -35,16 +36,13 @@ export interface SignInFormProps {
 
 export function SignInForm({ returnTo }: SignInFormProps) {
   const t = useTranslations('auth');
-  /** A field's error code as text in this module's language; `undefined` while the field is valid. */
-  const errorText = (code: string | undefined) =>
-    code === undefined ? undefined : t(messageKeyForCode(code), MESSAGE_PARAMS);
-
+  const errorText = useAuthErrorText();
   const router = useRouter();
   const id = useId();
   const [isPending, startTransition] = useTransition();
   const [formErrorCode, setFormErrorCode] = useState<string | null>(null);
+  const submitting = useRef(false);
 
-  // A field is checked when it is left and again on every key after that: errors appear before submitting.
   const form = useForm<SignIn>({
     resolver: zodResolver(signInSchema),
     mode: 'onTouched',
@@ -54,18 +52,28 @@ export function SignInForm({ returnTo }: SignInFormProps) {
   const email = useWatch({ control: form.control, name: 'email' });
 
   function handleSubmit(values: SignIn) {
+    if (submitting.current) {
+      return;
+    }
+    submitting.current = true;
     setFormErrorCode(null);
     startTransition(async () => {
-      const result = await signInAction({ ...values, returnTo });
-      if (result.ok) {
-        // The action revalidated the layout, so the destination is fetched fresh: no extra refresh.
-        router.push(result.data.redirectTo);
-        return;
+      try {
+        const result = await signInAction({ ...values, returnTo });
+        if (result.ok) {
+          router.push(result.data.redirectTo);
+          return;
+        }
+        // Keep the email so it can be corrected, but never leave a rejected password behind.
+        form.resetField('password');
+        setFormErrorCode(applyActionError(result.error, form.setError));
+        form.setFocus('password');
+      } catch {
+        form.resetField('password');
+        setFormErrorCode(AUTH_ERROR_CODES.providerFailed);
+      } finally {
+        submitting.current = false;
       }
-      // Keep the email so it can be corrected, but never leave a rejected password behind.
-      form.resetField('password');
-      setFormErrorCode(applyActionError(result.error, form.setError));
-      form.setFocus('password');
     });
   }
 
@@ -77,7 +85,9 @@ export function SignInForm({ returnTo }: SignInFormProps) {
       footer={t('signIn.byInvitation')}
     >
       <form
-        onSubmit={form.handleSubmit(handleSubmit)}
+        onSubmit={(event) => {
+          void form.handleSubmit(handleSubmit)(event);
+        }}
         noValidate
         aria-busy={isPending}
         className="space-y-5"
@@ -112,12 +122,7 @@ export function SignInForm({ returnTo }: SignInFormProps) {
           {...form.register('password')}
         />
 
-        <AuthFormAlert
-          id={`${id}-form-error`}
-          message={
-            formErrorCode === null ? null : t(messageKeyForCode(formErrorCode), MESSAGE_PARAMS)
-          }
-        />
+        <AuthFormAlert id={`${id}-form-error`} message={errorText(formErrorCode) ?? null} />
 
         <AuthSubmitButton
           isPending={isPending}

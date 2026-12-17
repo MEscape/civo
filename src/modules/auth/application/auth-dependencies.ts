@@ -25,16 +25,6 @@ export interface AuthenticationDependencies {
   readonly audit: SecurityAuditLog;
 }
 
-/** What mailing the deployment's platform administrators at start needs: no actor, only stores and the mailer. */
-export interface BootstrapDependencies {
-  readonly directory: UserDirectory;
-  readonly invitations: InvitationRepository;
-  readonly tokens: TokenGenerator;
-  readonly mailer: AuthMailer;
-  readonly audit: SecurityAuditLog;
-  readonly clock: Clock;
-}
-
 export interface CurrentActorDependencies {
   readonly currentActor: CurrentActorProvider;
 }
@@ -53,25 +43,32 @@ export interface UserAdministrationDependencies {
   readonly tenants: TenantRepository;
 }
 
+/** What mailing the deployment's platform administrators at start needs: no actor, only stores and the mailer. */
+export interface BootstrapDependencies {
+  readonly directory: UserDirectory;
+  readonly invitations: InvitationRepository;
+  readonly tokens: TokenGenerator;
+  readonly mailer: AuthMailer;
+  readonly audit: SecurityAuditLog;
+  readonly clock: Clock;
+}
+
 /** What inviting a person is built from: administration, plus a budget for the mail it sends. */
 export interface InviteUserDependencies extends UserAdministrationDependencies {
   readonly rateLimiter: RateLimiter;
 }
 
-/** What the platform-wide user listing is built from: who may ask, and the stores it reads. */
+/** What the platform-wide user listing is built from: who may ask, auditing, and the stores it reads. */
 export type PlatformUserListDependencies = Pick<
   UserAdministrationDependencies,
-  'authorization' | 'members' | 'directory' | 'bootstrapAdminEmails'
+  'authorization' | 'members' | 'directory' | 'audit' | 'bootstrapAdminEmails'
 >;
 
-/** What the website selector for user management is built from: who may manage, and the public website names. */
-export type ListManageableWebsitesDependencies = Pick<
+/** What website-scoped authorization and website selectors need: who asks, memberships, website names, and denial auditing. */
+export type WebsiteAccessDependencies = Pick<
   UserAdministrationDependencies,
-  'authorization' | 'members' | 'tenants'
+  'authorization' | 'members' | 'tenants' | 'audit'
 >;
-
-/** What answering which websites a permission reaches is built from: who asks, their memberships, and the public website names. */
-export type WebsiteAccessDependencies = ListManageableWebsitesDependencies;
 
 /** What changing a person's access to a website from outside it is built from: also whether the website exists. */
 export interface PlatformAccessDependencies {

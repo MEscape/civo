@@ -17,7 +17,7 @@ import { getClientAddressProvider, getRateLimiter } from '@lib/rate-limit';
 import { errAsync } from '@lib/result';
 import { toLocalizedPath } from '@lib/seo';
 import { getObjectStore } from '@lib/storage/server';
-import { TENANT_HINT_HEADER, isWebsiteId } from '@lib/tenancy';
+import { TENANT_HINT_HEADER } from '@lib/tenancy';
 import { MS_PER_SECOND, once } from '@lib/utils';
 
 import { createAuthorizationService } from './application/authorization-service';
@@ -49,7 +49,11 @@ import { PreviewInvitation } from './application/queries/preview-invitation';
 import { ResolveMemberNames } from './application/queries/resolve-member-names';
 import { unauthenticated } from './domain/errors/auth-errors';
 import { actorHasPermission } from './domain/models/authorize';
-import { PLATFORM_TENANT_ID, UNASSIGNED_TENANT_ID } from './domain/models/tenant';
+import {
+  PLATFORM_TENANT_ID,
+  UNASSIGNED_TENANT_ID,
+  isValidWebsiteTenantId,
+} from './domain/models/tenant';
 import { AuthAuditAccess } from './infrastructure/access/auth-audit-access';
 import {
   LEVEL_BY_EVENT,
@@ -80,10 +84,7 @@ import { PrismaTenantRepository } from './infrastructure/prisma/prisma-tenant.re
 import { StoredProfileImages } from './infrastructure/storage/stored-profile-images';
 import { authRoutes } from './presentation/routes';
 
-import type {
-  AuthenticationDependencies,
-  UserAdministrationDependencies,
-} from './application/auth-dependencies';
+import type { AuthenticationDependencies } from './application/auth-dependencies';
 import type { AuthorizationService } from './application/authorization-service';
 import type { ProfileDependencies } from './application/profile-dependencies';
 import type { Permission } from './domain/models/permission';
@@ -93,52 +94,33 @@ import type { MembershipRepository } from './domain/ports/membership.repository'
 import type { BetterAuthInstance } from './infrastructure/better-auth/create-auth';
 
 /**
- * Composition root for authentication and access control, at the framework
- * boundary. It is the ONLY file that knows which authentication
- * implementation runs, and the only place that branches on `AUTH_ENABLED`;
- * every other file receives a port or an application service and cannot
- * tell which. Everything is built lazily (`once`), so importing this file
- * during `next build` needs no auth configuration.
- *
- * `server-only` makes an accidental import from a Client Component a
- * build error.
- */
-
-/**
- * The website a request is about, as `proxy.ts` set it from the address. Members select it only
- * when they belong to it; platform administrators and the loopback-only dev actor may select any website. This is the one place
- * the header is read, and it is checked here against the shape of a website id, as well as by the
- * proxy that wrote it: the reader does not trust the writer.
+ * The website a request is about, as `proxy.ts` set it from the address.
+ * Checked against the canonical website-tenant id validator: the reader never trusts the header.
  */
 async function readTenantHint(): Promise<string | null> {
   const raw = (await headers()).get(TENANT_HINT_HEADER);
-  return raw !== null && isWebsiteId(raw) ? raw : null;
+  return raw !== null && isValidWebsiteTenantId(raw) ? raw : null;
 }
 
 function buildMailer(): AuthMailer {
   const transport = getMailTransport();
-  return transport === null
-    ? new UnconfiguredAuthMailer()
-    : new TransactionalAuthMailer(transport, {
-        appName: APP_IDENTITY.name,
-        invitationLink: (locale, token) => {
-          const link = new URL(
-            toLocalizedPath(locale, authRoutes.acceptInvitation()),
-            publicEnv.NEXT_PUBLIC_APP_URL,
-          );
-          link.searchParams.set('token', token);
-          return link.toString();
-        },
-        signInLink: (locale) =>
-          new URL(
-            toLocalizedPath(locale, authRoutes.signIn()),
-            publicEnv.NEXT_PUBLIC_APP_URL,
-          ).toString(),
-      });
+  if (transport === null) {
+    return new UnconfiguredAuthMailer();
+  }
+  const urlOf = (locale: Locale, path: string) =>
+    new URL(toLocalizedPath(locale, path), publicEnv.NEXT_PUBLIC_APP_URL);
+  return new TransactionalAuthMailer(transport, {
+    appName: APP_IDENTITY.name,
+    invitationLink: (locale, token) => {
+      const link = urlOf(locale, authRoutes.acceptInvitation());
+      link.searchParams.set('token', token);
+      return link.toString();
+    },
+    signInLink: (locale) => urlOf(locale, authRoutes.signIn()).toString(),
+  });
 }
 
 const getMailer = once<AuthMailer>(buildMailer);
-
 const getMemberships = once<MembershipRepository>(() => new PrismaMembershipRepository());
 
 const getPool = once(() =>
@@ -159,13 +141,10 @@ const auditLog = withAuditTrail(loggerSecurityAuditLog, {
   source: 'auth',
   levels: LEVEL_BY_EVENT,
   policy: TRAIL_BY_EVENT,
-  isWebsite: (tenantId) => tenantId !== PLATFORM_TENANT_ID && tenantId !== UNASSIGNED_TENANT_ID,
+  isWebsite: isValidWebsiteTenantId,
 });
 
-/**
- * The Better Auth instance. Throws when auth is disabled: there is nothing
- * to hand out.
- */
+/** The Better Auth instance. Throws when auth is disabled: there is nothing to hand out. */
 const getAuth = once<BetterAuthInstance>(() => {
   if (!serverEnv.AUTH_ENABLED) {
     throw new Error('Better Auth is not available while AUTH_ENABLED=false.');
@@ -227,9 +206,7 @@ export const getProfileCommands = once(() => ({
 
 /**
  * Which of `candidates` the signed-in actor holds, for screens that show only
- * what the actor may use (the section tabs). Display only: every use case
- * still authorizes on its own, so a hidden tab is never the protection. An
- * unknown or signed-out actor holds none.
+ * what the actor may use (the section tabs). Display only: every use case still authorizes on its own.
  */
 export async function getHeldPermissions(
   candidates: readonly Permission[],
@@ -243,11 +220,8 @@ export async function getHeldPermissions(
 }
 
 /**
- * The tenant the signed-in actor is working in (a tenant is its website), or
- * `null` when nobody is signed in or the actor stands in no tenant: a platform
- * administrator on a screen with no website open, or someone with no
- * membership. For screens that route by tenant; like `getHeldPermissions` it
- * decides nothing.
+ * The tenant the signed-in actor is working in, or `null` when nobody is signed in or the actor
+ * stands in a reserved scope (`platform` / `unassigned`). Display/routing helper only.
  */
 export async function getCurrentTenantId(): Promise<string | null> {
   const actor = await getCurrentActorProvider().getCurrentActor();
@@ -258,65 +232,51 @@ export async function getCurrentTenantId(): Promise<string | null> {
   return tenantId === PLATFORM_TENANT_ID || tenantId === UNASSIGNED_TENANT_ID ? null : tenantId;
 }
 
-/**
- * Everything user administration is built from. The user directory opens the
- * auth pool only when it is first asked, so building this needs no auth
- * configuration (the screens answer 404 while AUTH_ENABLED=false).
- */
-const getAdministrationDependencies = once(
-  () =>
-    ({
-      bootstrapAdminEmails: new Set(serverEnv.AUTH_PLATFORM_ADMIN_EMAILS),
-      authorization: getAccessControl(),
-      members: getMemberships(),
-      directory: new PgUserDirectory(getPool),
-      invitations: new PrismaInvitationRepository(),
-      tokens: new Sha256TokenGenerator(),
-      mailer: getMailer(),
-      audit: auditLog,
-      clock: systemClock,
-      tenants: new PrismaTenantRepository(),
-    }) satisfies UserAdministrationDependencies,
-);
+const getAdministrationDependencies = once(() => ({
+  bootstrapAdminEmails: new Set(serverEnv.AUTH_PLATFORM_ADMIN_EMAILS),
+  authorization: getAccessControl(),
+  members: getMemberships(),
+  directory: new PgUserDirectory(getPool),
+  invitations: new PrismaInvitationRepository(),
+  tokens: new Sha256TokenGenerator(),
+  mailer: getMailer(),
+  audit: auditLog,
+  clock: systemClock,
+  tenants: new PrismaTenantRepository(),
+}));
 
-/** Shared lazy dependencies, with identity resolved afresh through the request-scoped provider. */
 export const getAuthQueries = once(() => {
   const currentActor = getCurrentActorProvider();
-  const administration = getAdministrationDependencies();
+  const admin = getAdministrationDependencies();
   return {
     getCurrentActor: new GetCurrentActor({ currentActor }),
     getOwnProfile: new GetOwnProfile(getProfileDependencies()),
-    listUsers: new ListUsers(administration),
-    resolveMemberNames: new ResolveMemberNames(administration),
-    listEmployees: new ListEmployees(administration),
-    listInvitations: new ListInvitations(administration),
-    getMemberSummary: new GetMemberSummary(administration),
-    previewInvitation: new PreviewInvitation({
-      ...administration,
-      currentActor,
-    }),
-    listPlatformUsers: new ListPlatformUsers(administration),
-    listManageableWebsites: new ListManageableWebsites(administration),
-    listAccessibleWebsites: new ListAccessibleWebsites(administration),
-    authorizeWebsiteAccess: new AuthorizeWebsiteAccess(administration),
+    listUsers: new ListUsers(admin),
+    resolveMemberNames: new ResolveMemberNames(admin),
+    listEmployees: new ListEmployees(admin),
+    listInvitations: new ListInvitations(admin),
+    getMemberSummary: new GetMemberSummary(admin),
+    previewInvitation: new PreviewInvitation({ ...admin, currentActor }),
+    listPlatformUsers: new ListPlatformUsers(admin),
+    listManageableWebsites: new ListManageableWebsites(admin),
+    listAccessibleWebsites: new ListAccessibleWebsites(admin),
+    authorizeWebsiteAccess: new AuthorizeWebsiteAccess(admin),
   } as const;
 });
 
 /**
- * Access adapter wired to the auth module's queries.
- * Supplies the audit module's access port and member name resolver without the audit module
- * needing a compile-time dependency on auth. Registration constructs no queries and reads no
- * session. The adapter delegates every permission decision to auth; audit owns trail scoping.
+ * Registers auth's access and scoped member-name adapters into the audit module without
+ * introducing a static dependency from audit to auth. Also called explicitly from `runAuthStartup`
+ * so server bootstrap guarantees registration regardless of bundler chunk evaluation order.
  */
-setAuditAccessAdapter(new AuthAuditAccess(getAuthQueries), (memberIds) =>
-  getAuthQueries().resolveMemberNames.execute(memberIds),
-);
+function registerAuditAccess(): void {
+  setAuditAccessAdapter(new AuthAuditAccess(getAuthQueries), (memberIds, scope) =>
+    getAuthQueries().resolveMemberNames.execute(memberIds, scope),
+  );
+}
 
-/**
- * Sign-in, sign-up, sign-out and password reset. Only meaningful while
- * AUTH_ENABLED=true; the pages that host them answer 404 otherwise, and
- * calling this with auth disabled is a programmer error that throws.
- */
+registerAuditAccess();
+
 const getAuthenticationDependencies = once((): AuthenticationDependencies => ({
   authenticator: new BetterAuthAuthenticator({
     api: authenticationApiFrom(getAuth()),
@@ -367,14 +327,12 @@ export const authRouteHandlers = createAuthRouteHandlers({
 const BOOTSTRAP_MAIL_LOCALE: Locale = 'de';
 
 /**
- * Work the server does once when it starts. With sign-up closed, the
- * platform administrators named in `AUTH_PLATFORM_ADMIN_EMAILS` have no way
- * to open an account, so each of them that has none is mailed a link to
- * create one (`InviteBootstrapAdmins`). Needs authentication and a mail
- * provider; without either it says so in the log and does nothing. A failure
- * is logged, never thrown: the application must start with or without it.
+ * Work the server does once when it starts: guarantees audit access wiring and invites configured
+ * bootstrap platform administrators who do not yet have accounts. Failures are logged, never thrown.
  */
 export async function runAuthStartup(): Promise<void> {
+  registerAuditAccess();
+
   const emails = serverEnv.AUTH_PLATFORM_ADMIN_EMAILS;
   if (!serverEnv.AUTH_ENABLED || emails.length === 0) {
     return;

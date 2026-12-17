@@ -1,19 +1,21 @@
-import { createPersistenceFailures, db, dateToInstant } from '@lib/db';
+import { createPersistenceFailures, dateToInstant, db } from '@lib/db';
+import { infrastructureError } from '@lib/errors';
 import type { InfrastructureAppError } from '@lib/errors';
 import { offsetOf, toPage } from '@lib/pagination';
 import type { Page, PageRequest } from '@lib/pagination';
-import { fromThrowableAsync, okAsync } from '@lib/result';
+import { err, fromThrowableAsync, ok, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 import { isDefined } from '@lib/utils';
 
 import { AUTH_ERROR_CODES } from '../../domain/errors/auth-errors';
+import { PLATFORM_ADMIN_ROLE, ROLES } from '../../domain/models/role';
 import { acceptInvitation } from '../transactions/accept-invitation';
 import { insertPendingInvitation } from '../transactions/create-pending-invitation';
 
 import { INVITATION_SELECT, toInvitation } from './invitation-record-mapper';
 
 import type { InvitationId, TenantId } from '../../domain/models/ids';
-import type { Invitation } from '../../domain/models/invitation';
+import type { Invitation, InvitationRole } from '../../domain/models/invitation';
 import type {
   InvitationAcceptance,
   InvitationRepository,
@@ -26,13 +28,14 @@ const failures = createPersistenceFailures({
   subject: 'Invitation',
 });
 
+const KNOWN_INVITATION_ROLES: readonly InvitationRole[] = [...ROLES, PLATFORM_ADMIN_ROLE];
+
 /** @owner-scope builder Created with its tenant, found by a secret token hash, or tagged by the caller. */
 const invitations = () => db.orm.public.Invitation.select(...INVITATION_SELECT);
 
 /**
  * Prisma 8 repository for invitations. Only the hash of an emailed token is
- * ever stored or compared. Acceptance uses one conditional UPDATE, so two requests
- * with the same link cannot both succeed.
+ * ever stored or compared. Acceptance uses one conditional UPDATE inside a lock.
  */
 export class PrismaInvitationRepository implements InvitationRepository {
   accept(
@@ -59,26 +62,11 @@ export class PrismaInvitationRepository implements InvitationRepository {
     ).map((record) => (record === null ? null : toInvitation(record)));
   }
 
-  hasOpenForEmail(
-    tenantId: TenantId,
-    email: string,
-    now: Date,
-  ): AppResultAsync<boolean, InfrastructureAppError> {
-    return fromThrowableAsync(
-      async () =>
-        db.orm.public.Invitation.where({ tenantId, email })
-          .where((invitation) => invitation.acceptedAt.isNull())
-          .where((invitation) => invitation.expiresAt.gt(dateToInstant(now)))
-          .select('id')
-          .first(),
-      failures.infraOnly('hasOpenForEmail'),
-    ).map((record) => record !== null);
-  }
-
   countOpen(tenantId: TenantId, now: Date): AppResultAsync<number, InfrastructureAppError> {
     return fromThrowableAsync(
       async () =>
         db.orm.public.Invitation.where({ tenantId })
+          .where((invitation) => invitation.role.in([...KNOWN_INVITATION_ROLES]))
           .where((invitation) => invitation.acceptedAt.isNull())
           .where((invitation) => invitation.expiresAt.gt(dateToInstant(now)))
           .aggregate((aggregate) => ({ total: aggregate.count() })),
@@ -103,18 +91,33 @@ export class PrismaInvitationRepository implements InvitationRepository {
           : records.where((invitation) => invitation.tenantId.in([...tenantIds]));
       const open = () =>
         scoped
+          .where((invitation) => invitation.role.in([...KNOWN_INVITATION_ROLES]))
           .where((invitation) => invitation.acceptedAt.isNull())
           .where((invitation) => invitation.expiresAt.gt(dateToInstant(now)));
-      const total = await open().aggregate((aggregate) => ({ total: aggregate.count() }));
-      const rows = await open()
-        .select(...INVITATION_SELECT)
-        .orderBy([(invitation) => invitation.createdAt.desc(), (invitation) => invitation.id.asc()])
-        .limit(page.pageSize)
-        .offset(offsetOf(page))
-        .all();
-      return { rows, total: total.total };
-    }, failures.infraOnly('listOpen')).map(({ rows, total }) =>
-      toPage(rows.map(toInvitation).filter(isDefined), total, page),
+
+      const [counted, rows] = await Promise.all([
+        open().aggregate((aggregate) => ({ total: aggregate.count() })),
+        open()
+          .select(...INVITATION_SELECT)
+          .orderBy([
+            (invitation) => invitation.createdAt.desc(),
+            (invitation) => invitation.id.asc(),
+          ])
+          .limit(page.pageSize)
+          .offset(offsetOf(page))
+          .all(),
+      ]);
+      const items = rows.map(toInvitation).filter(isDefined);
+      return { items, total: counted.total, isMapped: items.length === rows.length };
+    }, failures.infraOnly('listOpen')).andThen(({ items, total, isMapped }) =>
+      isMapped
+        ? ok(toPage(items, total, page))
+        : err(
+            infrastructureError(
+              AUTH_ERROR_CODES.invitationFailed,
+              'An invitation matched the query but could not be mapped.',
+            ),
+          ),
     );
   }
 

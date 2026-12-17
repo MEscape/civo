@@ -10,7 +10,12 @@ import type {
   InvitationRepository,
   NewInvitation,
 } from '@modules/auth/domain/ports/invitation.repository';
-import type { MembershipRepository } from '@modules/auth/domain/ports/membership.repository';
+import type {
+  MembershipRepository,
+  MembershipWriteOutcome,
+  PlatformGrantOutcome,
+  PlatformRevokeOutcome,
+} from '@modules/auth/domain/ports/membership.repository';
 import type { UserDirectory } from '@modules/auth/domain/ports/user-directory.port';
 
 import { infrastructureError } from '@lib/errors';
@@ -19,7 +24,9 @@ import { errAsync, okAsync } from '@lib/result';
 
 import { clientAt, createTestRateLimiter } from '../../../../support/rate-limiting';
 
-const TENANT = toTenantId('default');
+export const DEFAULT_TENANT_ID = toTenantId('00000000-0000-4000-8000-000000000010');
+export const OTHER_TENANT_ID = toTenantId('00000000-0000-4000-8000-000000000020');
+const TENANT = DEFAULT_TENANT_ID;
 const ADMIN = toActorId('admin-1');
 const NOW = new Date('2026-10-11T10:00:00Z');
 
@@ -47,7 +54,7 @@ export function administrationWorld(options: { readonly actorRoles?: readonly Ro
   const platformAdmins = new Set<ActorId>(actorRoles.includes('platform_admin') ? [ADMIN] : []);
   const session: { actorId: ActorId | null } = { actorId: null };
   const unverifiedEmails = new Set<string>();
-  const websites = new Set<string>([TENANT, 'other-site']);
+  const websites = new Set<string>([TENANT, OTHER_TENANT_ID]);
   const faults = {
     mail: false,
     signUp: false,
@@ -70,27 +77,36 @@ export function administrationWorld(options: { readonly actorRoles?: readonly Ro
     requireOnResource: () => errAsync(permissionDenied()),
   };
 
-  function replaceKeepingAdministrator(id: ActorId, next: readonly TenantRole[]): boolean {
+  function replaceKeepingAdministrator(
+    id: ActorId,
+    next: readonly TenantRole[],
+  ): MembershipWriteOutcome {
     const administrators = [...roles.values()].filter((held) => held.includes('admin')).length;
     const isLastAdministrator = roles.get(id)?.includes('admin') === true && administrators <= 1;
     if (isLastAdministrator && !next.includes('admin')) {
-      return false;
+      return 'last_admin';
     }
     if (next.length === 0) {
       roles.delete(id);
     } else {
       roles.set(id, [...next]);
     }
-    return true;
+    return 'updated';
   }
 
   const members: MembershipRepository = {
     isPlatformAdmin: (id) => okAsync(platformAdmins.has(id)),
     grantPlatformAdmin: (id) => {
+      const outcome: PlatformGrantOutcome = platformAdmins.has(id) ? 'already_admin' : 'granted';
       platformAdmins.add(id);
-      return okAsync(true);
+      return okAsync(outcome);
     },
-    revokePlatformAdmin: () => okAsync(true),
+    revokePlatformAdmin: (subjectId) => {
+      const outcome: PlatformRevokeOutcome = platformAdmins.delete(subjectId)
+        ? 'revoked'
+        : 'not_admin';
+      return okAsync(outcome);
+    },
     listPlatformAdmins: () => okAsync({ ids: [], isTruncated: false }),
     findTenantIdsWithRoles: (id, wanted) =>
       okAsync({
@@ -133,22 +149,11 @@ export function administrationWorld(options: { readonly actorRoles?: readonly Ro
         tenantId === TENANT ? (roles.get(id) ?? []) : (foreignRoles.get(`${tenantId}:${id}`) ?? []),
       ),
     listMembers: () => okAsync({ members: new Map(roles), isTruncated: false }),
-    grantRole: (id, tenantId, role) => {
-      if (faults.grant) {
-        return failed('auth.grant_failed');
-      }
-      if (tenantId === TENANT) {
-        roles.set(id, [...new Set([...(roles.get(id) ?? []), role])]);
-      } else {
-        const key = `${tenantId}:${id}`;
-        foreignRoles.set(key, [...new Set([...(foreignRoles.get(key) ?? []), role])]);
-      }
-      return okAsync(undefined);
-    },
     // The real repository does this count and the write in one locked transaction.
     replaceRolesKeepingAdministrator: (id: ActorId, _t: unknown, input) =>
       okAsync(replaceKeepingAdministrator(id, input.roles)),
     removeMemberKeepingAdministrator: (id: ActorId) => okAsync(replaceKeepingAdministrator(id, [])),
+    findMembersAmong: (actorIds) => okAsync(actorIds.filter((id) => roles.has(id))),
   };
 
   const hashed = (token: string) => `hash:${token}`;
@@ -211,16 +216,6 @@ export function administrationWorld(options: { readonly actorRoles?: readonly Ro
   }
 
   const repository: InvitationRepository = {
-    hasOpenForEmail: (tenantId, email, now) =>
-      okAsync(
-        [...invitations.values()].some(
-          (entry) =>
-            entry.tenantId === tenantId &&
-            entry.email === email &&
-            entry.acceptedAt === null &&
-            entry.expiresAt > now,
-        ),
-      ),
     createPending: (draft, now) => {
       const pending = [...invitations.values()].some(
         (entry) =>
@@ -315,6 +310,22 @@ export function administrationWorld(options: { readonly actorRoles?: readonly Ro
           ? null
           : { id, email, name: 'N', emailVerified: !unverifiedEmails.has(email), createdAt: NOW },
       );
+    },
+    findByEmails: (emails: readonly string[]) => {
+      if (faults.directory) {
+        return failed('auth.directory_failed');
+      }
+      const normalized = new Set(emails.map((email) => email.toLowerCase()));
+      const found = [...accounts.entries()]
+        .filter(([email]) => normalized.has(email.toLowerCase()))
+        .map(([email, id]) => ({
+          id,
+          email,
+          name: 'N',
+          emailVerified: !unverifiedEmails.has(email),
+          createdAt: NOW,
+        }));
+      return okAsync(found);
     },
   };
 

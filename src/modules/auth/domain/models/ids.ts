@@ -1,7 +1,9 @@
 import { createIdParser } from '@lib/result';
 import type { Brand } from '@lib/utils';
 
-import { userNotFound } from '../errors/auth-errors';
+import { AUTH_VALIDATION_CODES, authValidationFailed, userNotFound } from '../errors/auth-errors';
+
+import { CREDENTIAL_LIMITS } from './credentials';
 
 /** Opaque identity of an authenticated user. Never a Better Auth type. */
 export type ActorId = Brand<string, 'ActorId'>;
@@ -11,6 +13,24 @@ export type TenantId = Brand<string, 'TenantId'>;
 
 /** Opaque identity of an invitation. */
 export type InvitationId = Brand<string, 'InvitationId'>;
+
+const ASCII_SPACE_CODE = 0x20;
+const ASCII_DEL_CODE = 0x7f;
+
+function hasDisallowedIdChar(raw: string): boolean {
+  for (let index = 0; index < raw.length; index += 1) {
+    const code = raw.charCodeAt(index);
+    if (code <= ASCII_SPACE_CODE || code === ASCII_DEL_CODE) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Rejects empty, oversized, whitespace, and control-character identifiers. */
+export function isValidOpaqueId(raw: string): boolean {
+  return raw.length > 0 && raw.length <= CREDENTIAL_LIMITS.idMax && !hasDisallowedIdChar(raw);
+}
 
 /**
  * Brands an id the authentication provider has already verified. Only
@@ -35,18 +55,16 @@ export function toInvitationId(raw: string): InvitationId {
   return raw as InvitationId; // Brand constructor: the cast is only permitted here.
 }
 
-const ACTOR_ID_MAX_LENGTH = 128;
-
 /** Brands an actor id that arrived from a request, after checking its shape. */
 export const parseActorId = createIdParser({
-  isValid: (raw: string) => raw.length > 0 && raw.length <= ACTOR_ID_MAX_LENGTH,
+  isValid: isValidOpaqueId,
   brand: toActorId,
   mapError: () => userNotFound(),
 });
 
-/** Brands an invitation id that arrived from a request, after checking its shape. Unknown shapes simply match nothing. */
+/** Brands an invitation id that arrived from a request, after checking its shape. */
 export const parseInvitationId = createIdParser({
-  isValid: (raw: string) => raw.length > 0 && raw.length <= ACTOR_ID_MAX_LENGTH,
+  isValid: isValidOpaqueId,
   brand: toInvitationId,
-  mapError: () => userNotFound(),
+  mapError: () => authValidationFailed({ invitationId: [AUTH_VALIDATION_CODES.tokenInvalid] }),
 });

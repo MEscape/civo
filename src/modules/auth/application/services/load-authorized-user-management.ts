@@ -9,15 +9,17 @@ import { PLATFORM_TENANT_ID, parseTenantHint } from '../../domain/models/tenant'
 import { MAX_WEBSITE_OPTIONS } from '../auth-limits';
 
 import type { Actor } from '../../domain/models/actor';
+import type { DenialReason } from '../../domain/models/authorize';
 import type { TenantId } from '../../domain/models/ids';
 import type { Permission } from '../../domain/models/permission';
 import type { Role } from '../../domain/models/role';
+import type { SecurityAuditLog } from '../../domain/ports/security-audit-log.port';
 import type { TenantRepository } from '../../domain/ports/tenant.repository';
 import type { UserAdministrationDependencies } from '../auth-dependencies';
 import type { AuthorizationError } from '../authorization-service';
 import type { WebsiteOptions } from '../contracts/user-views';
 
-type Dependencies = Pick<UserAdministrationDependencies, 'authorization' | 'members'>;
+type Dependencies = Pick<UserAdministrationDependencies, 'authorization' | 'members' | 'audit'>;
 
 /** What every loader and scope query of user administration can fail with. */
 export type ScopeError = AuthorizationError | InfrastructureAppError | ValidationAppError;
@@ -40,6 +42,32 @@ export interface AuthorizedScope {
   readonly tenantId: TenantId;
 }
 
+/**
+ * Records a website-scoped authorization denial in the security audit log and returns the single
+ * client-safe `permissionDenied` error. Logs against `actor.tenantId` so a forged or non-existent
+ * target website id never enters the durable audit trail, while distinguishing cross-tenant probes.
+ */
+export function recordPermissionDenial({
+  audit,
+  actor,
+  permission,
+  reason = 'permission_missing',
+}: {
+  readonly audit: SecurityAuditLog;
+  readonly actor: Actor;
+  readonly permission: Permission;
+  readonly reason?: DenialReason;
+}): ForbiddenAppError {
+  audit.record({
+    type: 'authorization.denied',
+    actorId: actor.id,
+    tenantId: actor.tenantId,
+    permission,
+    reason,
+  });
+  return permissionDenied();
+}
+
 /** The one place that answers "is this actor the platform's administrator" for scoping decisions. */
 export function hasPlatformAuthority(actor: Actor): boolean {
   return actorHasPermission(actor, 'platform.admin.manage');
@@ -54,29 +82,22 @@ export function loadAuthorizedPlatform(
     .map((actor) => ({ actor, tenantId: PLATFORM_TENANT_ID }));
 }
 
-/**
- * The websites where the actor holds `permission`, from the actor's own memberships and the role
- * table, never from a request. Holding it nowhere is a denial.
- */
 function findAuthorizedTenantIds(
-  deps: Pick<Dependencies, 'members'>,
+  deps: Pick<Dependencies, 'members' | 'audit'>,
   actor: Actor,
   permission: Permission,
 ): AppResultAsync<TenantReach, ScopeError> {
   return deps.members
     .findTenantIdsWithRoles(actor.id, rolesWithPermission(permission), MAX_WEBSITE_OPTIONS)
     .andThen(({ tenantIds, isTruncated }): AppResultAsync<TenantReach, ScopeError> =>
-      tenantIds.length === 0 ? errAsync(permissionDenied()) : okAsync({ tenantIds, isTruncated }),
+      tenantIds.length === 0
+        ? errAsync(recordPermissionDenial({ audit: deps.audit, actor, permission }))
+        : okAsync({ tenantIds, isTruncated }),
     );
 }
 
-/**
- * The single answer to "which websites does this actor reach through `permission`": platform
- * authority that holds it reaches every website (`tenantIds: null`); everyone else reaches the
- * websites their own memberships grant it in, and is denied when there are none.
- */
 export function resolveTenantReach(
-  deps: Pick<Dependencies, 'members'>,
+  deps: Pick<Dependencies, 'members' | 'audit'>,
   actor: Actor,
   permission: Permission,
 ): AppResultAsync<TenantReach, ScopeError> {
@@ -86,7 +107,6 @@ export function resolveTenantReach(
   return findAuthorizedTenantIds(deps, actor, permission);
 }
 
-/** The public names of the websites a reach lists; truncated when the reach or the name lookup was. */
 export function nameReachedWebsites(
   tenants: TenantRepository,
   { tenantIds, isTruncated }: TenantReach,
@@ -97,22 +117,34 @@ export function nameReachedWebsites(
   }));
 }
 
-/** The website a request names, provided it lies within `tenantIds` (`null`: every website). */
 export function selectWebsiteInScope(
   tenantIds: readonly TenantId[] | null,
   rawTenantId: string,
+  denial?: {
+    readonly audit: SecurityAuditLog;
+    readonly actor: Actor;
+    readonly permission: Permission;
+  },
 ): AppResult<TenantId, ValidationAppError | ForbiddenAppError> {
   const selected = parseTenantHint(rawTenantId);
   if (selected === null) {
     return err(tenantInvalid());
   }
   if (tenantIds !== null && !tenantIds.includes(selected)) {
-    return err(permissionDenied());
+    return err(
+      denial === undefined
+        ? permissionDenied()
+        : recordPermissionDenial({
+            audit: denial.audit,
+            actor: denial.actor,
+            permission: denial.permission,
+            reason: selected !== denial.actor.tenantId ? 'tenant_mismatch' : 'permission_missing',
+          }),
+    );
   }
   return ok(selected);
 }
 
-/** Resolve every managed website from the acting person's own memberships, never the subject's. */
 export function loadAuthorizedUserManagementScope(
   deps: Dependencies,
 ): AppResultAsync<UserManagementScope, ScopeError> {
@@ -123,7 +155,6 @@ export function loadAuthorizedUserManagementScope(
     );
 }
 
-/** Platform authority carries its own roles into every website; anyone else holds what their membership there grants. */
 function rolesInWebsite(
   deps: Pick<Dependencies, 'members'>,
   actor: Actor,
@@ -134,7 +165,6 @@ function rolesInWebsite(
     : deps.members.findRoles(actor.id, tenantId);
 }
 
-/** Resolve an actor in the requested website before applying that website's permission vocabulary. */
 export function loadAuthorizedWebsite(
   deps: Dependencies,
   options: { readonly permission: Permission; readonly tenantId?: string | undefined },
@@ -148,14 +178,25 @@ export function loadAuthorizedWebsite(
       }
       return rolesInWebsite(deps, actor, tenantId).andThen((roles) => {
         const actorInWebsite = { ...actor, tenantId, roles };
-        return actorHasPermission(actorInWebsite, options.permission)
-          ? okAsync({ actor: actorInWebsite, tenantId })
-          : errAsync(permissionDenied());
+        if (actorHasPermission(actorInWebsite, options.permission)) {
+          return okAsync({ actor: actorInWebsite, tenantId });
+        }
+        const reason: DenialReason =
+          tenantId !== actor.tenantId && roles.length === 0
+            ? 'tenant_mismatch'
+            : 'permission_missing';
+        return errAsync(
+          recordPermissionDenial({
+            audit: deps.audit,
+            actor,
+            permission: options.permission,
+            reason,
+          }),
+        );
       });
     });
 }
 
-/** Authorize an explicit mutation target independently of the currently viewed website. */
 export function loadAuthorizedManagedWebsite(
   deps: Dependencies,
   rawTenantId?: string,

@@ -3,13 +3,12 @@ import { logger } from '@lib/logger';
 import { errAsync, fromThrowableAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
-import { providerFailed, unauthenticated } from '../../domain/errors/auth-errors';
+import { AUTH_ERROR_CODES, providerFailed, unauthenticated } from '../../domain/errors/auth-errors';
 
 import type { ActorId } from '../../domain/models/ids';
 import type { AuthenticatorError } from '../../domain/ports/authenticator.port';
 import type { OwnProfile, ProfileAccount } from '../../domain/ports/profile-account.port';
 
-/** The two provider calls this adapter needs, without the provider's HTTP response overloads. */
 interface ProfileApi {
   getSession(input: { readonly headers: Headers }): Promise<{
     readonly user: Omit<OwnProfile, 'image'> & {
@@ -23,8 +22,10 @@ interface ProfileApi {
   }): Promise<unknown>;
 }
 
+const profileLogger = logger.withContext({ module: 'auth.profile' });
+
 function profileProviderFailed(cause: unknown): InfrastructureAppError {
-  logger.error('auth.profile_provider_failed', { code: 'auth.provider_failed' });
+  profileLogger.error('auth.profile_provider_failed', { code: AUTH_ERROR_CODES.providerFailed });
   return providerFailed(cause);
 }
 

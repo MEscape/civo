@@ -2,11 +2,12 @@
 
 import { useRef, useState, useTransition } from 'react';
 
+import { AUTH_ERROR_CODES } from '../../application/contracts/auth-constraints';
 import { revokeInvitationAction } from '../actions/revoke-invitation-action';
 
 /**
- * Withdrawing an invitation behind a question. The action refreshes the lists, so a withdrawn
- * invitation simply leaves them; a refusal stays beside the row.
+ * Withdrawing an invitation behind a confirmation dialog. Closes the dialog on both failure and
+ * unexpected rejection so the inline row error is immediately visible.
  */
 export function useRevokeInvitation(invitationId: string, tenantId: string | undefined) {
   const [isAsking, setIsAsking] = useState(false);
@@ -37,8 +38,10 @@ export function useRevokeInvitation(invitationId: string, tenantId: string | und
         if (!result.ok) {
           setErrorCode(result.error.code);
         }
-        setIsAsking(false);
+      } catch {
+        setErrorCode(AUTH_ERROR_CODES.invitationFailed);
       } finally {
+        setIsAsking(false);
         submitting.current = false;
       }
     });

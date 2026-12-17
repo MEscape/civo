@@ -113,6 +113,7 @@ describe('the ways data is reached without a pinned tenant', () => {
       'auth/prisma-invitation.repository.ts :: platform',
       'auth/prisma-tenant.repository.ts :: platform',
       'auth/prisma-membership.repository.ts :: platform',
+      'auth/prisma-membership.repository.ts :: platform',
       // Retention removes what is past its time in every website.
       'booking/prisma-booking-retention.repository.ts :: platform',
       // Bound to the signed-in person, not to a tenant.

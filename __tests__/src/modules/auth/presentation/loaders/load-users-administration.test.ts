@@ -10,9 +10,12 @@ import { okAsync } from '@lib/result';
 
 vi.mock('@i18n/server', () => ({ getTranslations: async () => () => '' }));
 
+const SITE_ONE = '00000000-0000-4000-8000-000000000001';
+const SITE_OTHER = '00000000-0000-4000-8000-000000000002';
+
 const WEBSITE: UsersScope = {
   kind: 'website',
-  websiteId: 'one',
+  websiteId: SITE_ONE,
   globalUsersHref: '/websites/users',
 };
 const GLOBAL: UsersScope = { kind: 'global', websiteUsersHref: (id) => `/websites/${id}/users` };
@@ -33,12 +36,12 @@ function readers() {
     okAsync({ ...toPage([], 45, page), isTruncated: false }),
   );
   const listManageableWebsites = vi.fn(() =>
-    okAsync({ websites: [{ id: toTenantId('one'), name: 'One' }], isTruncated: false }),
+    okAsync({ websites: [{ id: toTenantId(SITE_ONE), name: 'One' }], isTruncated: false }),
   );
   listUsers.mockImplementation(() =>
     okAsync({
       users: toPage([{ ...PERSON, roles: ['viewer'] }], 100, { page: 3, pageSize: 25 }),
-      tenantId: 'one',
+      tenantId: SITE_ONE,
       websiteName: 'One',
       selfId: 'actor',
       canManage: true,
@@ -47,14 +50,14 @@ function readers() {
   );
   listPlatformUsers.mockImplementation(() =>
     okAsync({
-      users: toPage([{ ...PERSON, memberships: [{ tenantId: 'one', roles: ['viewer'] }] }], 75, {
+      users: toPage([{ ...PERSON, memberships: [{ tenantId: SITE_ONE, roles: ['viewer'] }] }], 75, {
         page: 2,
         pageSize: 25,
       }),
       selfId: 'actor',
       isTruncated: false,
       canManagePlatform: false,
-      manageableTenantIds: ['one'],
+      manageableTenantIds: [SITE_ONE],
     }),
   );
   return {
@@ -92,16 +95,16 @@ describe('user administration inside one website', () => {
       },
     });
     expect(world.listUsers).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: 'one', text: 'ada', role: 'viewer' }),
+      expect.objectContaining({ tenantId: SITE_ONE, text: 'ada', role: 'viewer' }),
     );
     expect(world.listInvitations).toHaveBeenCalledWith(expect.anything(), {
       kind: 'website',
-      tenantId: 'one',
+      tenantId: SITE_ONE,
     });
     expect(world.listPlatformUsers).not.toHaveBeenCalled();
-    expect(view.users.items[0]?.memberships).toEqual([{ tenantId: 'one', roles: ['viewer'] }]);
-    expect(view.websites).toEqual([{ id: 'one', name: 'One' }]);
-    expect(view.manageableTenantIds).toEqual(['one']);
+    expect(view.users.items[0]?.memberships).toEqual([{ tenantId: SITE_ONE, roles: ['viewer'] }]);
+    expect(view.websites).toEqual([{ id: SITE_ONE, name: 'One' }]);
+    expect(view.manageableTenantIds).toEqual([SITE_ONE]);
     expect(view.canManagePlatform).toBe(false);
     expect(view.invitations.total).toBe(45);
     expect(view.invitations.pageCount).toBe(3);
@@ -123,7 +126,7 @@ describe('user administration inside one website', () => {
     world.listUsers.mockImplementation(() =>
       okAsync({
         users: toPage([], 0, { page: 1, pageSize: 25 }),
-        tenantId: 'one',
+        tenantId: SITE_ONE,
         websiteName: 'One',
         selfId: 'actor',
         canManage: false,
@@ -147,12 +150,12 @@ describe('user administration inside one website', () => {
       pathname: '/websites/one/users',
       scope: WEBSITE,
       queries: world.queries,
-      searchParams: { website: 'other' },
+      searchParams: { website: SITE_OTHER },
     });
     expect(view.websiteId).toBeNull();
     expect(world.listInvitations).toHaveBeenCalledWith(expect.anything(), {
       kind: 'website',
-      tenantId: 'one',
+      tenantId: SITE_ONE,
     });
     expect(world.listManageableWebsites).not.toHaveBeenCalled();
   });
@@ -184,25 +187,25 @@ describe('user administration across websites', () => {
       pathname: '/users',
       scope: GLOBAL,
       queries: world.queries,
-      searchParams: { website: 'one', role: 'platform_admin', page: '2', invitationsPage: '3' },
+      searchParams: { website: SITE_ONE, role: 'platform_admin', page: '2', invitationsPage: '3' },
     });
     expect(world.listPlatformUsers).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: 'one', role: null, onlyPlatformAdmins: true }),
+      expect.objectContaining({ tenantId: SITE_ONE, role: null, onlyPlatformAdmins: true }),
     );
     expect(world.listInvitations).toHaveBeenCalledWith(
       { page: 3, pageSize: 20 },
-      { kind: 'global', tenantId: 'one' },
+      { kind: 'global', tenantId: SITE_ONE },
     );
     expect(world.listUsers).not.toHaveBeenCalled();
     const nextUsers = new URL(view.hrefFor(3), 'https://example.org');
     const nextInvitations = new URL(view.invitationsHrefFor(2), 'https://example.org');
     expect(nextUsers.searchParams.get('invitationsPage')).toBe('3');
-    expect(nextUsers.searchParams.get('website')).toBe('one');
+    expect(nextUsers.searchParams.get('website')).toBe(SITE_ONE);
     expect(nextInvitations.searchParams.get('page')).toBe('2');
     expect(nextInvitations.searchParams.get('role')).toBe('platform_admin');
     expect(view.canManagePlatform).toBe(false);
     expect(view.canManage).toBe(true);
-    expect(view.websites).toEqual([{ id: 'one', name: 'One' }]);
+    expect(view.websites).toEqual([{ id: SITE_ONE, name: 'One' }]);
   });
 
   it('treats the all-websites filter as authorized global scope', async () => {
@@ -223,7 +226,7 @@ describe('user administration across websites', () => {
   it('reports a truncated website list or invitation scope', async () => {
     const world = readers();
     world.queries.listManageableWebsites.execute.mockImplementation(() =>
-      okAsync({ websites: [{ id: toTenantId('one'), name: 'One' }], isTruncated: true }),
+      okAsync({ websites: [{ id: toTenantId(SITE_ONE), name: 'One' }], isTruncated: true }),
     );
     const view = await loadUsersAdministration({
       locale: 'en',

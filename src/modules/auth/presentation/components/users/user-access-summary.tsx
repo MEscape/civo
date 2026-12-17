@@ -16,19 +16,14 @@ export function hasAccessDetails(user: PlatformUserView, isGlobal: boolean): boo
   );
 }
 
-/**
- * One line, so a row stays as tall as its neighbours: the website (across websites only), the first
- * roles and how many more there are, counting the other websites. Everything else is behind the
- * row's details, which open across the whole table.
- */
 export function UserAccessSummary({
   user,
-  websites,
+  websiteNames,
   isGlobal,
   t,
 }: {
   readonly user: PlatformUserView;
-  readonly websites: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+  readonly websiteNames: ReadonlyMap<string, string>;
   readonly isGlobal: boolean;
   readonly t: AuthTranslator;
 }) {
@@ -37,14 +32,12 @@ export function UserAccessSummary({
     return <span className="text-sm text-copy-muted">{t('users.table.noWebsiteAccess')}</span>;
   }
   const shown = first.roles.slice(0, summaryLimitOf(isGlobal));
-  // What the line leaves out: roles beyond the first two, and every other website. One count, one
-  // button; the row's details name them all.
   const more = first.roles.length - shown.length + (isGlobal ? user.memberships.length - 1 : 0);
   return (
     <div className="flex flex-wrap items-center gap-1">
       {isGlobal && (
         <span className="mr-1 max-w-full truncate text-sm font-medium">
-          {websites.find(({ id }) => id === first.tenantId)?.name ?? first.tenantId}
+          {websiteNames.get(first.tenantId) ?? first.tenantId}
         </span>
       )}
       {shown.map((role) => (

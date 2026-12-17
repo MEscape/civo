@@ -4,28 +4,29 @@ import { RETURN_PATH_MAX_LENGTH } from '../navigation/return-path';
 
 import { tokenSchema } from './auth-fields-schema';
 
-/**
- * Search parameters are untrusted and may be repeated (`?a=1&a=2` arrives
- * as an array), so each page parses them instead of casting (validation.md).
- */
+/** Invitation tokens are issued by `Sha256TokenGenerator` as base64url; reset tokens are opaque Better Auth tokens. */
+const INVITATION_TOKEN_PATTERN = /^[A-Za-z0-9_-]+$/;
+const optionalResetToken = tokenSchema.optional().catch(undefined);
+const optionalInvitationToken = tokenSchema
+  .regex(INVITATION_TOKEN_PATTERN)
+  .optional()
+  .catch(undefined);
+
 const returnToSchema = z.object({
   returnTo: z.string().max(RETURN_PATH_MAX_LENGTH).optional().catch(undefined),
 });
 
 const resetTokenSchema = z.object({
-  token: tokenSchema.optional().catch(undefined),
+  token: optionalResetToken,
 });
 
 const invitationTokenSchema = z.object({
-  token: tokenSchema.optional().catch(undefined),
+  token: optionalInvitationToken,
 });
 
 const verificationSchema = z.object({
   error: z.string().optional().catch(undefined),
-  token: tokenSchema
-    .regex(/^[A-Za-z0-9_-]+$/)
-    .optional()
-    .catch(undefined),
+  token: optionalInvitationToken,
 });
 
 export function parseSignInPageParams(raw: unknown): {

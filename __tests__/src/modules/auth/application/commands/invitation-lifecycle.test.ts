@@ -5,7 +5,11 @@ import { InviteUser } from '@modules/auth/application/commands/invite-user';
 import { AUTH_RATE_LIMITS } from '@modules/auth/application/rate-limits';
 import { toActorId, toTenantId } from '@modules/auth/domain/models/ids';
 
-import { administrationWorld as world } from '../support/administration-world';
+import {
+  DEFAULT_TENANT_ID,
+  OTHER_TENANT_ID,
+  administrationWorld as world,
+} from '../support/administration-world';
 
 describe('inviting and accepting', () => {
   it('emails a single-use link to a new address and stores only its hash', async () => {
@@ -130,17 +134,17 @@ describe('invitation scope and platform administration', () => {
     const current = world({ actorRoles: ['platform_admin'] });
     const result = await new InviteUser(current.deps).execute({
       email: 'new@example.org',
-      scope: { kind: 'website', role: 'editor', tenantId: 'other-site' },
+      scope: { kind: 'website', role: 'editor', tenantId: OTHER_TENANT_ID },
       locale: 'en',
     });
     expect(result.isOk()).toBe(true);
     expect([...current.invitations.values()]).toMatchObject([
-      { tenantId: 'other-site', role: 'editor' },
+      { tenantId: OTHER_TENANT_ID, role: 'editor' },
     ]);
     expect((await current.accept.execute(ACCEPT)).isOk()).toBe(true);
     current.authenticate('new@example.org');
     expect((await current.accept.execute({ token: ACCEPT.token })).isOk()).toBe(true);
-    expect(current.foreignRoles.get('other-site:new-1')).toEqual(['editor']);
+    expect(current.foreignRoles.get(`${OTHER_TENANT_ID}:new-1`)).toEqual(['editor']);
     expect(current.roles.has(toActorId('new-1'))).toBe(false);
   });
 
@@ -161,7 +165,7 @@ describe('invitation scope and platform administration', () => {
     const current = world({ actorRoles: ['platform_admin'] });
     const result = await new InviteUser(current.deps).execute({
       email: 'known@example.org',
-      scope: { kind: 'website', role: 'employee', tenantId: 'other-site' },
+      scope: { kind: 'website', role: 'employee', tenantId: OTHER_TENANT_ID },
       locale: 'en',
     });
     expect(result.isOk()).toBe(true);
@@ -173,7 +177,7 @@ describe('invitation scope and platform administration', () => {
     current.faults.tenant = true;
     const result = await new InviteUser(current.deps).execute({
       email: 'new@example.org',
-      scope: { kind: 'website', role: 'admin', tenantId: 'other-site' },
+      scope: { kind: 'website', role: 'admin', tenantId: OTHER_TENANT_ID },
       locale: 'en',
     });
     expect(result._unsafeUnwrapErr().code).toBe('auth.permission_denied');
@@ -185,7 +189,7 @@ describe('invitation scope and platform administration', () => {
     const current = world();
     const result = await new InviteUser(current.deps).execute({
       email: 'new@example.org',
-      scope: { kind: 'website', role: 'viewer', tenantId: 'default' },
+      scope: { kind: 'website', role: 'viewer', tenantId: DEFAULT_TENANT_ID },
       locale: 'en',
     });
     expect(result.isOk()).toBe(true);
@@ -195,7 +199,7 @@ describe('invitation scope and platform administration', () => {
     const current = world({ actorRoles: ['platform_admin'] });
     const result = await new InviteUser(current.deps).execute({
       email: 'new@example.org',
-      scope: { kind: 'website', role: 'platform_admin', tenantId: 'other-site' },
+      scope: { kind: 'website', role: 'platform_admin', tenantId: OTHER_TENANT_ID },
       locale: 'en',
     });
     expect(result._unsafeUnwrapErr().kind).toBe('validation');
@@ -334,8 +338,8 @@ describe('acceptance failure and retry guarantees', () => {
     await current.accept.execute({ token: 'token-1' });
 
     expect(current.auditEvents).toMatchObject([
-      { type: 'invitation.created', tenantId: 'default', role: 'viewer' },
-      { type: 'invitation.accepted', tenantId: 'default', role: 'viewer' },
+      { type: 'invitation.created', tenantId: DEFAULT_TENANT_ID, role: 'viewer' },
+      { type: 'invitation.accepted', tenantId: DEFAULT_TENANT_ID, role: 'viewer' },
     ]);
     expect(JSON.stringify(current.auditEvents)).not.toMatch(/@|token-1/);
   });

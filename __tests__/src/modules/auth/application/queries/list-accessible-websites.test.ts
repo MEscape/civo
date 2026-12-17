@@ -9,6 +9,10 @@ import type { Role } from '@modules/auth/domain/models/role';
 
 import { errAsync, okAsync } from '@lib/result';
 
+const SITE_1 = '00000000-0000-4000-8000-000000000001';
+const SITE_2 = '00000000-0000-4000-8000-000000000002';
+const SITE_FORBIDDEN = '00000000-0000-4000-8000-000000000099';
+
 describe('ListAccessibleWebsites and AuthorizeWebsiteAccess', () => {
   it('returns isPlatform true and all websites for platform admin', async () => {
     const actor = {
@@ -20,7 +24,7 @@ describe('ListAccessibleWebsites and AuthorizeWebsiteAccess', () => {
       authorization: {
         requireActor: () => okAsync(actor),
         requireInTenant: (permission: Parameters<typeof decide>[1], tenantId?: string) =>
-          decide({ ...actor, tenantId: toTenantId(tenantId ?? 'default') }, permission).isAllowed
+          decide({ ...actor, tenantId: toTenantId(tenantId ?? SITE_1) }, permission).isAllowed
             ? okAsync(actor)
             : errAsync(permissionDenied()),
         requireOnResource: () => errAsync(permissionDenied()),
@@ -29,8 +33,8 @@ describe('ListAccessibleWebsites and AuthorizeWebsiteAccess', () => {
         listNames: () =>
           okAsync({
             websites: [
-              { id: 'site-1', name: 'Site 1' },
-              { id: 'site-2', name: 'Site 2' },
+              { id: SITE_1, name: 'Site 1' },
+              { id: SITE_2, name: 'Site 2' },
             ],
             isTruncated: false,
           }),
@@ -53,14 +57,14 @@ describe('ListAccessibleWebsites and AuthorizeWebsiteAccess', () => {
   it('returns isPlatform false and only authorized websites for website admin', async () => {
     const actor = {
       id: toActorId('mgr-1'),
-      tenantId: toTenantId('site-1'),
+      tenantId: toTenantId(SITE_1),
       roles: ['admin' as Role],
     };
     const deps = {
       authorization: {
         requireActor: () => okAsync(actor),
         requireInTenant: (permission: Parameters<typeof decide>[1], tenantId?: string) =>
-          decide({ ...actor, tenantId: toTenantId(tenantId ?? 'default') }, permission).isAllowed
+          decide({ ...actor, tenantId: toTenantId(tenantId ?? SITE_1) }, permission).isAllowed
             ? okAsync(actor)
             : errAsync(permissionDenied()),
         requireOnResource: () => errAsync(permissionDenied()),
@@ -75,7 +79,7 @@ describe('ListAccessibleWebsites and AuthorizeWebsiteAccess', () => {
       members: {
         findTenantIdsWithRoles: () =>
           okAsync({
-            tenantIds: ['site-1', 'site-2'],
+            tenantIds: [SITE_1, SITE_2],
             isTruncated: false,
           }),
       },
@@ -88,30 +92,31 @@ describe('ListAccessibleWebsites and AuthorizeWebsiteAccess', () => {
     const value = result._unsafeUnwrap();
     expect(value.isPlatform).toBe(false);
     expect(value.websites).toHaveLength(2);
-    expect(value.websites.map((w) => w.id)).toEqual(['site-1', 'site-2']);
+    expect(value.websites.map((w) => w.id)).toEqual([SITE_1, SITE_2]);
   });
 
   it('authorizes website access when user has permission in tenant', async () => {
     const actor = {
       id: toActorId('user-1'),
-      tenantId: toTenantId('site-1'),
+      tenantId: toTenantId(SITE_1),
       roles: ['admin' as Role],
     };
     const deps = {
       authorization: {
         requireActor: () => okAsync(actor),
         requireInTenant: (_permission: Parameters<typeof decide>[1], tenantId?: string) =>
-          tenantId === 'site-1' ? okAsync(actor) : errAsync(permissionDenied()),
+          tenantId === SITE_1 ? okAsync(actor) : errAsync(permissionDenied()),
       },
       members: {
         findRoles: (_actorId: string, tenantId: string) =>
-          tenantId === 'site-1' ? okAsync(['admin']) : okAsync([]),
+          tenantId === SITE_1 ? okAsync(['admin']) : okAsync([]),
       },
+      audit: { record: () => undefined },
     };
 
     const query = new AuthorizeWebsiteAccess(deps as never);
-    const allowed = await query.execute('audit.read', 'site-1');
-    const denied = await query.execute('audit.read', 'site-forbidden');
+    const allowed = await query.execute('audit.read', SITE_1);
+    const denied = await query.execute('audit.read', SITE_FORBIDDEN);
 
     expect(allowed.isOk()).toBe(true);
     expect(denied.isErr()).toBe(true);

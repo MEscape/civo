@@ -33,4 +33,8 @@ export interface UserSearch {
 export interface UserDirectory {
   search(query: UserSearch): AppResultAsync<Page<DirectoryUser>, InfrastructureAppError>;
   findByEmail(email: string): AppResultAsync<DirectoryUser | null, InfrastructureAppError>;
+  /** Batch case-insensitive email lookup, used to resolve configured bootstrap administrators in one query. */
+  findByEmails(
+    emails: readonly string[],
+  ): AppResultAsync<readonly DirectoryUser[], InfrastructureAppError>;
 }

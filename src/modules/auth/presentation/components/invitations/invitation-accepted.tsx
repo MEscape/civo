@@ -8,6 +8,7 @@ import { Link } from '@i18n';
 
 import { useTranslations } from '@i18n/client';
 
+import { DEFAULT_RETURN_PATH } from '../../routes';
 import { AuthPanel } from '../shared/auth-panel';
 
 import type { AcceptInvitationOutcome } from '../../../application/contracts/invitation-views';
@@ -27,6 +28,7 @@ export function InvitationAccepted({
     accepted: ['acceptInvitation.acceptedTitle', 'acceptInvitation.accepted'],
     already_member: ['acceptInvitation.alreadyMemberTitle', 'acceptInvitation.alreadyMember'],
   } as const;
+
   return (
     <AuthPanel
       icon={MailCheck}
@@ -50,7 +52,7 @@ export function InvitationAccepted({
         />
       )}
       <Link
-        href={isAccepted ? '/websites' : signInPath}
+        href={isAccepted ? DEFAULT_RETURN_PATH : signInPath}
         className={buttonVariants({ size: 'lg', className: 'w-full' })}
       >
         {t(isAccepted ? 'acceptInvitation.continue' : 'acceptInvitation.signInLink')}

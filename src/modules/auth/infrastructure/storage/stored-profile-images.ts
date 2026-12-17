@@ -4,7 +4,7 @@ import { errAsync, fromThrowableAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 import type { ObjectStore } from '@lib/storage';
 
-import { providerFailed } from '../../domain/errors/auth-errors';
+import { AUTH_ERROR_CODES, providerFailed } from '../../domain/errors/auth-errors';
 
 import type { ActorId } from '../../domain/models/ids';
 import type { ProfileImage } from '../../domain/models/profile';
@@ -12,6 +12,8 @@ import type { ProfileImages } from '../../domain/ports/profile-images.port';
 
 const UPLOAD_LIFETIME_SECONDS = 60;
 const UPLOAD_TIMEOUT_MS = 10_000;
+
+const imageLogger = logger.withContext({ module: 'auth.profile-images' });
 
 /** Uploads server-validated image bytes for an existing account; no upload capability reaches the browser. */
 export class StoredProfileImages implements ProfileImages {
@@ -47,15 +49,24 @@ export class StoredProfileImages implements ProfileImages {
               body: new Uint8Array(image.bytes),
               signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
             });
-            return response.ok;
+            return { ok: response.ok, status: response.status };
           },
           (cause) => {
-            logger.error('auth.profile_image_upload_failed', { code: 'auth.provider_failed' });
+            imageLogger.error('auth.profile_image_upload_failed', {
+              code: AUTH_ERROR_CODES.providerFailed,
+            });
             return providerFailed(cause);
           },
-        ).andThen((isUploaded) =>
-          isUploaded ? okAsync(url) : errAsync(providerFailed(undefined)),
-        ),
+        ).andThen(({ ok, status }) => {
+          if (ok) {
+            return okAsync(url);
+          }
+          imageLogger.error('auth.profile_image_upload_rejected', {
+            code: AUTH_ERROR_CODES.providerFailed,
+            status,
+          });
+          return errAsync(providerFailed(undefined));
+        }),
       );
   }
 
@@ -71,7 +82,9 @@ export class StoredProfileImages implements ProfileImages {
       return okAsync(undefined);
     }
     return store.delete({ visibility: 'public', key: `${prefix}/${suffix}` }).mapErr((cause) => {
-      logger.warn('auth.profile_image_cleanup_failed');
+      imageLogger.warn('auth.profile_image_cleanup_failed', {
+        code: AUTH_ERROR_CODES.providerFailed,
+      });
       return providerFailed(cause);
     });
   }

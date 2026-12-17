@@ -13,24 +13,32 @@ import type { AuthenticatorError } from '../../domain/ports/authenticator.port';
 import type { AuthorizationError } from '../authorization-service';
 import type { ProfileDependencies } from '../profile-dependencies';
 
-/** Updates only the authenticated account. Neither roles nor email can be changed through this input. */
+type UpdateOwnProfileError = AuthorizationError | AuthenticatorError | RateLimitedAppError;
+
+/**
+ * Updates only the authenticated account. Neither roles nor email can be changed through this input.
+ */
 export class UpdateOwnProfile {
   constructor(private readonly deps: ProfileDependencies) {}
 
-  execute(
-    input: ProfileDraft,
-  ): AppResultAsync<void, AuthorizationError | AuthenticatorError | RateLimitedAppError> {
+  execute(input: ProfileDraft): AppResultAsync<void, UpdateOwnProfileError> {
     return loadAuthorizedOwnProfile(this.deps).andThen(({ actor, profile }) =>
       createProfileDraft(input).asyncAndThen((draft) =>
-        this.deps.rateLimiter
-          .enforce({
-            policy: AUTH_RATE_LIMITS.updateProfile,
-            subject: { kind: 'actor', tenantId: 'account', actorId: actor.id },
-          })
-          .mapErr(fromRateLimitFailure)
-          .andThen(() => this.save(actor.id, profile.image, draft)),
+        this.enforceLimit(actor.id).andThen(() => this.save(actor.id, profile.image, draft)),
       ),
     );
+  }
+
+  private enforceLimit(
+    actorId: ActorId,
+  ): AppResultAsync<void, RateLimitedAppError | InfrastructureAppError> {
+    return this.deps.rateLimiter
+      .enforce({
+        policy: AUTH_RATE_LIMITS.updateProfile,
+        subject: { kind: 'actor', tenantId: 'account', actorId },
+      })
+      .mapErr(fromRateLimitFailure)
+      .map(() => undefined);
   }
 
   private save(
@@ -41,6 +49,7 @@ export class UpdateOwnProfile {
     const uploaded: AppResultAsync<string | null | undefined, InfrastructureAppError> = draft.image
       ? this.deps.images.upload(actorId, draft.image)
       : okAsync(draft.image);
+
     return uploaded.andThen((image) =>
       this.deps.account
         .update(actorId, {

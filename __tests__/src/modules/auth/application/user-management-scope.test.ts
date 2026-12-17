@@ -341,7 +341,7 @@ describe('website access mutations from global scope', () => {
       roles: ['viewer'],
       expectedRoles: ['editor'],
     });
-    expect(result._unsafeUnwrapErr().kind).toBe('conflict');
+    expect(result._unsafeUnwrapErr().kind).toBe('forbidden');
     expect(roster.get(IDS.a)?.get(IDS.shared)).toEqual(['editor']);
   });
 });
@@ -355,7 +355,7 @@ describe('pending invitations obey the same website authorization as users', () 
     expect(found.total).toBe(2);
     expect(found.pageCount).toBe(2);
     expect(found.items.map((invitation) => invitation.tenantId)).toEqual([IDS.b]);
-    expect(found.items[0]?.websiteName).toBe('Website site-b');
+    expect(found.items[0]?.websiteName).toBe(`Website ${IDS.b}`);
     expect(invitationReads.flat()).not.toContain(IDS.c);
     expect(invitationReads.flat()).not.toContain('platform');
   });
