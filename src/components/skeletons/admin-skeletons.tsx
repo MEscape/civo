@@ -6,8 +6,12 @@ import { Skeleton } from '@components/ui/skeleton';
 
 import { cn } from '@lib/utils';
 
-const PANEL = 'overflow-hidden rounded-token border border-border bg-surface shadow-sm';
-const STRIP = 'flex items-center justify-between gap-3 bg-canvas px-4 py-3';
+/** Shared chrome for framed skeleton panels across admin, builder, and booking screens. */
+export const SKELETON_PANEL_CLASS =
+  'overflow-hidden rounded-token border border-border bg-surface shadow-sm';
+
+/** Shared tinted header/footer strip for framed skeleton panels. */
+export const SKELETON_STRIP_CLASS = 'flex items-center justify-between gap-3 bg-canvas px-4 py-3';
 
 interface AdminPageSkeletonProps {
   /** A breadcrumb above the heading (a detail or form screen). */
@@ -18,8 +22,8 @@ interface AdminPageSkeletonProps {
 }
 
 /**
- * The placeholder of an `AdminPage` with its `AdminPageHeader`: the same column, rhythm and
- * heading shape, so the content replaces it without a jump. Children are the page's panels.
+ * Placeholder of an `AdminPage` with its `AdminPageHeader`, matching column width and vertical
+ * rhythm so streamed content arrives without layout shift.
  */
 export function AdminPageSkeleton({
   hasCrumbs = false,
@@ -57,7 +61,7 @@ interface DataPanelSkeletonProps {
   readonly className?: string | undefined;
 }
 
-/** The placeholder of a `DataPanel` around a `ResponsiveTable`: header strip, optional filters, rows. */
+/** Placeholder of a `DataPanel` around a `ResponsiveTable`: header strip, optional filters, rows. */
 export function DataPanelSkeleton({
   rows = 5,
   hasToolbar = false,
@@ -65,8 +69,8 @@ export function DataPanelSkeleton({
   className,
 }: DataPanelSkeletonProps) {
   return (
-    <div className={cn(PANEL, className)}>
-      <div className={cn(STRIP, 'border-b border-border')}>
+    <div className={cn(SKELETON_PANEL_CLASS, className)}>
+      <div className={cn(SKELETON_STRIP_CLASS, 'border-b border-border')}>
         <Skeleton className="h-4 w-28" />
         <Skeleton className="h-3 w-16" />
       </div>
@@ -91,7 +95,7 @@ export function DataPanelSkeleton({
         ))}
       </div>
       {hasFooter && (
-        <div className={cn(STRIP, 'border-t border-border')}>
+        <div className={cn(SKELETON_STRIP_CLASS, 'border-t border-border')}>
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-9 w-40" />
         </div>
@@ -100,7 +104,7 @@ export function DataPanelSkeleton({
   );
 }
 
-/** The placeholder of a form in a `DataPanel`: header strip, fields, and the footer with its button. */
+/** Placeholder of a form in a `DataPanel`: header strip, fields, and the footer with its button. */
 export function FormPanelSkeleton({
   fields = 3,
   className,
@@ -109,8 +113,8 @@ export function FormPanelSkeleton({
   readonly className?: string | undefined;
 }) {
   return (
-    <div className={cn(PANEL, className)}>
-      <div className={cn(STRIP, 'border-b border-border')}>
+    <div className={cn(SKELETON_PANEL_CLASS, className)}>
+      <div className={cn(SKELETON_STRIP_CLASS, 'border-b border-border')}>
         <Skeleton className="h-4 w-36" />
       </div>
       <div className="space-y-5 p-4 sm:p-6">
@@ -121,14 +125,14 @@ export function FormPanelSkeleton({
           </div>
         ))}
       </div>
-      <div className={cn(STRIP, 'justify-end border-t border-border')}>
+      <div className={cn(SKELETON_STRIP_CLASS, 'justify-end border-t border-border')}>
         <Skeleton className="h-8 w-32" />
       </div>
     </div>
   );
 }
 
-/** The placeholder of a `Wizard`: the step indicator above a form panel. */
+/** Placeholder of a `Wizard`: the step indicator above a form panel. */
 export function WizardSkeleton({
   steps = 3,
   fields = 3,

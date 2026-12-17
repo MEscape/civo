@@ -71,8 +71,11 @@ function ConsentCategoryRow({
 const COOKIE_ROUTE_PATTERN = /^\/s\/[^/]+\/(?:cookies|cookie-policy)$/;
 
 function isCookiePolicyPath(pathname: string): boolean {
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return (
-    pathname === '/cookies' || pathname === '/cookie-policy' || COOKIE_ROUTE_PATTERN.test(pathname)
+    normalized === '/cookies' ||
+    normalized === '/cookie-policy' ||
+    COOKIE_ROUTE_PATTERN.test(normalized)
   );
 }
 
@@ -83,7 +86,8 @@ export interface CookieConsentBannerProps {
 
 /**
  * First-layer privacy/cookie consent banner with balanced Reject/Accept actions and a direct link
- * to granular preferences. Renders only after client storage hydration so public SSR HTML stays complete.
+ * to granular preferences. Renders only after client storage hydration and only when at least one
+ * optional category is enabled.
  */
 export function CookieConsentBanner({
   preferencesHref = '/cookie-policy',
@@ -93,9 +97,17 @@ export function CookieConsentBanner({
   const pathname = usePathname();
   const bannerRef = useRef<HTMLElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
-  const { hasLoaded, hasExplicitDecision, acceptAll, rejectOptional } =
+  const { hasLoaded, hasExplicitDecision, enabledCategories, acceptAll, rejectOptional } =
     useCookieConsent(consentConfig);
-  const isVisible = hasLoaded && !hasExplicitDecision && !isCookiePolicyPath(pathname);
+
+  const hasOptionalCategories =
+    enabledCategories.analytics ||
+    enabledCategories.externalMedia ||
+    enabledCategories.telemetryReplay ||
+    enabledCategories.marketing;
+
+  const isVisible =
+    hasLoaded && hasOptionalCategories && !hasExplicitDecision && !isCookiePolicyPath(pathname);
 
   useEffect(() => {
     if (!isVisible) {
@@ -139,7 +151,7 @@ export function CookieConsentBanner({
           <p className="text-sm font-semibold text-copy">{t('banner.title')}</p>
           <p className="text-sm text-copy-muted">{t('banner.description')}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"

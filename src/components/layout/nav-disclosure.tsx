@@ -26,17 +26,15 @@ interface NavDisclosureProps {
   /** Marks the button like a current tab when one of its links is the current page. */
   readonly isCurrent: boolean;
   readonly className?: string;
-  /** Where the panel opens from: the button's left edge, or its right one near the screen edge. */
+  /** Where the panel opens from: the button's start edge, or its end edge near the screen edge. */
   readonly align?: 'start' | 'end';
   /** Optional status about a bounded list of destinations. */
   readonly notice?: ReactNode;
 }
 
 /**
- * A few navigation links behind one button: the disclosure pattern for site
- * navigation (a button and a list of links, not an ARIA menu). It closes on
- * Escape (focus goes back to the button), on a click outside, after a link
- * is followed, and when the page is hidden (a left page stays mounted).
+ * Disclosure pattern for site navigation (a button and a list of links, not an ARIA menu). Closes
+ * on Escape (returning focus to the button), pointer outside, link activation, or unmount.
  */
 export function NavDisclosure({
   label,
@@ -77,11 +75,11 @@ export function NavDisclosure({
         hidden={!isOpen}
         className={cn(
           'absolute top-full z-40 mt-px max-h-80 min-w-48 max-w-72 overflow-y-auto rounded-token border border-border bg-surface py-1 shadow-lg',
-          align === 'end' ? 'right-0' : 'left-0',
+          align === 'end' ? 'end-0' : 'start-0',
         )}
       >
         {links.map((link) => (
-          <li key={link.href}>
+          <li key={`${link.href}\0${link.label}`}>
             {link.isDisabled === true ? (
               <span
                 role="link"

@@ -12,26 +12,27 @@ interface MapCanvasProps<T extends MapController> {
   readonly synchronize: (renderer: T) => void;
   readonly loadingLabel: string;
   /**
-   * A still picture of the map's starting view, shown blurred under the loading note until the
-   * first tiles are drawn. Optional: without it, or when it cannot load, the plain frosted cover
-   * is what visitors see.
+   * Optional blurred still of the starting view shown until the first tiles are drawn.
    */
   readonly placeholderSrc?: string | null | undefined;
 }
 
-/** Decorative picture that fades in once it has loaded and is dropped when it fails: never a broken-image icon. */
+/** Decorative picture that fades in once loaded and drops cleanly on failure (never a broken-image icon). */
 function PlaceholderImage({ src }: { readonly src: string }) {
   const ref = useRef<HTMLImageElement>(null);
   const [state, setState] = useState<'pending' | 'loaded' | 'failed'>('pending');
+
   // A cached picture can finish before this component hydrates, and then no load event follows.
   useEffect(() => {
     if (ref.current?.complete === true && ref.current.naturalWidth > 0) {
       setState('loaded');
     }
   }, []);
+
   if (state === 'failed') {
     return null;
   }
+
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a remote, blurred, decorative still; optimization would only add a hop
     <img
@@ -57,12 +58,8 @@ function PlaceholderImage({ src }: { readonly src: string }) {
 }
 
 /**
- * Reusable map host for public maps and editor previews. The caller owns its renderer, records and
- * translated labels.
- *
- * Until the first tiles are drawn a blurred placeholder covers the host, so the map never shows a
- * half-painted frame. It stays mounted (its label does not) and only fades its opacity, which the
- * browser composites on its own layer: no layout or paint work, and no flash when the tiles arrive.
+ * Reusable map host for public maps and editor previews. Keeps a blurred cover fading out via
+ * composited opacity once the first tiles paint.
  */
 export function MapCanvas<T extends MapController>({
   mount,
@@ -85,7 +82,7 @@ export function MapCanvas<T extends MapController>({
         )}
       >
         {placeholderSrc !== null && placeholderSrc !== undefined && (
-          <PlaceholderImage src={placeholderSrc} />
+          <PlaceholderImage key={placeholderSrc} src={placeholderSrc} />
         )}
         {isLoading && (
           <span className="relative animate-pulse rounded-token bg-canvas/80 px-3 py-1 motion-reduce:animate-none">

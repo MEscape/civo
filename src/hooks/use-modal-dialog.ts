@@ -20,7 +20,7 @@ export function useModalDialog({ open, isPending, onCancel }: ModalDialogOptions
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (dialog === null) {
+    if (!dialog?.isConnected) {
       return;
     }
     if (open && !dialog.open) {
@@ -46,12 +46,15 @@ export function useModalDialog({ open, isPending, onCancel }: ModalDialogOptions
       onClose: () => {
         // Some browsers close a dialog natively on a repeated Escape even after
         // `cancel` was prevented. Keep the element in step with `open`.
-        if (open && dialog !== null) {
-          if (isPending) {
+        if (!open || !dialog?.isConnected) {
+          return;
+        }
+        if (isPending) {
+          if (!dialog.open) {
             dialog.showModal();
-          } else {
-            onCancel();
           }
+        } else {
+          onCancel();
         }
       },
     },

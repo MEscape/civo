@@ -7,7 +7,13 @@ import { offsetOf } from '@lib/pagination';
 import type { Page } from '@lib/pagination';
 import { cn } from '@lib/utils';
 
-import { PAGER_FOCUS, PAGER_ITEM, visiblePages } from './pagination-parts';
+import {
+  PAGER_FOCUS,
+  PAGER_ITEM,
+  pageEntryKey,
+  pagerPageClass,
+  visiblePages,
+} from './pagination-parts';
 
 export interface PaginationProps {
   /** The URL's locale: a page prerenders on its own, so it must not be read from the request. */
@@ -43,12 +49,17 @@ function Step({ rel, href, label }: StepProps) {
   );
 }
 
+function rangeOf(slice: Page<unknown>): { readonly first: number; readonly last: number } {
+  if (slice.items.length === 0) {
+    return { first: 0, last: 0 };
+  }
+  const first = offsetOf(slice) + 1;
+  return { first, last: first + slice.items.length - 1 };
+}
+
 /**
- * Previous / next and the pages around the current one, as plain links: the
- * state is the address, so a page can be bookmarked, shared and reached
- * without script. "26–50 of 120" is taken from the slice itself. Renders
- * nothing for a single page. Used by every list that paginates; filters are
- * the caller's, through `hrefFor`.
+ * URL-backed pager with previous/next links and a compact page window. Renders nothing for a
+ * single page and guards empty out-of-range slices against inverted range summaries.
  */
 export async function Pagination({ locale, slice, hrefFor, label }: PaginationProps) {
   const { page, pageCount } = slice;
@@ -57,16 +68,13 @@ export async function Pagination({ locale, slice, hrefFor, label }: PaginationPr
   }
 
   const t = await getTranslations({ locale, namespace: 'app' });
-  const first = offsetOf(slice) + 1;
+  const { first, last } = rangeOf(slice);
+  const entries = visiblePages(page, pageCount);
 
   return (
     <nav aria-label={label} className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-copy-muted">
-        {t('pagination.summary', {
-          first,
-          last: first + slice.items.length - 1,
-          total: slice.total,
-        })}
+        {t('pagination.summary', { first, last, total: slice.total })}
       </p>
       <ul className="flex flex-wrap items-center gap-1">
         <li>
@@ -76,31 +84,28 @@ export async function Pagination({ locale, slice, hrefFor, label }: PaginationPr
             label={t('pagination.previous')}
           />
         </li>
-        {visiblePages(page, pageCount).map((entry, index) =>
-          entry === null ? (
-            // eslint-disable-next-line react/no-array-index-key -- gaps have no identity
-            <li key={`gap-${index}`} aria-hidden="true" className="px-1 text-copy-muted">
-              …
-            </li>
-          ) : (
-            <li key={entry}>
+        {entries.map((entry, index) => {
+          const key = pageEntryKey(entry, entries, index);
+          if (entry === null) {
+            return (
+              <li key={key} aria-hidden="true" className="px-1 text-copy-muted">
+                {'\u2026'}
+              </li>
+            );
+          }
+          return (
+            <li key={key}>
               <Link
                 href={hrefFor(entry)}
                 aria-label={t('pagination.page', { page: entry })}
                 aria-current={entry === page ? 'page' : undefined}
-                className={cn(
-                  PAGER_ITEM,
-                  PAGER_FOCUS,
-                  entry === page
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'hover:bg-canvas',
-                )}
+                className={pagerPageClass(entry === page)}
               >
                 {entry}
               </Link>
             </li>
-          ),
-        )}
+          );
+        })}
         <li>
           <Step
             rel="next"

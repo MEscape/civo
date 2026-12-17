@@ -5,12 +5,10 @@ import { cn } from '@lib/utils';
 import { PANEL, ScreenSkeleton } from './booking-skeleton-parts';
 
 const FIELDS = ['a', 'b', 'c', 'd'] as const;
-const STEPS = ['a', 'b', 'c', 'd', 'e'] as const;
 
 /**
- * A booking form: the trail, the heading, the steps of the wizard (`steps`: five for a location or a
- * service, three for a resource) and the framed fields in the two columns the forms have, like
- * `Wizard`. Opened on one part (an edit) there are no steps (`steps` 0): one titled panel.
+ * Booking form placeholder: breadcrumb, heading, optional wizard step bar (`steps`: 5 for a
+ * location or service, 3 for a resource, 0 for single-part edit), and two-column field panel.
  */
 export function BookingFormPageSkeleton({
   steps = 5,
@@ -20,16 +18,16 @@ export function BookingFormPageSkeleton({
   /** Making a new location or service has no line of text under its heading. */
   readonly hasDescription?: boolean;
 }) {
-  const marks = STEPS.slice(0, steps);
+  const stepCount = Math.max(0, Math.floor(steps));
   return (
     <ScreenSkeleton hasCrumbs hasDescription={hasDescription}>
-      <div aria-hidden="true" className="space-y-6">
-        {steps > 0 && (
+      <div className="space-y-6">
+        {stepCount > 0 && (
           <div className="@container">
             <div className="flex items-center">
-              {marks.map((step, index) => (
+              {Array.from({ length: stepCount }, (_, index) => (
                 <div
-                  key={step}
+                  key={index}
                   className="flex min-w-0 flex-1 items-center gap-2 after:mx-2 after:h-0.5 after:flex-1 after:bg-border last:flex-none last:after:hidden"
                 >
                   <Skeleton className="size-8 shrink-0 rounded-full" />
@@ -43,9 +41,9 @@ export function BookingFormPageSkeleton({
           <div className="space-y-3 border-b border-border bg-canvas px-4 py-3">
             <div className="flex items-center justify-between">
               <Skeleton className="h-6 w-32" />
-              {steps > 0 && <Skeleton className="h-4 w-20" />}
+              {stepCount > 0 && <Skeleton className="h-4 w-20" />}
             </div>
-            {steps > 0 && <Skeleton className="h-1 w-full" />}
+            {stepCount > 0 && <Skeleton className="h-1 w-full" />}
           </div>
           <div className="grid gap-x-8 gap-y-6 p-4 sm:p-6 lg:grid-cols-2">
             {[0, 1].map((column) => (

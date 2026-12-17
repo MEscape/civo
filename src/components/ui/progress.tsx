@@ -8,15 +8,17 @@ import { clamp, cn } from '@lib/utils';
 
 const FULL_PROGRESS = 100;
 
-/** Shadcn's Radix progress primitive, using the application's radius, color and motion tokens. */
+/** Radix progress primitive mapped to application radius, color, and motion tokens. */
 export function Progress({
   className,
   value = 0,
   max = FULL_PROGRESS,
   ...props
 }: ComponentProps<typeof ProgressPrimitive.Root>) {
-  const maximum = max > 0 ? max : FULL_PROGRESS;
-  const progress = value === null ? 0 : clamp(value, 0, maximum);
+  const maximum = Number.isFinite(max) && max > 0 ? max : FULL_PROGRESS;
+  const progress =
+    typeof value === 'number' && Number.isFinite(value) ? clamp(value, 0, maximum) : 0;
+
   return (
     <ProgressPrimitive.Root
       {...props}
@@ -29,7 +31,7 @@ export function Progress({
         data-slot="progress-indicator"
         className="h-full w-full flex-1 bg-primary transition-transform motion-reduce:transition-none"
         style={{
-          transform: `translateX(-${FULL_PROGRESS - (progress / maximum) * FULL_PROGRESS}%)`,
+          transform: `translateX(-${String(FULL_PROGRESS - (progress / maximum) * FULL_PROGRESS)}%)`,
         }}
       />
     </ProgressPrimitive.Root>

@@ -24,10 +24,8 @@ export interface DataPanelProps {
 }
 
 /**
- * The frame of a list or table that is the subject of a screen: a `Card`
- * with a tinted header strip (the title and what acts on the whole list), the
- * rows, and an optional footer. Lists of one screen look alike because they
- * share it. A labelled region, so assistive technology can jump to it.
+ * Framed list, table, or form region built on `Card` with a tinted header strip, content body,
+ * and optional footer. Exposes a labelled `region` landmark for assistive technology.
  */
 export function DataPanel({
   title,
@@ -43,8 +41,7 @@ export function DataPanel({
     <Card
       role="region"
       aria-labelledby={headingId}
-      // `min-w-0` lets the panel shrink inside a grid or flex parent, so a wide
-      // table scrolls in its own container instead of stretching the page.
+      // `min-w-0` lets the panel shrink inside a grid or flex parent so wide tables stay contained.
       className={cn('min-w-0 overflow-hidden', className)}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-canvas px-4 py-3">
@@ -85,19 +82,20 @@ export function DataPanelBody({
 export interface DataPanelFooterProps {
   /** Where the form stands (saved, unsaved, refused), read out as it changes. */
   readonly status?: ReactNode;
+  /** Set when `status` renders its own `role="alert"` so live regions are not nested. */
+  readonly isAlert?: boolean;
   /** The form's actions, the submit button last. */
   readonly children: ReactNode;
 }
 
 /**
- * The foot of a form inside a `DataPanel`: its state on the left, its actions
- * on the right, on the tinted strip panels use for their header and footer.
- * Every form in a panel ends the same way.
+ * The foot of a form inside a `DataPanel`: its state on the start edge and actions on the end
+ * edge, on the tinted strip panels use for headers and footers.
  */
-export function DataPanelFooter({ status, children }: DataPanelFooterProps) {
+export function DataPanelFooter({ status, isAlert = false, children }: DataPanelFooterProps) {
   return (
     <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border bg-canvas px-4 py-3">
-      <div role="status" className="mr-auto min-w-0 text-sm">
+      <div role={isAlert ? undefined : 'status'} className="me-auto min-w-0 text-sm">
         {status}
       </div>
       {children}
@@ -119,9 +117,8 @@ export interface DataPanelSaveFooterProps {
 }
 
 /**
- * The foot of an edit form in a panel (settings, profile, an editor): what state the form is in (unsaved, saved,
- * refused) on the left, the save button on the right. Saving is offered only
- * when there is something to save.
+ * The foot of an edit form in a panel: mutually exclusive status (refusal, unsaved, or saved) on
+ * the start edge and the Save button on the end edge, enabled only when there are changes to save.
  */
 export function DataPanelSaveFooter({
   id,
@@ -133,21 +130,24 @@ export function DataPanelSaveFooter({
   submitLabel,
   error,
 }: DataPanelSaveFooterProps) {
+  const hasError = Boolean(error);
+
+  let status: ReactNode = null;
+  if (hasError) {
+    status = <FieldMessage id={`${id}-form-error`} message={error} className="text-sm" />;
+  } else if (isDirty) {
+    status = (
+      <p className="flex items-center gap-2 text-copy-muted">
+        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />
+        {unsavedLabel}
+      </p>
+    );
+  } else if (showSaved) {
+    status = <FieldSuccess>{savedLabel}</FieldSuccess>;
+  }
+
   return (
-    <DataPanelFooter
-      status={
-        <>
-          {error === undefined && showSaved && <FieldSuccess>{savedLabel}</FieldSuccess>}
-          {error === undefined && isDirty && (
-            <p className="flex items-center gap-2 text-copy-muted">
-              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning" />
-              {unsavedLabel}
-            </p>
-          )}
-          <FieldMessage id={`${id}-form-error`} message={error} className="text-sm" />
-        </>
-      }
-    >
+    <DataPanelFooter status={status} isAlert={hasError}>
       <Button type="submit" disabled={isPending || !isDirty}>
         {submitLabel}
       </Button>
@@ -170,12 +170,7 @@ export interface OverviewPanelProps {
   readonly className?: string;
 }
 
-/**
- * One block of an overview page: the frame every panel of the admin shares
- * (`DataPanel`), with an optional way to the subject's own page, and the
- * facts as rows. Blocks hold information, not forms, so a page of them reads
- * at a glance.
- */
+/** Overview block framed by `DataPanel` with an optional destination link and divided rows. */
 export function OverviewPanel({ title, link, meta, children, className }: OverviewPanelProps) {
   return (
     <DataPanel
@@ -189,7 +184,7 @@ export function OverviewPanel({ title, link, meta, children, className }: Overvi
             className="inline-flex items-center gap-1 rounded-token-sm text-xs font-medium text-copy-muted outline-none hover:text-copy focus-visible:ring-2 focus-visible:ring-focus"
           >
             {link.label}
-            <ArrowRight className="size-3.5" aria-hidden="true" />
+            <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
           </Link>
         )
       }
@@ -251,16 +246,13 @@ export interface OverviewTileProps {
   readonly detail?: string | undefined;
   /** A line that asks for something (a missing step), under the facts. */
   readonly hint?: string | undefined;
-  /** Where the whole subject lives: the tile is the link. Without one the tile is only a figure (nothing to open yet). */
+  /** Where the whole subject lives: the tile is the link. Without one the tile is only a figure. */
   readonly href?: string | undefined;
   /** A figure that asks for attention is tinted and marked, so colour is not the only signal. */
   readonly tone?: 'default' | 'warning';
 }
 
-/**
- * One subject of an overview in the least room that still says something: its figure, a line of
- * facts and the way in. Tiles sit side by side so the whole website reads at one glance.
- */
+/** Compact overview figure tile with optional supporting facts and navigation link. */
 export function OverviewTile({
   label,
   value,
@@ -276,7 +268,7 @@ export function OverviewTile({
         {label}
         {href !== undefined && (
           <ArrowRight
-            className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+            className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none rtl:rotate-180"
             aria-hidden="true"
           />
         )}

@@ -10,9 +10,8 @@ import { cn } from '@lib/utils';
 /* -------------------------------------------------------------------------- */
 
 /**
- * Joins the ids a control is described by. Returns `undefined` when there are
- * none, so no empty `aria-describedby` is rendered. Pass `condition && id` for
- * ids that only exist while their element renders.
+ * Joins the ids a control is described by. Returns `undefined` when there are none so no empty
+ * `aria-describedby` is rendered.
  */
 export function describedByIds(
   ...ids: ReadonlyArray<string | false | null | undefined>
@@ -99,9 +98,8 @@ export interface TextFieldProps extends ComponentProps<typeof Input> {
 }
 
 /**
- * Label, input, hint and error message as one accessible unit. The field owns
- * `id`, `aria-invalid` and `aria-describedby`; a caller's `aria-describedby`
- * is kept and appended after the hint and the error.
+ * Label, input, hint, and error message as one accessible unit. Preserves and appends any caller
+ * `aria-describedby`.
  */
 export function TextField({
   id,
@@ -117,7 +115,7 @@ export function TextField({
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const hasError = Boolean(error);
-  // A tick beside an error would say two things at once.
+  // A tick beside an error would communicate two conflicting states at once.
   const showTick = isValid && !hasError;
 
   return (
@@ -163,7 +161,7 @@ export interface TextareaFieldProps extends ComponentProps<typeof Textarea> {
   readonly error?: string | undefined;
 }
 
-/** `TextField` for longer text: the same label, hint, error and `aria-*` wiring around a textarea. */
+/** `TextField` for longer text: the same label, hint, error, and `aria-*` wiring around a textarea. */
 export function TextareaField({
   id,
   label,
@@ -206,12 +204,13 @@ export interface CheckboxFieldProps extends Omit<ComponentProps<'input'>, 'type'
   readonly error?: string | undefined;
 }
 
-/** A native checkbox with its label, hint and error: reliable with every assistive technology. */
+/** A native checkbox with its label, hint, and error: reliable with every assistive technology. */
 export function CheckboxField({
   id,
   label,
   hint,
   error,
+  className,
   'aria-describedby': ariaDescribedBy,
   ...inputProps
 }: CheckboxFieldProps) {
@@ -232,14 +231,17 @@ export function CheckboxField({
             hasError && errorId,
             ariaDescribedBy,
           )}
-          className="mt-0.5 size-4 rounded border-border-strong accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className={cn(
+            'mt-0.5 size-4 rounded border-border-strong accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
+            className,
+          )}
         />
         <label htmlFor={id} className="text-sm text-copy">
           {label}
         </label>
       </div>
-      <FieldHint id={hintId} hint={hint} className="pl-6" />
-      <FieldMessage id={errorId} message={error} className="pl-6" />
+      <FieldHint id={hintId} hint={hint} className="ps-6" />
+      <FieldMessage id={errorId} message={error} className="ps-6" />
     </div>
   );
 }

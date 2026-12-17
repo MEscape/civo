@@ -16,6 +16,21 @@ export interface UnsavedNavigationGuard {
   readonly cancel: () => void;
 }
 
+export interface UnsavedNavigationGuardOptions {
+  /** Called when a leaving control is intercepted before prompting. */
+  readonly onIntercept?: () => void;
+  /** Called immediately before replaying the confirmed leaving control. */
+  readonly onConfirm?: () => void;
+}
+
+function parseUrl(href: string): URL | null {
+  try {
+    return new URL(href, window.location.href);
+  } catch {
+    return null;
+  }
+}
+
 /** A click that is not a plain press of the primary button: another button, a modifier key or an ignored region. */
 function isSpecialClick(event: MouseEvent, control: Element): boolean {
   const hasModifier = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
@@ -28,11 +43,10 @@ function isSpecialClick(event: MouseEvent, control: Element): boolean {
 }
 
 /** True when the link opens in a new tab, downloads, or stays on this very page. */
-function staysHere(anchor: HTMLAnchorElement): boolean {
+function staysHere(anchor: HTMLAnchorElement, destination: URL): boolean {
   if ((anchor.target !== '' && anchor.target !== '_self') || anchor.hasAttribute('download')) {
     return true;
   }
-  const destination = new URL(anchor.href, window.location.href);
   return (
     destination.pathname === window.location.pathname &&
     destination.search === window.location.search
@@ -47,27 +61,31 @@ function isLeavingClick(event: MouseEvent, control: Element): boolean {
   if (!(control instanceof HTMLAnchorElement)) {
     return true;
   }
-  // Another origin unloads the page, which `useBeforeUnloadGuard` already covers.
-  if (new URL(control.href, window.location.href).origin !== window.location.origin) {
+  const destination = parseUrl(control.href);
+  // Malformed or cross-origin URLs are left to the browser / `useBeforeUnloadGuard`.
+  if (destination?.origin !== window.location.origin) {
     return false;
   }
-  return !staysHere(control);
+  return !staysHere(control, destination);
 }
 
 /**
- * Holds back in-app link navigation while `isActive` (for instance, unsaved
- * changes) until the visitor confirms. The App Router has no supported hook
- * for this, so the guard listens for clicks on the document in the capture
- * phase, before the framework's `Link` sees them. A confirmed link is clicked
- * again with the guard stepping aside, so `Link` navigates exactly as it
- * would have. Tab close, reload and external links stay with
- * `useBeforeUnloadGuard`; the browser's back and forward buttons are not
- * covered.
+ * Holds back in-app link navigation while `isActive` (for instance, unsaved changes) until the
+ * visitor confirms. Listens in the capture phase before Next.js `Link` sees the click; confirmed
+ * controls are clicked again with the guard stepping aside.
  */
-export function useUnsavedNavigationGuard(isActive: boolean): UnsavedNavigationGuard {
+export function useUnsavedNavigationGuard(
+  isActive: boolean,
+  options?: UnsavedNavigationGuardOptions,
+): UnsavedNavigationGuard {
   const [isPrompting, setIsPrompting] = useState(false);
   const heldControl = useRef<HTMLElement | null>(null);
   const isReplaying = useRef(false);
+  const callbacksRef = useRef(options);
+
+  useEffect(() => {
+    callbacksRef.current = options;
+  }, [options]);
 
   useEffect(() => {
     if (!isActive) {
@@ -84,6 +102,7 @@ export function useUnsavedNavigationGuard(isActive: boolean): UnsavedNavigationG
       }
       event.preventDefault();
       event.stopPropagation();
+      callbacksRef.current?.onIntercept?.();
       heldControl.current = control;
       setIsPrompting(true);
     }
@@ -106,6 +125,7 @@ export function useUnsavedNavigationGuard(isActive: boolean): UnsavedNavigationG
       if (!control?.isConnected) {
         return;
       }
+      callbacksRef.current?.onConfirm?.();
       isReplaying.current = true;
       try {
         control.click();

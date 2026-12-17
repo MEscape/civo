@@ -8,15 +8,18 @@ const FEEDBACK_MS = 2000;
 export function useCopyToClipboard(value: string) {
   const [isCopied, setIsCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMounted = useRef(true);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
       if (timer.current !== null) {
         clearTimeout(timer.current);
+        timer.current = null;
       }
-    },
-    [],
-  );
+    };
+  }, []);
 
   async function copy(): Promise<void> {
     try {
@@ -24,11 +27,15 @@ export function useCopyToClipboard(value: string) {
     } catch {
       return;
     }
+    if (!isMounted.current) {
+      return;
+    }
     setIsCopied(true);
     if (timer.current !== null) {
       clearTimeout(timer.current);
     }
     timer.current = setTimeout(() => {
+      timer.current = null;
       setIsCopied(false);
     }, FEEDBACK_MS);
   }

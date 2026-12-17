@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { usePathname, useRouter } from '@i18n';
 
@@ -17,9 +17,9 @@ interface WizardStepsOptions<Values extends FieldValues, Step extends string> {
 
 /**
  * Navigation of a `Wizard` over one react-hook-form form. The step lives in the address, so Back
- * works and a reload keeps the place; the form stays mounted across steps. Next validates only the
- * step's own fields; an error (from the client or the server) sends the person to the first step
- * that holds one and focuses that field once the step has rendered.
+ * works and a reload keeps the place; existing query parameters are preserved. Next validates only
+ * the step's own fields; an error sends the person to the first step that holds one and focuses
+ * that field once the step renders without stealing focus during subsequent typing.
  */
 export function useWizardSteps<Values extends FieldValues, Step extends string>({
   steps,
@@ -29,30 +29,43 @@ export function useWizardSteps<Values extends FieldValues, Step extends string>(
 }: WizardStepsOptions<Values, Step>) {
   const router = useRouter();
   const pathname = usePathname();
-  const index = steps.indexOf(step);
-  const previous = steps[index - 1];
-  const next = steps[index + 1];
-  const goTo = (target: Step) => {
-    router.push(`${pathname}?step=${target}`);
-  };
+  const [errorFocusCount, setErrorFocusCount] = useState(0);
 
+  const index = steps.indexOf(step);
+  const previous = index > 0 ? steps[index - 1] : undefined;
+  const next = index >= 0 ? steps[index + 1] : undefined;
   const stepFields = fields[step];
+
+  const latestRef = useRef({ stepFields, form });
   useEffect(() => {
-    const invalid = stepFields.find((field) => form.getFieldState(field).error !== undefined);
+    latestRef.current = { stepFields, form };
+  });
+
+  useEffect(() => {
+    const { stepFields: activeFields, form: activeForm } = latestRef.current;
+    const invalid = activeFields.find(
+      (field) => activeForm.getFieldState(field).error !== undefined,
+    );
     if (invalid === undefined) {
       return undefined;
     }
     let isActive = true;
-    // After the wizard has moved focus to the new step's heading.
+    // Run after `useStepFocus` moves focus to the new step's heading.
     queueMicrotask(() => {
       if (isActive) {
-        form.setFocus(invalid);
+        activeForm.setFocus(invalid);
       }
     });
     return () => {
       isActive = false;
     };
-  }, [stepFields, form]);
+  }, [step, errorFocusCount]);
+
+  const goTo = (target: Step) => {
+    const params = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+    params.set('step', target);
+    router.push(`${pathname}?${params.toString()}`);
+  };
 
   return {
     step,
@@ -82,8 +95,13 @@ export function useWizardSteps<Values extends FieldValues, Step extends string>(
           ),
         ),
       );
-      if (target !== undefined && target !== step) {
+      if (target === undefined) {
+        return;
+      }
+      if (target !== step) {
         goTo(target);
+      } else {
+        setErrorFocusCount((count) => count + 1);
       }
     },
   };

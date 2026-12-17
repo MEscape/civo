@@ -34,6 +34,22 @@ interface OptionalConsentCategories {
   readonly marketing: boolean;
 }
 
+interface ScopedFallback {
+  readonly scope: string;
+  readonly record: ConsentRecord;
+}
+
+interface ScopedDraft {
+  readonly scope: string;
+  readonly rawStored: string | null | undefined;
+  readonly override: Partial<OptionalConsentCategories>;
+}
+
+interface ScopedFeedback {
+  readonly scope: string;
+  readonly kind: ConsentFeedbackKind;
+}
+
 const ALL_REJECTED: OptionalConsentCategories = {
   analytics: false,
   externalMedia: false,
@@ -62,6 +78,18 @@ function resolveEnabledCategories(
   };
 }
 
+function maskToEnabled(
+  categories: OptionalConsentCategories,
+  enabled: OptionalConsentCategories,
+): OptionalConsentCategories {
+  return {
+    analytics: enabled.analytics && categories.analytics,
+    externalMedia: enabled.externalMedia && categories.externalMedia,
+    telemetryReplay: enabled.telemetryReplay && categories.telemetryReplay,
+    marketing: enabled.marketing && categories.marketing,
+  };
+}
+
 function resolveBaseCategories(record: ConsentRecord | null): OptionalConsentCategories {
   const categories = record?.categories ?? DEFAULT_CONSENT_CATEGORIES;
   return {
@@ -84,32 +112,44 @@ function resolveDraftCategories(
   };
 }
 
-interface FallbackState {
-  readonly storageKey: string;
-  readonly policyHash: string | undefined;
-  readonly record: ConsentRecord;
-}
-
-function resolveEffectiveConfig(
+function resolveConsentScope(
   config: CookieConsentConfig | undefined,
   contextConfig: CookieConsentConfig | undefined,
 ) {
+  const storageKey = getConsentStorageKey(config?.scopeKey ?? contextConfig?.scopeKey);
+  const policyHash = config?.policyHash ?? contextConfig?.policyHash;
+  const enabledCategories = resolveEnabledCategories(
+    config?.enabledCategories ?? contextConfig?.enabledCategories,
+  );
   return {
-    storageKey: getConsentStorageKey(config?.scopeKey ?? contextConfig?.scopeKey),
-    policyHash: config?.policyHash ?? contextConfig?.policyHash,
-    rawEnabled: config?.enabledCategories ?? contextConfig?.enabledCategories,
+    storageKey,
+    policyHash,
+    enabledCategories,
+    scope: `${storageKey}\0${policyHash ?? ''}`,
   };
 }
 
-function resolveActiveFallback(
-  fallbackState: FallbackState | null,
-  storageKey: string,
-  policyHash: string | undefined,
-): ConsentRecord | null {
-  if (fallbackState?.storageKey !== storageKey || fallbackState.policyHash !== policyHash) {
-    return null;
-  }
-  return fallbackState.record;
+function readScopedState(input: {
+  readonly scope: string;
+  readonly rawStored: string | null | undefined;
+  readonly parsedStored: ConsentRecord | null;
+  readonly fallbackState: ScopedFallback | null;
+  readonly draftState: ScopedDraft | null;
+  readonly feedbackState: ScopedFeedback | null;
+}) {
+  const { scope, rawStored, parsedStored, fallbackState, draftState, feedbackState } = input;
+  const activeFallback = fallbackState?.scope === scope ? fallbackState.record : null;
+  const record = parsedStored ?? activeFallback;
+  const baseCategories = resolveBaseCategories(record);
+  const activeDraftOverride =
+    draftState?.scope === scope && draftState.rawStored === rawStored ? draftState.override : null;
+  return {
+    record,
+    baseCategories,
+    drafts: resolveDraftCategories(baseCategories, activeDraftOverride),
+    feedback: feedbackState?.scope === scope ? feedbackState.kind : 'none',
+    activeRecord: record ?? createDefaultConsentRecord(''),
+  };
 }
 
 /**
@@ -118,31 +158,46 @@ function resolveActiveFallback(
  */
 export function useCookieConsent(config?: CookieConsentConfig) {
   const contextConfig = useContext(CookieConsentContext);
-  const { storageKey, policyHash, rawEnabled } = resolveEffectiveConfig(config, contextConfig);
-
-  const rawStored = useSyncExternalStore(
-    (onStoreChange: () => void) => subscribeToConsentStore(storageKey, onStoreChange),
-    () => getClientConsentSnapshot(storageKey, policyHash),
-    getServerConsentSnapshot,
+  const { storageKey, policyHash, enabledCategories, scope } = resolveConsentScope(
+    config,
+    contextConfig,
   );
-  const [fallbackState, setFallbackState] = useState<FallbackState | null>(null);
-  const [draftOverride, setDraftOverride] = useState<Partial<OptionalConsentCategories> | null>(
-    null,
-  );
-  const [feedback, setFeedback] = useState<ConsentFeedbackKind>('none');
 
-  const enabledCategories = resolveEnabledCategories(rawEnabled);
+  const subscribe = (onStoreChange: () => void) =>
+    subscribeToConsentStore(storageKey, onStoreChange);
+  const getSnapshot = () => getClientConsentSnapshot(storageKey, policyHash);
+
+  const rawStored = useSyncExternalStore(subscribe, getSnapshot, getServerConsentSnapshot);
+  const [fallbackState, setFallbackState] = useState<ScopedFallback | null>(null);
+  const [draftState, setDraftState] = useState<ScopedDraft | null>(null);
+  const [feedbackState, setFeedbackState] = useState<ScopedFeedback | null>(null);
+
   const hasLoaded = rawStored !== undefined;
+
   const parsedStored =
-    rawStored === undefined
+    rawStored === undefined || rawStored === null
       ? null
       : parseConsentRecord(rawStored, { expectedPolicyHash: policyHash });
-  const record = parsedStored ?? resolveActiveFallback(fallbackState, storageKey, policyHash);
-  const baseCategories = resolveBaseCategories(record);
-  const drafts = resolveDraftCategories(baseCategories, draftOverride);
+
+  const { record, baseCategories, drafts, feedback, activeRecord } = readScopedState({
+    scope,
+    rawStored,
+    parsedStored,
+    fallbackState,
+    draftState,
+    feedbackState,
+  });
 
   function updateDraft(field: keyof OptionalConsentCategories, value: boolean) {
-    setDraftOverride((current) => ({ ...current, [field]: value }));
+    setDraftState((current) => {
+      const previous =
+        current?.scope === scope && current.rawStored === rawStored ? current.override : {};
+      return {
+        scope,
+        rawStored,
+        override: { ...previous, [field]: value },
+      };
+    });
   }
 
   function commit(
@@ -150,17 +205,15 @@ export function useCookieConsent(config?: CookieConsentConfig) {
     source: ConsentDecisionSource,
     kind: ConsentFeedbackKind,
   ) {
-    const next = buildConsentRecord(categories, source, {
+    const next = buildConsentRecord(maskToEnabled(categories, enabledCategories), source, {
       updatedAt: new Date().toISOString(),
       policyHash,
     });
     const persisted = writeStoredConsent(storageKey, next);
-    setFallbackState(persisted ? null : { storageKey, policyHash, record: next });
-    setDraftOverride(null);
-    setFeedback(kind);
+    setFallbackState(persisted ? null : { scope, record: next });
+    setDraftState(null);
+    setFeedbackState({ scope, kind });
   }
-
-  const activeRecord = record ?? createDefaultConsentRecord('');
 
   return {
     hasLoaded,
@@ -191,16 +244,7 @@ export function useCookieConsent(config?: CookieConsentConfig) {
       commit(ALL_REJECTED, source, 'saved');
     },
     saveDraft: () => {
-      commit(
-        {
-          analytics: enabledCategories.analytics && drafts.analytics,
-          externalMedia: enabledCategories.externalMedia && drafts.externalMedia,
-          telemetryReplay: enabledCategories.telemetryReplay && drafts.telemetryReplay,
-          marketing: enabledCategories.marketing && drafts.marketing,
-        },
-        'preferences_save',
-        'saved',
-      );
+      commit(drafts, 'preferences_save', 'saved');
     },
     withdrawOptional: () => {
       commit(ALL_REJECTED, 'preferences_save', 'withdrawn');

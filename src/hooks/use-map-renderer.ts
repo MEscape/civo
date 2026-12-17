@@ -31,23 +31,27 @@ export function useMapRenderer<T extends MapController>(
   useEffect(() => {
     const slot = containerRef.current;
     if (slot === null) {
-      return;
+      return undefined;
     }
     // Strict Mode and suspended subtrees may overlap initialization. Every instance owns an empty host.
     const host = document.createElement('div');
     host.className = 'h-full w-full';
     slot.appendChild(host);
+
     let isCancelled = false;
     let created: T | null = null;
     setIsLoading(true);
+
     const settled = () => {
       if (!isCancelled) {
         setIsLoading(false);
       }
     };
+
     const observer =
       typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => created?.resize?.());
     observer?.observe(host);
+
     void mount(host, { isActive: () => !isCancelled, onReady: settled, onFailure: settled })
       .then((instance) => {
         if (isCancelled) {
@@ -60,12 +64,15 @@ export function useMapRenderer<T extends MapController>(
         setRenderer(instance);
       })
       .catch(settled);
+
     return () => {
       isCancelled = true;
       observer?.disconnect();
       live.current = null;
       created?.destroy();
       host.remove();
+      setRenderer(null);
+      setIsLoading(true);
     };
   }, [mount]);
 

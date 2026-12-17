@@ -1,17 +1,5 @@
-import type { SVGProps } from 'react';
+import type { ReactElement, SVGProps } from 'react';
 
-/**
- * Union of every icon key exported from `components/icons/icons.tsx`.
- *
- * Derive — do not hard-code — this so adding an icon automatically
- * broadens the union without touching this file.
- *
- * Usage:
- * ```ts
- * import type { IconName } from "@/types/icons";
- * interface ButtonProps { icon?: IconName }
- * ```
- */
 import type { Icons } from '@components/icons/icons';
 
 /**
@@ -28,18 +16,14 @@ import type { Icons } from '@components/icons/icons';
 export type IconProps = SVGProps<SVGSVGElement>;
 
 /**
- * Callable type for any entry in the `Icons` map.
- *
- * Use this when you need to store an icon as a value, e.g.:
- *
- * ```ts
- * const icon: IconComponent = Icons.check;
- * ```
- *
- * Prefer accepting `IconComponent` over `React.FC<IconProps>` in component
- * APIs because React.FC carries implicit children and defaultProps baggage
- * that an SVG icon will never use.
+ * Callable type for any entry in the `Icons` map, e.g. `const icon: IconComponent = Icons.check`.
+ * Prefer `IconComponent` over `React.FC<IconProps>` to keep icon signatures minimal and explicit.
  */
-export type IconComponent = (props: IconProps) => React.ReactElement;
+export type IconComponent = (props: IconProps) => ReactElement;
 
+/**
+ * Union of every icon key exported from `components/icons/icons.tsx`.
+ *
+ * Derived automatically so adding an icon broadens the union without editing this file.
+ */
 export type IconName = keyof typeof Icons;

@@ -19,9 +19,7 @@ import { cn } from '@lib/utils';
 /* -------------------------------------------------------------------------- */
 
 /**
- * What a dialog says about its own state: the refusal of what was asked, the problems of what was typed, a
- * word of warning. One look in every dialog (the same box, size and spacing wherever it sits, also in a
- * dialog that opens another), and it is read out when it appears: a refusal as an alert, the rest as status.
+ * Dialog-level state feedback: refusal (`alert`) or status/warning/success (`status`).
  */
 export function DialogNotice({
   tone,
@@ -41,7 +39,7 @@ export function DialogNotice({
 /* ConfirmDialog                                                              */
 /* -------------------------------------------------------------------------- */
 
-/** The look every modal of the app has; the size is the widest its content may be. */
+/** Shared frame for all platform `<dialog>` modals. Never apply `flex`/`grid` on `<dialog>` itself. */
 function dialogClass(size: 'md' | 'lg'): string {
   return cn(
     'm-auto max-h-dialog-max w-[calc(100%-2rem)] overflow-y-auto rounded-token border border-border bg-surface p-6 text-start text-copy backdrop:bg-copy/50',
@@ -49,35 +47,33 @@ function dialogClass(size: 'md' | 'lg'): string {
   );
 }
 
+const DIALOG_ACTION_BUTTON_CLASS =
+  'h-auto min-h-8 max-w-full py-1 whitespace-normal [overflow-wrap:anywhere]';
+
 interface ConfirmDialogProps {
   readonly open: boolean;
   readonly title: string;
   readonly description?: string | undefined;
   /** The action that goes ahead. */
   readonly confirmLabel: string;
-  /** `destructive` (the default) when it gives something up; `default` when it only goes ahead. */
+  /** `destructive` (default) when giving something up; `default` when simply proceeding. */
   readonly confirmVariant?: 'destructive' | 'default';
-  /** What the question needs beside its words: a list of what will happen, a field for a note. */
+  /** Supporting details or fields beside the question. */
   readonly children?: ReactNode;
-  /** Both answers, Escape included, are out of reach while the confirmed action runs. */
+  /** Both answers, Escape included, are disabled while the confirmed action runs. */
   readonly isPending?: boolean;
-  /** The way ahead is not open yet (a choice is missing); the way back always is. */
+  /** Disables confirmation until prerequisites are met; Cancel stays available. */
   readonly isConfirmDisabled?: boolean;
   readonly size?: 'md' | 'lg';
-  /** The way back. It holds the initial focus, so a stray Enter keeps the visitor's work. */
+  /** Holds initial focus so an accidental Enter keeps the visitor's work. */
   readonly cancelLabel: string;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }
 
 /**
- * A modal question with two answers, on the platform's `<dialog>`: it traps
- * focus, makes the page behind it inert, closes on Escape (which answers
- * "cancel") and hands focus back to what had it before. Nothing closes it
- * while the confirmed action is pending, and tall content scrolls inside it.
- *
- * Never put a `display` utility (`flex`, `grid`) on the `<dialog>` itself: it
- * would override the closed state's `display: none`.
+ * Two-answer modal on native `<dialog>`. Visual and DOM button order always match (WCAG 2.4.3):
+ * `[Cancel, Confirm]` for ordinary confirmation, `[Confirm, Cancel]` for destructive confirmation.
  */
 export function ConfirmDialog({
   open,
@@ -96,6 +92,31 @@ export function ConfirmDialog({
   const { dialog, setDialog, cancelRef, handlers } = useModalDialog({ open, isPending, onCancel });
   const titleId = useId();
   const descriptionId = useId();
+
+  const confirmButton = (
+    <Button
+      type="button"
+      variant={confirmVariant}
+      disabled={isPending || isConfirmDisabled}
+      onClick={onConfirm}
+      className={DIALOG_ACTION_BUTTON_CLASS}
+    >
+      {confirmLabel}
+    </Button>
+  );
+
+  const cancelButton = (
+    <Button
+      ref={cancelRef}
+      type="button"
+      variant="outline"
+      disabled={isPending}
+      onClick={onCancel}
+      className={DIALOG_ACTION_BUTTON_CLASS}
+    >
+      {cancelLabel}
+    </Button>
+  );
 
   return (
     <dialog
@@ -127,32 +148,18 @@ export function ConfirmDialog({
           <div className="mt-4">{children}</div>
         </PortalContainerContext>
       )}
-      <div
-        className={cn(
-          'mt-6 flex flex-wrap gap-2 border-t border-border pt-4',
-          // The way back sits first when going ahead is the ordinary answer.
-          confirmVariant === 'default' ? 'flex-row-reverse justify-start' : 'justify-end',
+      <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+        {confirmVariant === 'default' ? (
+          <>
+            {cancelButton}
+            {confirmButton}
+          </>
+        ) : (
+          <>
+            {confirmButton}
+            {cancelButton}
+          </>
         )}
-      >
-        <Button
-          type="button"
-          variant={confirmVariant}
-          disabled={isPending || isConfirmDisabled}
-          onClick={onConfirm}
-          className="h-auto min-h-8 max-w-full py-1 whitespace-normal [overflow-wrap:anywhere]"
-        >
-          {confirmLabel}
-        </Button>
-        <Button
-          ref={cancelRef}
-          type="button"
-          variant="outline"
-          disabled={isPending}
-          onClick={onCancel}
-          className="h-auto min-h-8 max-w-full py-1 whitespace-normal [overflow-wrap:anywhere]"
-        >
-          {cancelLabel}
-        </Button>
       </div>
     </dialog>
   );
@@ -179,9 +186,7 @@ interface InfoDialogProps {
 }
 
 /**
- * A modal that shows one thing and what can be done with it (a booking's details), on the platform's
- * `<dialog>` like `ConfirmDialog`: focus is trapped, the page behind is inert, Escape closes it and
- * focus returns to what had it. Its actions sit in one row at the foot so they never crowd the facts.
+ * Detail modal on native `<dialog>` displaying structured facts and a single footer action row.
  */
 export function InfoDialog({
   open,
@@ -226,15 +231,13 @@ export function InfoDialog({
       </header>
       <PortalContainerContext value={dialog}>
         <div className="mt-4">{children}</div>
-      </PortalContainerContext>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-        <PortalContainerContext value={dialog}>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
           <div className="flex flex-wrap gap-2">{actions}</div>
-        </PortalContainerContext>
-        <Button ref={cancelRef} type="button" variant="outline" onClick={onClose}>
-          {closeLabel}
-        </Button>
-      </div>
+          <Button ref={cancelRef} type="button" variant="outline" onClick={onClose}>
+            {closeLabel}
+          </Button>
+        </div>
+      </PortalContainerContext>
     </dialog>
   );
 }
@@ -252,7 +255,7 @@ export interface UnusedCheckUse {
   readonly detail?: string | undefined;
 }
 
-/** The words of the dialog, already translated: what it says when something uses the thing, and what it offers. */
+/** Translated copy for in-use, live-use, and unknown-usage states. */
 export type DeleteWhenUnusedLabels = Readonly<
   Record<
     | 'inUseTitle'
@@ -270,7 +273,7 @@ interface DeleteWhenUnusedDialogProps {
   readonly open: boolean;
   /** Drafts still using it; `null` when that is unknown. */
   readonly uses: readonly UnusedCheckUse[] | null;
-  /** Where the live usage is resolved (publishing); set only when the live site still uses it. */
+  /** Where live usage is resolved (publishing); set only when the live site still uses it. */
   readonly liveHref?: string | undefined;
   /** The ordinary question, asked when nothing uses it. */
   readonly title: string;
@@ -283,9 +286,7 @@ interface DeleteWhenUnusedDialogProps {
 }
 
 /**
- * Deleting, or saying why not yet. What a page still shows is not deleted: the dialog lists each
- * use with a link to where it is switched, and the first is one click away. Only when nothing
- * uses it does it ask the ordinary question.
+ * Deletes an item when unused, or blocks deletion and links directly to each draft/live reference.
  */
 export function DeleteWhenUnusedDialog({
   open,
@@ -300,41 +301,26 @@ export function DeleteWhenUnusedDialog({
   onClose,
 }: DeleteWhenUnusedDialogProps) {
   const router = useRouter();
-  const next = uses?.[0]?.href ?? liveHref;
+  const baseProps = { open, cancelLabel: labels.close, onCancel: onClose };
+  const firstDraftUse = uses?.[0];
 
-  const way = { open, cancelLabel: labels.close, onCancel: onClose };
-
-  if (next === undefined) {
+  if (firstDraftUse !== undefined && uses !== null) {
     return (
       <ConfirmDialog
-        {...way}
-        title={title}
-        description={uses === null ? labels.unknownDescription : description}
-        confirmLabel={confirmLabel}
-        isPending={isPending}
-        onConfirm={onDelete}
-      />
-    );
-  }
-
-  const hasUses = uses !== null && uses.length > 0;
-  return (
-    <ConfirmDialog
-      {...way}
-      size="lg"
-      confirmVariant="default"
-      title={labels.inUseTitle}
-      description={hasUses ? labels.inUseDescription : labels.liveDescription}
-      confirmLabel={hasUses ? labels.openFirst : labels.openLive}
-      onConfirm={() => {
-        onClose();
-        router.push(next);
-      }}
-    >
-      {hasUses && (
+        {...baseProps}
+        size="lg"
+        confirmVariant="default"
+        title={labels.inUseTitle}
+        description={labels.inUseDescription}
+        confirmLabel={labels.openFirst}
+        onConfirm={() => {
+          onClose();
+          router.push(firstDraftUse.href);
+        }}
+      >
         <ul className="divide-y divide-border rounded-token border border-border">
-          {uses.map((use) => (
-            <li key={use.href}>
+          {uses.map((use, index) => (
+            <li key={`${use.href}\0${use.label}\0${String(index)}`}>
               <Link
                 href={use.href}
                 onClick={onClose}
@@ -343,15 +329,46 @@ export function DeleteWhenUnusedDialog({
                 <span className="min-w-0 truncate">
                   <span className="font-medium text-copy">{use.label}</span>
                   {use.detail !== undefined && (
-                    <span className="ml-2 text-xs text-copy-muted">{use.detail}</span>
+                    <span className="ms-2 text-xs text-copy-muted">{use.detail}</span>
                   )}
                 </span>
-                <ArrowRight className="size-3.5 shrink-0 text-copy-muted" aria-hidden="true" />
+                <ArrowRight
+                  className="size-3.5 shrink-0 text-copy-muted rtl:rotate-180"
+                  aria-hidden="true"
+                />
               </Link>
             </li>
           ))}
         </ul>
-      )}
-    </ConfirmDialog>
+      </ConfirmDialog>
+    );
+  }
+
+  if (liveHref !== undefined) {
+    return (
+      <ConfirmDialog
+        {...baseProps}
+        size="lg"
+        confirmVariant="default"
+        title={labels.inUseTitle}
+        description={labels.liveDescription}
+        confirmLabel={labels.openLive}
+        onConfirm={() => {
+          onClose();
+          router.push(liveHref);
+        }}
+      />
+    );
+  }
+
+  return (
+    <ConfirmDialog
+      {...baseProps}
+      title={title}
+      description={uses === null ? labels.unknownDescription : description}
+      confirmLabel={confirmLabel}
+      isPending={isPending}
+      onConfirm={onDelete}
+    />
   );
 }

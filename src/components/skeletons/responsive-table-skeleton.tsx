@@ -1,4 +1,4 @@
-import { DENSITY_CLASSES } from '@components/shared/responsive-table';
+import { CARD_CELL_CLASS, DENSITY_CLASSES } from '@components/shared/responsive-table';
 import type { Density } from '@components/shared/responsive-table';
 import { Skeleton } from '@components/ui/skeleton';
 import {
@@ -52,9 +52,7 @@ export function ResponsiveTableSkeleton({
                   key={column}
                   className={cn(
                     'min-w-0 p-0',
-                    column === columns - 1 || column === titleColumn
-                      ? 'block'
-                      : 'grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-start gap-4',
+                    column === columns - 1 || column === titleColumn ? 'block' : CARD_CELL_CLASS,
                     classes.cell,
                   )}
                 >

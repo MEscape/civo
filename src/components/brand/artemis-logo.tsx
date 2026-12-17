@@ -1,13 +1,8 @@
 import { cn } from '@lib/utils';
 
 /**
- * Artemis Connect, the company behind the platform, drawn from its logo file
- * (paths only: no script, no external reference). The original is black on
- * white; here it takes the text colour (`currentColor`), so it follows the
- * theme and dark mode instead of being a fixed black image.
- *
- * Coordinates are the source's: a 12540 unit square, flipped and scaled by
- * the group transform, so only the view box picks what is shown.
+ * Artemis Connect mark and wordmark rendered in `currentColor` so it follows theme and dark mode.
+ * Coordinates come from a 12540-unit square flipped and scaled via `SOURCE_TRANSFORM`.
  */
 const MARK_PATHS = [
   'M6270 9181 c0 -8 -143 -248 -492 -821 -102 -168 -283 -467 -403 -665 -119 -198 -244 -403 -276 -456 -32 -53 -59 -100 -59 -104 0 -16 348 12 528 43 l44 7 145 245 c222 377 505 841 510 837 4 -5 63 -104 293 -497 78 -135 146 -248 149 -252 10 -12 441 182 441 198 0 11 -58 112 -431 744 -421 716 -430 730 -440 730 -5 0 -9 -4 -9 -9z',
@@ -35,7 +30,6 @@ const WORDMARK_PATHS = [
   'M8430 4020 c0 -17 8 -19 68 -22 l67 -3 3 -182 2 -183 25 0 25 0 0 185 0 185 70 0 c63 0 70 2 70 20 0 19 -7 20 -165 20 -157 0 -165 -1 -165 -20z',
 ] as const;
 
-/** The source's own transform: y grows upward in the path data. */
 const SOURCE_TRANSFORM = 'translate(0,1254) scale(0.1,-0.1)';
 
 const VIEW_BOX = {
@@ -50,14 +44,16 @@ export interface ArtemisLogoProps {
   /** Sizes it; give a height (`h-6`) and the width follows. */
   readonly className?: string;
   /**
-   * The accessible name. Left out, the logo is decoration (the text beside it
-   * already names the brand) and is hidden from assistive technology.
+   * Accessible name. When omitted or blank, the logo is treated as decorative and hidden from
+   * assistive technology.
    */
   readonly title?: string;
 }
 
 export function ArtemisLogo({ variant = 'full', className, title }: ArtemisLogoProps) {
-  const isDecorative = title === undefined;
+  const accessibleTitle = title?.trim();
+  const isDecorative = accessibleTitle === undefined || accessibleTitle === '';
+
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -65,7 +61,7 @@ export function ArtemisLogo({ variant = 'full', className, title }: ArtemisLogoP
       fill="currentColor"
       role={isDecorative ? undefined : 'img'}
       aria-hidden={isDecorative ? true : undefined}
-      aria-label={title}
+      aria-label={isDecorative ? undefined : accessibleTitle}
       focusable="false"
       className={cn('w-auto shrink-0', className)}
     >

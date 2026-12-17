@@ -39,9 +39,8 @@ export interface SelectFieldProps extends Omit<ComponentProps<typeof Select>, 'c
 }
 
 /**
- * Label, select and its associated error message as one accessible unit.
- * It is controlled (`value`/`onValueChange`): a form library's `register`
- * cannot drive a Radix select, use `FormSelectField` for react-hook-form.
+ * Label, select, and associated error message as one accessible unit. Use `FormSelectField` for
+ * react-hook-form integration.
  */
 export function SelectField({
   id,
@@ -52,6 +51,7 @@ export function SelectField({
   ...selectProps
 }: SelectFieldProps) {
   const errorId = `${id}-error`;
+  const hasError = Boolean(errorMessage);
 
   return (
     <div className="space-y-1.5">
@@ -60,8 +60,8 @@ export function SelectField({
       <Select {...selectProps}>
         <SelectTrigger
           id={id}
-          aria-invalid={errorMessage ? true : undefined}
-          aria-describedby={errorMessage ? errorId : undefined}
+          aria-invalid={hasError ? true : undefined}
+          aria-describedby={hasError ? errorId : undefined}
         >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
@@ -93,11 +93,7 @@ export interface FormSelectFieldProps<
   readonly errorText: (code: string | undefined) => string | undefined;
 }
 
-/**
- * A `SelectField` bound to one react-hook-form value. A Radix select has no
- * native input behind it, so it is bound through the controller instead of
- * `register`.
- */
+/** A `SelectField` bound to one react-hook-form field through `useController`. */
 export function FormSelectField<TValues extends FieldValues, TName extends FieldPath<TValues>>({
   control,
   name,
@@ -157,10 +153,8 @@ interface RadioCardGroupProps {
 }
 
 /**
- * One choice from a few, each as a card with a sentence of explanation. A `RadioGroup` under the hood, so
- * assistive technology says "choose one of these" and the arrow keys move the choice; the card is the
- * label of its radio, so a press anywhere on it chooses, and the chosen card carries the radio's dot as
- * well as a ring, so it is not told by colour alone.
+ * Single choice rendered as radio-backed cards so selection is announced via `radiogroup` semantics
+ * and indicated by both radio dot and accent ring.
  */
 export function RadioCardGroup({
   legend,
@@ -175,6 +169,7 @@ export function RadioCardGroup({
   const id = useId();
   const legendId = `${id}-legend`;
   const errorId = `${id}-error`;
+  const hasError = Boolean(error);
 
   return (
     <div className="space-y-1.5">
@@ -188,7 +183,8 @@ export function RadioCardGroup({
         disabled={disabled}
         className={cn('auto-rows-fr', className)}
         aria-labelledby={legendId}
-        aria-describedby={error ? errorId : undefined}
+        aria-invalid={hasError ? true : undefined}
+        aria-describedby={hasError ? errorId : undefined}
       >
         {options.map((option) => {
           const itemId = `${id}-${option.value}`;
@@ -248,9 +244,7 @@ export interface AutocompleteFieldProps {
 }
 
 /**
- * A text field with a list of suggestions that the keyboard drives (arrows, Enter, Escape), as an
- * ARIA combobox. The list only suggests: typed text is always kept, so a place or a zone the list
- * does not know is still accepted. The caller decides what the options are and how they are found.
+ * Keyboard-driven ARIA combobox that suggests options while always accepting arbitrary typed text.
  */
 export function AutocompleteField({
   id,
@@ -275,6 +269,7 @@ export function AutocompleteField({
     onPick,
   });
   const { showList, highlighted, listId, optionId } = combobox;
+  const hasListbox = showList && options.length > 0;
 
   return (
     <div className="relative">
@@ -289,8 +284,8 @@ export function AutocompleteField({
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={showList}
-        aria-controls={showList ? listId : undefined}
-        aria-activedescendant={showList && highlighted >= 0 ? optionId(highlighted) : undefined}
+        aria-controls={hasListbox ? listId : undefined}
+        aria-activedescendant={hasListbox && highlighted >= 0 ? optionId(highlighted) : undefined}
         {...combobox.inputHandlers}
       />
       {showList && (
@@ -304,7 +299,7 @@ export function AutocompleteField({
             >
               {options.map((option, index) => (
                 <div
-                  key={option.value}
+                  key={`${option.value}\0${option.detail ?? ''}\0${String(index)}`}
                   id={optionId(index)}
                   role="option"
                   tabIndex={-1}

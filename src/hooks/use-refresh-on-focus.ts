@@ -9,26 +9,25 @@ const MIN_INTERVAL_MS = 1_000;
 
 /**
  * Re-reads the page when its tab becomes visible or its window gains focus, so a screen left open
- * while someone edited, published or booked elsewhere is current when they
- * return. The server stays the source of truth: this only asks it again.
+ * while someone edited, published or booked elsewhere is current when they return.
  */
 export function useRefreshOnFocus() {
   const router = useRouter();
   const lastRead = useRef(0);
 
   useEffect(() => {
-    // The page was just read.
-    lastRead.current = Date.now();
+    // The page was just read; use monotonic clock so wall-clock jumps do not stall refreshes.
+    lastRead.current = performance.now();
+
     function handleVisibility() {
-      if (
-        document.visibilityState !== 'visible' ||
-        Date.now() - lastRead.current < MIN_INTERVAL_MS
-      ) {
+      const now = performance.now();
+      if (document.visibilityState !== 'visible' || now - lastRead.current < MIN_INTERVAL_MS) {
         return;
       }
-      lastRead.current = Date.now();
+      lastRead.current = now;
       router.refresh();
     }
+
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('focus', handleVisibility);
     return () => {

@@ -21,7 +21,7 @@ interface ProcessStepsProps {
   readonly steps: readonly ProcessStep[];
 }
 
-/** How something goes, in order: numbered steps side by side, one below the other on a narrow screen. */
+/** Ordered instructional steps displayed horizontally on wider screens and stacked on narrow ones. */
 export function ProcessSteps({ label, steps }: ProcessStepsProps) {
   return (
     <ol
@@ -29,7 +29,7 @@ export function ProcessSteps({ label, steps }: ProcessStepsProps) {
       className="flex flex-col gap-3 rounded-token border border-border bg-surface p-4 sm:flex-row sm:items-start sm:gap-2"
     >
       {steps.map((step, index) => (
-        <li key={step.title} className="flex flex-1 items-start gap-2">
+        <li key={`${String(index)}-${step.title}`} className="flex flex-1 items-start gap-2">
           <span
             aria-hidden="true"
             className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
@@ -42,7 +42,7 @@ export function ProcessSteps({ label, steps }: ProcessStepsProps) {
           </div>
           {index < steps.length - 1 && (
             <ChevronRight
-              className="mt-1 hidden size-4 shrink-0 text-copy-muted sm:block"
+              className="mt-1 hidden size-4 shrink-0 text-copy-muted sm:block rtl:rotate-180"
               aria-hidden="true"
             />
           )}
@@ -65,7 +65,7 @@ interface OnboardingChecklistProps {
   readonly steps: readonly ChecklistStep[];
 }
 
-/** The shared presentation of setup progress; callers own eligibility, completion and actions. */
+/** Shared presentation of setup progress; callers own eligibility, completion, and actions. */
 export function OnboardingChecklist({
   title,
   progressLabel,
@@ -121,10 +121,7 @@ interface ReadyForUseNoticeProps {
   readonly actionLabel: string;
 }
 
-/**
- * Something is set up and the one step left is to use it on a page: a success note with a single
- * button to exactly where that happens. Shared by the screens that end in the page editor.
- */
+/** Success banner directing the user to place a newly configured item in the page editor. */
 export function ReadyForUseNotice({ message, href, actionLabel }: ReadyForUseNoticeProps) {
   return (
     <Alert variant="success" role="status">
@@ -134,7 +131,7 @@ export function ReadyForUseNotice({ message, href, actionLabel }: ReadyForUseNot
         <p className="min-w-0 flex-1 text-sm text-copy">{message}</p>
         <Link href={href} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
           {actionLabel}
-          <ArrowRight className="size-3.5" aria-hidden="true" />
+          <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
         </Link>
       </div>
     </Alert>

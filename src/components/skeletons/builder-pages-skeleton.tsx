@@ -1,11 +1,14 @@
-import { AdminPageSkeleton, WizardSkeleton } from '@components/skeletons/admin-skeletons';
+import {
+  AdminPageSkeleton,
+  SKELETON_PANEL_CLASS,
+  SKELETON_STRIP_CLASS,
+  WizardSkeleton,
+} from '@components/skeletons/admin-skeletons';
 import { Skeleton } from '@components/ui/skeleton';
 
-const ROWS = ['a', 'b', 'c', 'd'] as const;
+import { cn } from '@lib/utils';
 
-const PANEL = 'overflow-hidden rounded-token border border-border bg-surface shadow-sm';
-const PANEL_HEADER =
-  'flex items-center justify-between gap-3 border-b border-border bg-canvas px-4 py-3';
+const ROWS = ['a', 'b', 'c', 'd'] as const;
 
 /** A page: its sketch and title on the left, when it was saved in the middle, the way in on the right. */
 function PageRowSkeleton() {
@@ -29,16 +32,12 @@ function PageRowSkeleton() {
   );
 }
 
-/**
- * The placeholder of the page list while it streams in: the heading with its create action and the
- * framed list with a sketch per page, like `BuilderPagesAdministration`. It is the route's
- * `loading.tsx` and the Suspense fallback of the page.
- */
+/** Placeholder of the page list matching `BuilderPagesAdministration`. */
 export function BuilderPagesSkeleton() {
   return (
     <AdminPageSkeleton hasAction>
-      <div className={PANEL}>
-        <div className={PANEL_HEADER}>
+      <div className={SKELETON_PANEL_CLASS}>
+        <div className={cn(SKELETON_STRIP_CLASS, 'border-b border-border')}>
           <Skeleton className="h-4 w-40" />
           <Skeleton className="h-3 w-16" />
         </div>

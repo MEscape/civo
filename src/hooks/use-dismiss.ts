@@ -6,11 +6,9 @@ import type { RefObject } from 'react';
 export type DismissReason = 'escape' | 'outside';
 
 /**
- * Closes a popup that is open (a disclosure, a date picker) when the user
- * presses a pointer outside `rootRef` or hits Escape. The caller owns the
- * state and decides what each reason means (typically: close, and on
- * `'escape'` hand focus back to the trigger). Escape is consumed, so a popup
- * inside a modal `<dialog>` closes alone instead of closing the dialog too.
+ * Closes a popup that is open (a disclosure, a date picker) when the user presses a pointer
+ * outside `rootRef` or hits Escape. Escape is intercepted in the capture phase and stopped so a
+ * popup inside a modal `<dialog>` closes alone instead of closing the dialog too.
  */
 export function useDismiss(
   isOpen: boolean,
@@ -21,7 +19,7 @@ export function useDismiss(
   const dismissRef = useRef(onDismiss);
   useEffect(() => {
     dismissRef.current = onDismiss;
-  });
+  }, [onDismiss]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -35,14 +33,15 @@ export function useDismiss(
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') {
         event.preventDefault();
+        event.stopPropagation();
         dismissRef.current('escape');
       }
     }
     document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, { capture: true });
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, { capture: true });
     };
   }, [isOpen, rootRef]);
 }

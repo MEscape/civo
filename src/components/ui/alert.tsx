@@ -5,11 +5,8 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@lib/utils';
 
 /**
- * Alert banner. Uses the same four-variant semantic token triplet as Badge:
- * success/warning/danger/info — each with solid text, subtle bg, and border.
- *
- * Design intent: status tokens are STATIC — a website theme cannot change what
- * "danger" looks like. See globals.css §Semantic status tokens.
+ * Alert banner. Uses the four-variant semantic token triplet (success/warning/danger/info) —
+ * solid text, subtle background, and border. Status tokens are static across website themes.
  */
 const alertVariants = cva('relative w-full rounded-token border p-4', {
   variants: {
@@ -32,7 +29,7 @@ function Alert({ className, variant, ...props }: AlertProps) {
       role="alert"
       className={cn(
         alertVariants({ variant }),
-        '[&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg+div]:pl-7',
+        '[&>svg]:absolute [&>svg]:start-4 [&>svg]:top-4 [&>svg+div]:ps-7',
         className,
       )}
       {...props}

@@ -7,16 +7,13 @@ import { Skeleton } from '@components/ui/skeleton';
 
 import { cn } from '@lib/utils';
 
+import { SKELETON_PANEL_CLASS, SKELETON_STRIP_CLASS } from './admin-skeletons';
 import { ResponsiveTableSkeleton } from './responsive-table-skeleton';
 
-export const PANEL = 'overflow-hidden rounded-token border border-border bg-surface shadow-sm';
-const PANEL_HEADER =
-  'flex items-center justify-between gap-3 border-b border-border bg-canvas px-4 py-3';
+export const PANEL = SKELETON_PANEL_CLASS;
 
 /**
- * The frame every booking screen has, in the rhythm of `AdminPage` (one column, `space-y-6`), so
- * nothing jumps when the screen arrives: optional trail, the heading with its lead and main action,
- * then the screen's own blocks. The workspace bar above belongs to the layout and is not drawn here.
+ * Shared frame for booking screen skeletons in the rhythm of `AdminPage` (`space-y-6`).
  */
 export function ScreenSkeleton({
   hasCrumbs = false,
@@ -28,11 +25,7 @@ export function ScreenSkeleton({
   readonly hasCrumbs?: boolean;
   /** The line of text under the title; a few pages (a location, a new location or service) have none. */
   readonly hasDescription?: boolean;
-  /**
-   * How many buttons the heading has at its far edge. Only an action every viewer has in every state is
-   * drawn (the buttons of the team member and of a location); one that depends on the viewer's rights or
-   * on the data (a "New …" button, "Mark all read") appears with the screen and moves nothing.
-   */
+  /** Static header action placeholders visible to every viewer. */
   readonly actions?: number;
   /** The "Working at [location]" row a list of one location has under its heading. */
   readonly hasScope?: boolean;
@@ -42,31 +35,33 @@ export function ScreenSkeleton({
     <AdminContainer aria-busy="true">
       <Section className="space-y-6 py-8">
         <LoadingStatus />
-        <div aria-hidden="true" className="space-y-3">
-          {hasCrumbs && <Skeleton className="h-5 w-56 max-w-full" />}
-          <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="space-y-1">
-                <Skeleton className="h-8 w-56 max-w-full" />
-                {hasDescription && <Skeleton className="h-5 w-2/3 max-w-md" />}
+        <div aria-hidden="true" className="space-y-6">
+          <div className="space-y-3">
+            {hasCrumbs && <Skeleton className="h-5 w-56 max-w-full" />}
+            <div className="flex flex-wrap items-start justify-between gap-4 sm:flex-nowrap">
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="space-y-1">
+                  <Skeleton className="h-8 w-56 max-w-full" />
+                  {hasDescription && <Skeleton className="h-5 w-2/3 max-w-md" />}
+                </div>
+                {hasScope && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Skeleton className="h-5 w-20" />
+                    <Skeleton className="h-7.5 w-44 max-w-full" />
+                  </div>
+                )}
               </div>
-              {hasScope && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Skeleton className="h-5 w-20" />
-                  <Skeleton className="h-7.5 w-44 max-w-full" />
+              {actions > 0 && (
+                <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                  {Array.from({ length: actions }, (_, action) => (
+                    <Skeleton key={action} className="h-8 w-28" />
+                  ))}
                 </div>
               )}
             </div>
-            {actions > 0 && (
-              <div className="flex shrink-0 flex-wrap justify-end gap-2">
-                {Array.from({ length: actions }, (_, action) => (
-                  <Skeleton key={action} className="h-8 w-28" />
-                ))}
-              </div>
-            )}
           </div>
+          {children}
         </div>
-        {children}
       </Section>
     </AdminContainer>
   );
@@ -84,12 +79,12 @@ export function PanelSkeleton({
   readonly children: ReactNode;
   readonly hasDescription?: boolean;
   readonly hasMeta?: boolean;
-  /** What the header holds at its end in place of the count: a panel with controls (the calendar's period). */
+  /** What the header holds at its end in place of the count: e.g. the calendar's period controls. */
   readonly meta?: ReactNode;
 }) {
   return (
-    <div aria-hidden="true" className={cn(PANEL, className)}>
-      <div className={PANEL_HEADER}>
+    <div aria-hidden="true" className={cn(SKELETON_PANEL_CLASS, className)}>
+      <div className={cn(SKELETON_STRIP_CLASS, 'border-b border-border')}>
         <div className="min-w-0 space-y-1">
           <Skeleton className="h-5 w-32 max-w-full" />
           {hasDescription && <Skeleton className="h-4 w-56 max-w-full" />}
@@ -125,7 +120,7 @@ export function TableSkeleton({
 
 const TILES = ['a', 'b', 'c', 'd'] as const;
 
-/** The four figures the overview and the employee's start open with: a label, the figure, and what it counts. */
+/** The four figures the overview and the employee's start open with. */
 export function TilesSkeleton() {
   return (
     <div aria-hidden="true" className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -140,15 +135,12 @@ export function TilesSkeleton() {
   );
 }
 
-/** The note a page opens with (the hint of the open bookings, of the preferences), as the info alert draws it. */
+/** The note a page opens with (as the info alert draws it). */
 export function AlertSkeleton() {
   return <Skeleton aria-hidden="true" className="h-12 w-full" />;
 }
 
-/**
- * The filter strip of a list, as the lists draw it: the quick filters (chips) as a section of their
- * own, then the search and the selects with their button as another.
- */
+/** Filter strip placeholder: optional quick-filter chips above search, selects, and buttons. */
 export function FiltersSkeleton({
   hasChips = true,
   chips = 3,

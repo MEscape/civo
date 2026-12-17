@@ -56,20 +56,19 @@ function ConsentedPointMap({
 }
 
 /**
- * A map with one pin per place, for a list of places beside it or the place a form describes. Pins
- * are real buttons (named by their place, reachable by keyboard), so the map is never the only way to
- * a place. Mapbox loads only after explicit external-media consent (TDDDG § 25).
+ * Interactive pin map with keyboard-accessible button markers. Mapbox loads only after explicit
+ * external-media consent (TDDDG § 25).
  */
 export function PointMap(props: PointMapProps) {
   const t = useTranslations('app.privacy.externalMapPrompt');
   const { canRenderExternalMaps, allowExternalMedia } = useCookieConsent();
   const hasToken = !isBlank(props.tiles.accessToken);
-  const isAllowed = canRenderExternalMaps(hasToken);
 
-  if (!isAllowed) {
-    if (!hasToken) {
-      return null;
-    }
+  if (!hasToken) {
+    return null;
+  }
+
+  if (!canRenderExternalMaps(true)) {
     return (
       <div
         role="region"

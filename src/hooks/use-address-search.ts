@@ -23,7 +23,7 @@ interface AddressSearchOptions {
 /**
  * Suggestions for an address while someone types: asked 250 ms after the last key, never for fewer
  * than three letters, only after external-media consent, and a newer question cancels the older one.
- * A failed request just offers nothing, so the field stays a plain text field.
+ * A failed request offers nothing, so the field stays a plain text field.
  */
 export function useAddressSearch({
   query,
@@ -32,27 +32,30 @@ export function useAddressSearch({
   isEnabled,
 }: AddressSearchOptions) {
   const [state, setState] = useState<{
-    readonly query: string;
+    readonly requestKey: string;
     readonly hits: readonly GeocodeHit[];
-  }>({ query: '', hits: [] });
+  }>({ requestKey: '', hits: [] });
   const { canRenderExternalMaps } = useCookieConsent();
   const text = query.trim();
   const hasConsent = canRenderExternalMaps(!isBlank(accessToken));
-  const canAsk = isEnabled && hasConsent && text.length >= MIN_QUERY_LENGTH;
+  const canAsk = isEnabled && hasConsent && accessToken !== null && text.length >= MIN_QUERY_LENGTH;
+  const requestKey = canAsk ? `${language}\0${accessToken}\0${text}` : '';
 
   useEffect(() => {
-    if (!canAsk || accessToken === null) {
-      return;
+    if (!canAsk) {
+      return undefined;
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
       searchAddresses({ query: text, accessToken, language, signal: controller.signal })
         .then((hits) => {
-          setState({ query: text, hits });
+          if (!controller.signal.aborted) {
+            setState({ requestKey, hits });
+          }
         })
         .catch(() => {
           if (!controller.signal.aborted) {
-            setState({ query: text, hits: [] });
+            setState({ requestKey, hits: [] });
           }
         });
     }, DEBOUNCE_MS);
@@ -60,11 +63,11 @@ export function useAddressSearch({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [canAsk, text, accessToken, language]);
+  }, [canAsk, requestKey, text, accessToken, language]);
 
   return {
-    hits: canAsk && state.query === text ? state.hits : [],
-    /** Asked, and the answer for the text now in the field has not come yet. */
-    isSearching: canAsk && state.query !== text,
+    hits: canAsk && state.requestKey === requestKey ? state.hits : [],
+    /** Asked, and the answer for the current text and language has not arrived yet. */
+    isSearching: canAsk && state.requestKey !== requestKey,
   };
 }

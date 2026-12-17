@@ -29,7 +29,8 @@ export function subscribeToConsentStore(storageKey: string, onStoreChange: () =>
     }
   };
   const handleCustomEvent = (event: Event) => {
-    const detailKey = event instanceof CustomEvent ? (event.detail as unknown) : undefined;
+    const detailKey =
+      event instanceof CustomEvent && typeof event.detail === 'string' ? event.detail : undefined;
     if (detailKey === undefined || detailKey === storageKey) {
       onStoreChange();
     }

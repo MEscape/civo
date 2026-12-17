@@ -6,6 +6,8 @@ import type { MapController, MapLifecycle } from '@hooks/use-map-renderer';
 
 import { useTranslations } from '@i18n/client';
 
+import { noop } from '@lib/utils';
+
 import type MapboxGl from 'mapbox-gl';
 import type { Map as MapboxMap, Marker } from 'mapbox-gl';
 
@@ -35,10 +37,20 @@ const FIT_PADDING = 72;
  * scaling the positioned element scales its offset too and the pin jumps across the map); the inner
  * face is what is drawn, and the one that grows when the pin is picked out.
  */
-const PIN_BASE =
-  'group size-8 cursor-pointer rounded-full outline-none focus-visible:ring-4 focus-visible:ring-focus/50 data-[active=true]:z-10';
+const PIN_BASE_CLASSES = [
+  'group',
+  'size-8',
+  'cursor-pointer',
+  'rounded-full',
+  'outline-none',
+  'focus-visible:ring-4',
+  'focus-visible:ring-focus/50',
+  'data-[active=true]:z-10',
+] as const;
+
 const FACE_BASE =
   'flex size-full items-center justify-center rounded-full border-2 border-surface font-heading text-xs font-semibold shadow-md transition-[scale] motion-reduce:transition-none group-data-[active=true]:scale-125 group-data-[active=true]:ring-4 group-data-[active=true]:ring-focus/40';
+
 const PIN_TONES: Record<MapPointTone, string> = {
   primary: 'bg-primary text-primary-foreground',
   warning: 'bg-warning text-status-foreground',
@@ -49,6 +61,12 @@ export interface PointMapController extends MapController {
   setPoints(points: readonly MapPoint[]): void;
   setActive(id: string | null): void;
 }
+
+const NOOP_CONTROLLER: PointMapController = {
+  setPoints: noop,
+  setActive: noop,
+  destroy: noop,
+};
 
 export interface MarkerLayerOptions {
   readonly mapboxgl: typeof MapboxGl;
@@ -138,10 +156,10 @@ export class MarkerLayer implements PointMapController {
   /**
    * Draws a pin's tone, text and name. The button's classes are added, never replaced as a whole:
    * Mapbox puts its own class on the marker's element (`mapboxgl-marker`, which positions it over
-   * the map), and a pin painted again when more places arrive would lose it and drop out of the map.
+   * the map), and replacing `className` would strip it.
    */
   private paint(element: HTMLButtonElement, point: MapPoint): void {
-    element.classList.add(...PIN_BASE.split(' '));
+    element.classList.add(...PIN_BASE_CLASSES);
     const face = element.firstElementChild ?? element.appendChild(document.createElement('span'));
     face.className = `${FACE_BASE} ${PIN_TONES[point.tone]}`;
     face.textContent = point.text;
@@ -151,11 +169,15 @@ export class MarkerLayer implements PointMapController {
   /** Moves the camera only when the set of places changed, never for a hover. */
   private fit(points: readonly MapPoint[]): void {
     const { mapboxgl, map, prefersReducedMotion } = this.options;
+    const [first] = points;
+    if (first === undefined) {
+      this.fitted = '';
+      return;
+    }
     const signature = points
       .map(({ id, lng, lat }) => `${id}:${String(lng)}:${String(lat)}`)
       .join('|');
-    const [first] = points;
-    if (first === undefined || signature === this.fitted) {
+    if (signature === this.fitted) {
       return;
     }
     this.fitted = signature;
@@ -191,8 +213,8 @@ interface PointMapOptions {
 
 /**
  * Mounts a Mapbox map for `PointMap` and keeps its pins in step with the points. Mapbox's own
- * control texts are replaced with the app's; a refused token or a failed load ends in `isFailed`.
- * Handlers are read at call time, so a new callback never rebuilds the WebGL map.
+ * control texts are replaced with the app's; a refused token or a failed load ends in `isFailed`,
+ * which resets automatically if `accessToken` or `styleUrl` changes.
  */
 export function usePointMap({
   accessToken,
@@ -203,7 +225,10 @@ export function usePointMap({
   onSelect,
 }: PointMapOptions) {
   const t = useTranslations('app');
-  const [isFailed, setIsFailed] = useState(false);
+  const mapKey = `${accessToken}\0${styleUrl}`;
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const isFailed = failedKey === mapKey;
+
   const latest = useRef({ onActiveChange, onSelect });
   const controls = useMemo(
     () => ({
@@ -216,6 +241,7 @@ export function usePointMap({
     [t],
   );
   const controlTexts = useRef(controls);
+
   useEffect(() => {
     latest.current = { onActiveChange, onSelect };
     controlTexts.current = controls;
@@ -228,6 +254,10 @@ export function usePointMap({
           import('mapbox-gl'),
           import('mapbox-gl/dist/mapbox-gl.css'),
         ]);
+        // Skip creating a WebGL context if the host was already torn down while chunks loaded.
+        if (!lifecycle.isActive()) {
+          return NOOP_CONTROLLER;
+        }
         mapboxgl.accessToken = accessToken;
         const map = new mapboxgl.Map({
           container: host,
@@ -244,8 +274,8 @@ export function usePointMap({
         });
         map.on('error', (event) => {
           const status = (event.error as { status?: number } | undefined)?.status;
-          if (status === HTTP_UNAUTHORIZED || status === HTTP_FORBIDDEN) {
-            setIsFailed(true);
+          if ((status === HTTP_UNAUTHORIZED || status === HTTP_FORBIDDEN) && lifecycle.isActive()) {
+            setFailedKey(mapKey);
             lifecycle.onFailure();
           }
         });
@@ -265,12 +295,14 @@ export function usePointMap({
           },
         });
       } catch (error) {
-        setIsFailed(true);
-        lifecycle.onFailure();
+        if (lifecycle.isActive()) {
+          setFailedKey(mapKey);
+          lifecycle.onFailure();
+        }
         throw error;
       }
     },
-    [accessToken, styleUrl],
+    [accessToken, styleUrl, mapKey],
   );
 
   const synchronize = useCallback(

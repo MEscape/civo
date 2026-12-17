@@ -89,12 +89,15 @@ export function TableRowDetailsTrigger({
       id={details.triggerId}
       aria-label={accessibleName}
       aria-expanded={details.isExpanded}
-      aria-controls={details.detailsId}
+      aria-controls={details.isExpanded ? details.detailsId : undefined}
       onClick={details.toggle}
       className="h-auto min-h-7 min-w-0 max-w-full shrink justify-start py-1 text-start whitespace-normal text-copy"
     >
       <ChevronDown
-        className={cn('size-3.5 shrink-0', details.isExpanded && 'rotate-180')}
+        className={cn(
+          'size-3.5 shrink-0 transition-transform motion-reduce:transition-none',
+          details.isExpanded && 'rotate-180',
+        )}
         aria-hidden="true"
       />
       <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>

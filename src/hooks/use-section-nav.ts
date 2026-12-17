@@ -19,23 +19,34 @@ export interface AppNavLink {
   readonly hint?: string;
 }
 
+function cleanPathname(path: string): string {
+  const withoutQueryOrHash = path.split(/[?#]/, 1)[0] ?? path;
+  if (withoutQueryOrHash.length > 1 && withoutQueryOrHash.endsWith('/')) {
+    return withoutQueryOrHash.slice(0, -1);
+  }
+  return withoutQueryOrHash;
+}
+
 /** Whether `link` is the page the reader is on, or a destination above it. */
 export function isCurrent(
   pathname: string | null,
   { href, isBrand = false, isExact = false, isActive, isDisabled = false }: AppNavLink,
-) {
-  if (isDisabled) {
+): boolean {
+  if (isDisabled || isBrand) {
     return false;
   }
   if (isActive !== undefined) {
-    return isActive && !isBrand;
+    return isActive;
   }
-  const target = href.split('?')[0] ?? href;
-  return (
-    pathname !== null &&
-    !isBrand &&
-    (pathname === target || (!isExact && pathname.startsWith(`${target}/`)))
-  );
+  if (pathname === null) {
+    return false;
+  }
+  const currentPath = cleanPathname(pathname);
+  const target = cleanPathname(href);
+  if (currentPath === target) {
+    return true;
+  }
+  return !isExact && target !== '/' && currentPath.startsWith(`${target}/`);
 }
 
 interface TabMeasures {
@@ -50,9 +61,9 @@ interface TabMeasures {
 }
 
 /**
- * How many tabs fit in `available` pixels, in order: all of them beside the
- * group's button when they can, else as many as fit beside the "more"
- * button, which then holds the rest and the group's links.
+ * How many tabs fit in `available` pixels, in order: all of them beside the group's button when
+ * they can, else as many as fit beside the "more" button, which then holds the rest and the
+ * group's links.
  */
 export function fitTabs(available: number, measures: TabMeasures): number {
   const { tabs, gap, group, more } = measures;
@@ -86,11 +97,9 @@ interface SectionNavInput {
 }
 
 /**
- * Which of the website bar's tabs fit. An invisible copy of every item (`measureRef`) is measured
- * whenever the room (`areaRef`) changes; the caller owns both refs, since a ref handed back from a
- * hook cannot be read during render, and the tabs that do not fit, with the grouped links,
- * move into one dropdown. With too little room for even two tabs, `isCompact` says to use one
- * dropdown for all sections.
+ * Computes which of the website bar's tabs fit. An invisible copy of every item (`measureRef`) is
+ * measured whenever the room (`areaRef`) or labels change; overflow tabs and grouped links move
+ * into one dropdown. With too little room for two tabs, `isCompact` collapses into one dropdown.
  */
 export function useSectionNav(
   { label, moreLabel, links, pathname }: SectionNavInput,
@@ -103,6 +112,7 @@ export function useSectionNav(
   const grouped = sections.filter((link) => link.group !== undefined);
   const groupLabel = grouped[0]?.group;
   const current = sections.find((link) => isCurrent(pathname, link));
+  const labelSignature = tabs.map((tab) => tab.label).join('\0');
 
   // The server cannot measure this bar. Start compact so narrow screens never overflow before hydration.
   const [visibleCount, setVisibleCount] = useState(0);
@@ -113,19 +123,27 @@ export function useSectionNav(
     if (area === null || measure === null) {
       return undefined;
     }
-    // The observer reports once right away, then on every change of the room.
-    const observer = new ResizeObserver(() => {
+
+    const recalculate = () => {
       const widths = [...measure.children].map((item) => (item as HTMLElement).offsetWidth);
       const more = widths.pop() ?? 0;
       const group = groupLabel === undefined ? 0 : (widths.pop() ?? 0);
       setVisibleCount(fitTabs(area.clientWidth, { tabs: widths, gap: TAB_GAP_PX, group, more }));
-    });
+    };
+
+    if (typeof ResizeObserver === 'undefined') {
+      recalculate();
+      return undefined;
+    }
+
+    // The observer reports once right away, then on every change of the room or measured items.
+    const observer = new ResizeObserver(recalculate);
     observer.observe(area);
     observer.observe(measure);
     return () => {
       observer.disconnect();
     };
-  }, [areaRef, measureRef, tabs.length, groupLabel]);
+  }, [areaRef, measureRef, labelSignature, groupLabel, moreLabel, label]);
 
   const overflow = [...tabs.slice(visibleCount), ...grouped];
   const overflowMenu =

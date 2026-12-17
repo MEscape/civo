@@ -43,7 +43,7 @@ function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) 
   return (
     <tr
       className={cn(
-        'border-b border-border transition-colors hover:bg-canvas data-[state=selected]:bg-canvas',
+        'border-b border-border transition-colors hover:bg-canvas data-[state=selected]:bg-canvas motion-reduce:transition-none',
         className,
       )}
       {...props}
@@ -55,8 +55,8 @@ function TableHead({ className, ...props }: ThHTMLAttributes<HTMLTableCellElemen
   return (
     <th
       className={cn(
-        'h-9 px-4 text-left align-middle text-xs font-medium text-copy-muted',
-        '[&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-px',
+        'h-9 px-4 text-start align-middle text-xs font-medium text-copy-muted',
+        '[&:has([role=checkbox])]:pe-0 [&>[role=checkbox]]:translate-y-px',
         className,
       )}
       {...props}
@@ -69,7 +69,7 @@ function TableCell({ className, ...props }: TdHTMLAttributes<HTMLTableCellElemen
     <td
       className={cn(
         'p-4 align-middle text-copy',
-        '[&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-px',
+        '[&:has([role=checkbox])]:pe-0 [&>[role=checkbox]]:translate-y-px',
         className,
       )}
       {...props}
@@ -81,17 +81,12 @@ function TableCaption({ className, ...props }: HTMLAttributes<HTMLTableCaptionEl
   return <caption className={cn('mt-4 text-sm text-copy-muted', className)} {...props} />;
 }
 
-/**
- * Minimal skeleton row for use in a loading state.
- *
- * Usage: render N of these inside a `<TableBody>` while data is loading.
- * Column count must match the real table.
- */
+/** Minimal skeleton row for use inside a `<TableBody>` while data loads. */
 function TableSkeletonRow({ columns }: { columns: number }) {
   return (
     <tr aria-hidden="true" className="border-b border-border">
-      {Array.from({ length: columns }).map((_, i) => (
-        <td key={i} className="p-4">
+      {Array.from({ length: columns }, (_, index) => (
+        <td key={index} className="p-4">
           <Skeleton className="h-4 w-full" />
         </td>
       ))}

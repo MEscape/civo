@@ -4,7 +4,13 @@ import { useTranslations } from '@i18n/client';
 
 import { cn } from '@lib/utils';
 
-import { PAGER_FOCUS, PAGER_ITEM, visiblePages } from './pagination-parts';
+import {
+  PAGER_FOCUS,
+  PAGER_ITEM,
+  pageEntryKey,
+  pagerPageClass,
+  visiblePages,
+} from './pagination-parts';
 
 export interface PaginationButtonsProps {
   readonly page: number;
@@ -15,15 +21,16 @@ export interface PaginationButtonsProps {
 }
 
 /**
- * The pager of `Pagination` for a list that is held in a form and not in the address (the exceptions
- * of a location, of a resource, of an employee): the same steps and numbered pages, with the same look,
- * as buttons. Renders nothing for a single page.
+ * Client-state pager matching `Pagination` visually for in-form lists. Renders nothing for a
+ * single page.
  */
 export function PaginationButtons({ page, pageCount, onPage, label }: PaginationButtonsProps) {
   const t = useTranslations('app');
   if (pageCount <= 1) {
     return null;
   }
+
+  const entries = visiblePages(page, pageCount);
   const step = (target: number, text: string, isEnabled: boolean) => (
     <button
       type="button"
@@ -41,13 +48,17 @@ export function PaginationButtons({ page, pageCount, onPage, label }: Pagination
     <nav aria-label={label}>
       <ul className="flex flex-wrap items-center gap-1">
         <li>{step(page - 1, t('pagination.previous'), page > 1)}</li>
-        {visiblePages(page, pageCount).map((entry, index) =>
-          entry === null ? (
-            <li key={`gap-${String(index)}`} aria-hidden="true" className="px-1 text-copy-muted">
-              …
-            </li>
-          ) : (
-            <li key={entry}>
+        {entries.map((entry, index) => {
+          const key = pageEntryKey(entry, entries, index);
+          if (entry === null) {
+            return (
+              <li key={key} aria-hidden="true" className="px-1 text-copy-muted">
+                {'\u2026'}
+              </li>
+            );
+          }
+          return (
+            <li key={key}>
               <button
                 type="button"
                 aria-label={t('pagination.page', { page: entry })}
@@ -55,19 +66,13 @@ export function PaginationButtons({ page, pageCount, onPage, label }: Pagination
                 onClick={() => {
                   onPage(entry);
                 }}
-                className={cn(
-                  PAGER_ITEM,
-                  PAGER_FOCUS,
-                  entry === page
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'hover:bg-canvas',
-                )}
+                className={pagerPageClass(entry === page)}
               >
                 {entry}
               </button>
             </li>
-          ),
-        )}
+          );
+        })}
         <li>{step(page + 1, t('pagination.next'), page < pageCount)}</li>
       </ul>
     </nav>
