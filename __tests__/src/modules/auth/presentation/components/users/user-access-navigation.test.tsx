@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { UserAccessEditor } from '@modules/auth/presentation/components/users/user-access-editor.client';
 import en from '@modules/auth/presentation/i18n/en.json';
 
+import { UnsavedChangesProvider } from '@components/providers/unsaved-changes-provider';
+
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock('@i18n', () => ({
   Link: ({ href, children, ...props }: ComponentProps<'a'>) => (
@@ -39,15 +41,22 @@ describe('access dialog navigation', () => {
   it('keeps edits when navigation is cancelled and follows the website link only after explicit discard', async () => {
     render(
       <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-        <UserAccessEditor
-          userId="person"
-          userName="Ada"
-          userEmail="ada@example.org"
-          isPlatformAdmin={false}
-          memberships={[{ tenantId: 'one', roles: ['viewer'] }]}
-          websites={[{ id: 'one', name: 'Town' }]}
-          websiteHrefs={{ one: '/websites/one/users' }}
-        />
+        <UnsavedChangesProvider
+          title={en.auth.users.access.unsavedTitle}
+          description={en.auth.users.access.unsavedDescription}
+          confirmLabel={en.auth.users.access.discard}
+          cancelLabel={en.auth.users.access.keepEditing}
+        >
+          <UserAccessEditor
+            userId="person"
+            userName="Ada"
+            userEmail="ada@example.org"
+            isPlatformAdmin={false}
+            memberships={[{ tenantId: 'one', roles: ['viewer'] }]}
+            websites={[{ id: 'one', name: 'Town' }]}
+            websiteHrefs={{ one: '/websites/one/users' }}
+          />
+        </UnsavedChangesProvider>
       </NextIntlClientProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Manage access Ada' }));

@@ -142,6 +142,7 @@ describe('user administration inside one website', () => {
     });
     expect(view.canManage).toBe(false);
     expect(view.manageableTenantIds).toEqual([]);
+    expect(world.listInvitations).not.toHaveBeenCalled();
   });
 
   it('ignores a website filter in the address: the scope is the website', async () => {

@@ -16,15 +16,7 @@ beforeEach(() => {
 function show() {
   render(
     <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-      <ProfileForm
-        profile={{
-          name: 'Ada',
-          email: 'ada@example.org',
-          emailVerified: true,
-          createdAt: new Date('2026-01-01'),
-          image: null,
-        }}
-      />
+      <ProfileForm profile={{ name: 'Ada', image: null }} />
     </NextIntlClientProvider>,
   );
 }

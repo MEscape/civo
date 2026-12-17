@@ -1,6 +1,7 @@
 import { UserPlus } from '@components/icons/icons';
 import { AdminPage, AdminPageHeader } from '@components/layout/admin-page';
 import { I18nProvider } from '@components/providers/i18n-provider';
+import { UnsavedChangesProvider } from '@components/providers/unsaved-changes-provider';
 // @ui-plain pagination built here from the loaded slices; UsersTable and OpenInvitations draw it in their DataPanel footers
 import { Pagination } from '@components/shared/pagination';
 import { Alert } from '@components/ui/alert';
@@ -122,47 +123,54 @@ export async function UsersAdministration({
       <I18nProvider locale={locale} namespaces={['auth']}>
         <UsersHeader t={t} isWebsite={isWebsite} inviteHref={inviteHref} />
         <UsersNotices {...view} />
-        <UsersTable
-          users={users.items}
-          selfId={view.selfId}
-          scope={scope.kind}
-          canManage={canManage}
-          canManagePlatform={view.canManagePlatform}
-          websites={websites}
-          manageableTenantIds={view.manageableTenantIds}
-          websiteHrefs={
-            isWebsite
-              ? undefined
-              : Object.fromEntries(websites.map(({ id }) => [id, scope.websiteUsersHref(id)]))
-          }
-          globalUsersHref={isWebsite ? scope.globalUsersHref : undefined}
-          sort={sort}
-          sortHref={view.sortHref}
-          total={users.total}
-          isFiltered={view.isFiltered}
-          resetHref={pathname}
-          inviteHref={inviteHref}
-          toolbar={
-            <UsersFilters
-              pathname={pathname}
-              text={text}
-              role={role}
-              pageSize={pageSize}
-              sort={formatSort(sort)}
-              {...(isWebsite ? {} : { websites, websiteId })}
-            />
-          }
-          pagination={
-            users.pageCount > 1 ? (
-              <Pagination
-                locale={locale}
-                slice={users}
-                hrefFor={view.hrefFor}
-                label={t('users.pagination.nav')}
+        <UnsavedChangesProvider
+          title={t('users.access.unsavedTitle')}
+          description={t('users.access.unsavedDescription')}
+          confirmLabel={t('users.access.discard')}
+          cancelLabel={t('users.access.keepEditing')}
+        >
+          <UsersTable
+            users={users.items}
+            selfId={view.selfId}
+            scope={scope.kind}
+            canManage={canManage}
+            canManagePlatform={view.canManagePlatform}
+            websites={websites}
+            manageableTenantIds={view.manageableTenantIds}
+            websiteHrefs={
+              isWebsite
+                ? undefined
+                : Object.fromEntries(websites.map(({ id }) => [id, scope.websiteUsersHref(id)]))
+            }
+            globalUsersHref={isWebsite ? scope.globalUsersHref : undefined}
+            sort={sort}
+            sortHref={view.sortHref}
+            total={users.total}
+            isFiltered={view.isFiltered}
+            resetHref={pathname}
+            inviteHref={inviteHref}
+            toolbar={
+              <UsersFilters
+                pathname={pathname}
+                text={text}
+                role={role}
+                pageSize={pageSize}
+                sort={formatSort(sort)}
+                {...(isWebsite ? {} : { websites, websiteId })}
               />
-            ) : undefined
-          }
-        />
+            }
+            pagination={
+              users.pageCount > 1 ? (
+                <Pagination
+                  locale={locale}
+                  slice={users}
+                  hrefFor={view.hrefFor}
+                  label={t('users.pagination.nav')}
+                />
+              ) : undefined
+            }
+          />
+        </UnsavedChangesProvider>
         {canManage && (
           <OpenInvitations
             invitations={invitations.items}

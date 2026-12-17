@@ -3,7 +3,6 @@
 import type { ChangeEvent } from 'react';
 
 import { ArrowRight, Pencil } from '@components/icons/icons';
-import { UnsavedChangesProvider } from '@components/providers/unsaved-changes-provider';
 import { ConfirmDialog } from '@components/shared/dialog';
 import { CheckboxField, FieldMessage } from '@components/shared/field';
 import { SelectField } from '@components/shared/select-field';
@@ -96,7 +95,7 @@ function AddWebsite({
  * only what changed, counting it as it goes. Every change is checked again by
  * the server, which also keeps each website's last administrator.
  */
-function AccessEditor({
+export function UserAccessEditor({
   userId,
   userName,
   userEmail,
@@ -211,20 +210,5 @@ function AccessEditor({
         </div>
       </ConfirmDialog>
     </>
-  );
-}
-
-/** The shared navigation guard also covers website links inside the access dialog. */
-export function UserAccessEditor(props: UserAccessEditorProps) {
-  const t = useTranslations('auth');
-  return (
-    <UnsavedChangesProvider
-      title={t('users.access.unsavedTitle')}
-      description={t('users.access.unsavedDescription')}
-      confirmLabel={t('users.access.discard')}
-      cancelLabel={t('users.access.keepEditing')}
-    >
-      <AccessEditor {...props} />
-    </UnsavedChangesProvider>
   );
 }

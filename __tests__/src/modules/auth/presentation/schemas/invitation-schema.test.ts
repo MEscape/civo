@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { acceptInvitationSchema } from '@modules/auth/presentation/schemas/accept-invitation-schema';
+import {
+  acceptInvitationActionSchema,
+  acceptInvitationSchema,
+} from '@modules/auth/presentation/schemas/accept-invitation-schema';
+import {
+  parseAcceptInvitationPageParams,
+  parseEmailVerifiedPageParams,
+  parseResetPasswordPageParams,
+  parseSignInPageParams,
+} from '@modules/auth/presentation/schemas/page-params-schema';
 import { inviteUserSchema } from '@modules/auth/presentation/schemas/user-admin-schema';
 
 const SITE_1 = '00000000-0000-4000-8000-000000000001';
@@ -57,5 +66,30 @@ describe('invitation boundary validation', () => {
     expect(acceptInvitationSchema.safeParse({ ...input, token: 'a'.repeat(513) }).success).toBe(
       false,
     );
+    expect(acceptInvitationSchema.safeParse({ ...input, token: 'bad/token!' }).success).toBe(false);
+    expect(acceptInvitationSchema.safeParse({ token: 'token', name: 'Ada' }).success).toBe(false);
+    expect(
+      acceptInvitationActionSchema.safeParse({ token: 'token', password: 'a-long-password-1' })
+        .success,
+    ).toBe(false);
+    expect(
+      acceptInvitationActionSchema.safeParse({
+        token: 'Case_Sensitive-Token',
+        name: 'Ada',
+        password: 'a-long-password-1',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('falls back safely when page params are not plain objects', () => {
+    for (const raw of [null, undefined, 'bad', 42, []]) {
+      expect(parseSignInPageParams(raw)).toEqual({ returnTo: undefined });
+      expect(parseResetPasswordPageParams(raw)).toEqual({ token: undefined });
+      expect(parseAcceptInvitationPageParams(raw)).toEqual({ token: undefined });
+      expect(parseEmailVerifiedPageParams(raw)).toEqual({
+        hasFailed: false,
+        invitationToken: undefined,
+      });
+    }
   });
 });

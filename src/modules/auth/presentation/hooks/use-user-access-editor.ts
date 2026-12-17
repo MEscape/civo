@@ -16,7 +16,9 @@ import { setUserAccessAction } from '../actions/set-user-access-action';
 import { useAuthErrorText } from './use-auth-error-text';
 
 import type { TenantRole } from '../../application/contracts/auth-constraints';
-import type { AccessChange } from '../components/users/website-access-card';
+
+/** How a website's row differs from what is stored. */
+export type AccessChange = 'none' | 'new' | 'changed' | 'removed';
 
 interface UserAccessEditorInput {
   readonly userId: string;

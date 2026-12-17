@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import { AUTH_VALIDATION_CODES, ROLES } from '../../application/contracts/auth-constraints';
+import {
+  AUTH_VALIDATION_CODES,
+  ROLES,
+  isValidWebsiteTenantId,
+} from '../../application/contracts/auth-constraints';
 
 import { emailSchema } from './auth-fields-schema';
 
@@ -14,7 +18,11 @@ export const PLATFORM_TARGET = '__platform__';
 export const inviteFormSchema = z.object({
   email: emailSchema,
   role: z.enum(ROLES, { message: AUTH_VALIDATION_CODES.roleInvalid }),
-  tenantId: z.string().min(1, { message: AUTH_VALIDATION_CODES.tenantInvalid }),
+  tenantId: z
+    .string()
+    .refine((value) => value === PLATFORM_TARGET || isValidWebsiteTenantId(value), {
+      message: AUTH_VALIDATION_CODES.tenantInvalid,
+    }),
 });
 
 export type InviteValues = z.infer<typeof inviteFormSchema>;

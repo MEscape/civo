@@ -45,7 +45,7 @@ export async function ProfileAdministration({ locale }: { readonly locale: Local
           cancelLabel={t('profile.keepEditing')}
         >
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <ProfileForm profile={profile} />
+            <ProfileForm profile={{ name: profile.name, image: profile.image }} />
             <DataPanel title={t('profile.accountTitle')}>
               <DataPanelBody>
                 <dl className="space-y-5 text-sm">

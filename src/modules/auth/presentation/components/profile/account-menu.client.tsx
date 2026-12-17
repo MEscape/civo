@@ -22,7 +22,11 @@ import { ProfileAvatar } from './profile-avatar';
 
 import type { ProfileView } from '../../../application/contracts/profile-views';
 
-export function AccountMenu({ profile }: { readonly profile: ProfileView }) {
+export function AccountMenu({
+  profile,
+}: {
+  readonly profile: Pick<ProfileView, 'name' | 'email' | 'image'>;
+}) {
   const t = useTranslations('auth');
   return (
     <DropdownMenu>

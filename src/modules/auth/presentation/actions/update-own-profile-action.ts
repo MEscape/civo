@@ -13,11 +13,12 @@ import { profileFormDataSchema, profileSchema } from '../schemas/profile-schema'
 /** Only name, file bytes, and the explicit removal flag cross into the use case. */
 export async function updateOwnProfileAction(input: unknown): Promise<ActionResult<void>> {
   const parsed = parseAuthInput(profileFormDataSchema, input).andThen((data) => {
-    const file = data.get('image');
+    const entry = data.get('image');
+    const file = entry instanceof File && entry.size === 0 ? undefined : (entry ?? undefined);
     return parseAuthInput(profileSchema, {
       name: data.get('name'),
       removeImage: data.get('removeImage') === 'true',
-      image: file ?? undefined,
+      image: file,
     });
   });
   if (parsed.isErr()) {

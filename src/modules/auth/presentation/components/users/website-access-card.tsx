@@ -15,9 +15,7 @@ import { ROLES } from '../../../application/contracts/auth-constraints';
 import { ROLE_HINT_KEYS, ROLE_MESSAGE_KEYS } from '../../messages/message-keys';
 
 import type { TenantRole } from '../../../application/contracts/auth-constraints';
-
-/** How a website's row differs from what is stored. */
-export type AccessChange = 'none' | 'new' | 'changed' | 'removed';
+import type { AccessChange } from '../../hooks/use-user-access-editor';
 
 export interface WebsiteAccessCardProps {
   /** Unique within the page: ids of the checkboxes. */
@@ -80,7 +78,10 @@ export function WebsiteAccessCard({
             onClick={onToggleRemoved}
           >
             {isRemoved ? (
-              t('users.access.keep')
+              <>
+                {t('users.access.keep')}
+                <span className="sr-only"> {websiteName}</span>
+              </>
             ) : (
               <>
                 <Trash2 className="size-3.5" aria-hidden="true" />

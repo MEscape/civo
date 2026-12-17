@@ -13,7 +13,11 @@ import { ProfilePhotoPicker } from './profile-photo-picker.client';
 
 import type { ProfileView } from '../../../application/contracts/profile-views';
 
-export function ProfileForm({ profile }: { readonly profile: ProfileView }) {
+export function ProfileForm({
+  profile,
+}: {
+  readonly profile: Pick<ProfileView, 'name' | 'image'>;
+}) {
   const t = useTranslations('auth');
   const id = useId();
   const {
@@ -44,7 +48,7 @@ export function ProfileForm({ profile }: { readonly profile: ProfileView }) {
           <DataPanelBody>
             <ProfilePhotoPicker
               id={`${id}-image`}
-              name={profile.name}
+              name={nameField.value}
               image={image}
               imageField={imageField}
               buttonRef={photoButtonRef}

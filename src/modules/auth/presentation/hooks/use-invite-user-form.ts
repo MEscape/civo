@@ -96,13 +96,13 @@ export function useInviteUserForm({
         if (!result.ok) {
           setFormErrorCode(applyActionError(result.error, form.setError));
           wizard.showErrors(Object.keys(result.error.fieldErrors ?? {}));
+          submitting.current = false;
           return;
         }
         form.reset();
         router.replace(`${listHref}?invited=1`);
       } catch {
         setFormErrorCode(AUTH_ERROR_CODES.invitationFailed);
-      } finally {
         submitting.current = false;
       }
     });

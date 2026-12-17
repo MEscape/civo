@@ -19,6 +19,4 @@ export const profileSchema = z.object({
     .optional(),
 });
 
-export const profileFormDataSchema = z.instanceof(FormData, {
-  message: AUTH_VALIDATION_CODES.nameRequired,
-});
+export const profileFormDataSchema = z.instanceof(FormData);

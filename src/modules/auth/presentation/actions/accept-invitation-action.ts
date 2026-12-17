@@ -7,7 +7,7 @@ import type { ActionResult } from '@lib/result';
 
 import { getAuthCommands } from '../../composition';
 import { ROOT_LAYOUT_PATH } from '../routes';
-import { acceptInvitationSchema } from '../schemas/accept-invitation-schema';
+import { acceptInvitationActionSchema } from '../schemas/accept-invitation-schema';
 import { parseAuthInput } from '../schemas/parse-auth-input';
 
 import type { AcceptInvitationOutcome } from '../../application/contracts/invitation-views';
@@ -19,7 +19,7 @@ import type { AcceptInvitationOutcome } from '../../application/contracts/invita
 export async function acceptInvitationAction(
   input: unknown,
 ): Promise<ActionResult<AcceptInvitationOutcome>> {
-  const result = await parseAuthInput(acceptInvitationSchema, input).asyncAndThen((values) =>
+  const result = await parseAuthInput(acceptInvitationActionSchema, input).asyncAndThen((values) =>
     getAuthCommands().acceptInvitation.execute(values),
   );
 

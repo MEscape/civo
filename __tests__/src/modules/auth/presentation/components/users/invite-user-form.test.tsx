@@ -28,10 +28,12 @@ function Intl({ children }: { readonly children: ReactNode }) {
   );
 }
 
+const SITE_1 = '00000000-0000-4000-8000-000000000001';
+
 const website = {
-  listHref: '/websites/site-1/users',
+  listHref: `/websites/${SITE_1}/users`,
   initialRole: 'viewer' as const,
-  initialTenantId: 'site-1',
+  initialTenantId: SITE_1,
 };
 
 beforeEach(() => vi.clearAllMocks());
@@ -58,7 +60,7 @@ describe('invite wizard', () => {
     expect(inviteUserAction).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
     await waitFor(() => {
-      expect(navigation.replace).toHaveBeenCalledWith('/websites/site-1/users?invited=1');
+      expect(navigation.replace).toHaveBeenCalledWith(`/websites/${SITE_1}/users?invited=1`);
     });
     expect(inviteUserAction).toHaveBeenCalledTimes(1);
 
@@ -98,7 +100,7 @@ describe('invite wizard', () => {
         step="access"
         listHref="/websites/users"
         initialRole="viewer"
-        websites={[{ id: 'site-1', name: 'Town' }]}
+        websites={[{ id: SITE_1, name: 'Town' }]}
       />,
       { wrapper: Intl },
     );
@@ -113,7 +115,7 @@ describe('invite wizard', () => {
         step="access"
         listHref="/websites/users"
         initialRole="viewer"
-        websites={[{ id: 'site-1', name: 'Town' }]}
+        websites={[{ id: SITE_1, name: 'Town' }]}
         canInvitePlatformAdmin
       />,
       { wrapper: Intl },

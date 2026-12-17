@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-import { ANY_FILTER_VALUE } from '@components/shared/filter-bar';
-
 import { pageParamsSchema } from '@lib/pagination';
 
 import {
@@ -78,11 +76,7 @@ export const userListParamsSchema = pageParamsSchema.extend({
   invitationsPage: z.string().optional().catch(undefined),
   q: z.string().trim().max(CREDENTIAL_LIMITS.searchMax).optional().catch(undefined),
   role: filterRoleSchema.optional().catch(undefined),
-  website: z
-    .string()
-    .refine((value) => value !== ANY_FILTER_VALUE && isValidWebsiteTenantId(value))
-    .optional()
-    .catch(undefined),
+  website: z.string().refine(isValidWebsiteTenantId).optional().catch(undefined),
   /** Set by the invite page after sending, so the list says the invitation went out. */
   invited: z.literal('1').optional().catch(undefined),
   sort: z.string().optional().catch(undefined),

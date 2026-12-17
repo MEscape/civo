@@ -15,9 +15,10 @@ export async function AccountNavigation({ locale }: { readonly locale: Locale })
     }
     throw new Error(result.error.code, { cause: result.error });
   }
+  const { name, email, image } = result.value;
   return (
     <I18nProvider locale={locale} namespaces={['auth']}>
-      <AccountMenu profile={result.value} />
+      <AccountMenu profile={{ name, email, image }} />
     </I18nProvider>
   );
 }

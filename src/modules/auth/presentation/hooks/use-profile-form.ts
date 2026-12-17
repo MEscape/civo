@@ -29,7 +29,7 @@ interface CommittedImageState {
   readonly url: string | null;
 }
 
-export function useProfileForm(profile: ProfileView) {
+export function useProfileForm(profile: Pick<ProfileView, 'name' | 'image'>) {
   const errorText = useAuthErrorText();
   const form = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
@@ -75,10 +75,16 @@ export function useProfileForm(profile: ProfileView) {
     setIsSaved(false);
     form.clearErrors('image');
     const isValid = profileSchema.shape.image.safeParse(file).success;
+    const isAcceptedFile = file !== undefined && isValid;
     setImageErrorCode(isValid ? null : AUTH_VALIDATION_CODES.profileImageInvalid);
-    form.setValue('image', isValid ? file : undefined, { shouldDirty: true, shouldValidate: true });
-    form.setValue('removeImage', false, { shouldDirty: true });
-    setSelectedPreviewUrl(file !== undefined && isValid ? URL.createObjectURL(file) : null);
+    form.setValue('image', isAcceptedFile ? file : undefined, {
+      shouldDirty: isAcceptedFile,
+      shouldValidate: true,
+    });
+    if (isAcceptedFile && form.getValues('removeImage')) {
+      form.setValue('removeImage', false, { shouldDirty: true });
+    }
+    setSelectedPreviewUrl(isAcceptedFile ? URL.createObjectURL(file) : null);
   }
 
   function clearPhotoSelection() {

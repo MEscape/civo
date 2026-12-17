@@ -66,12 +66,15 @@ export function SignInForm({ returnTo }: SignInFormProps) {
         }
         // Keep the email so it can be corrected, but never leave a rejected password behind.
         form.resetField('password');
-        setFormErrorCode(applyActionError(result.error, form.setError));
-        form.setFocus('password');
+        const formError = applyActionError(result.error, form.setError);
+        setFormErrorCode(formError);
+        if (formError !== null) {
+          form.setFocus('password');
+        }
+        submitting.current = false;
       } catch {
         form.resetField('password');
         setFormErrorCode(AUTH_ERROR_CODES.providerFailed);
-      } finally {
         submitting.current = false;
       }
     });

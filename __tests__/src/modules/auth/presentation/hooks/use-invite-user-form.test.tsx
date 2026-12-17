@@ -27,7 +27,8 @@ function wrapper({ children }: { readonly children: ReactNode }) {
   );
 }
 
-const websites = [{ id: 'website-1', name: 'Website One' }];
+const WEBSITE_1 = '00000000-0000-4000-8000-000000000001';
+const websites = [{ id: WEBSITE_1, name: 'Website One' }];
 const submitEvent = { preventDefault: () => undefined } as SyntheticEvent<HTMLFormElement>;
 
 function renderReview(options: Partial<InviteUserFormOptions>, values: Record<string, string>) {
@@ -66,20 +67,20 @@ describe('useInviteUserForm', () => {
     const { result } = renderReview(
       {
         initialRole: 'editor',
-        initialTenantId: 'website-1',
-        listHref: '/websites/website-1/users',
+        initialTenantId: WEBSITE_1,
+        listHref: `/websites/${WEBSITE_1}/users`,
       },
       { email: 'ada@example.org' },
     );
     await submit(result);
     await waitFor(() => {
-      expect(navigation.replace).toHaveBeenCalledWith('/websites/website-1/users?invited=1');
+      expect(navigation.replace).toHaveBeenCalledWith(`/websites/${WEBSITE_1}/users?invited=1`);
     });
     expect(inviteUserAction).toHaveBeenCalledWith({
       scope: 'website',
       email: 'ada@example.org',
       role: 'editor',
-      tenantId: 'website-1',
+      tenantId: WEBSITE_1,
     });
     expect(result.current.form.getValues('email')).toBe('');
   });
@@ -104,7 +105,7 @@ describe('useInviteUserForm', () => {
       { websites },
       { email: 'ada@example.org', tenantId: PLATFORM_TARGET },
     );
-    expect(result.current.targetOptions.map((option) => option.value)).toEqual(['website-1']);
+    expect(result.current.targetOptions.map((option) => option.value)).toEqual([WEBSITE_1]);
     await submit(result);
     expect(inviteUserAction).not.toHaveBeenCalled();
     expect(result.current.form.getFieldState('tenantId').error?.message).toBe(
@@ -114,7 +115,7 @@ describe('useInviteUserForm', () => {
   });
 
   it('sends a person who skipped to the review back to the step that misses an entry', async () => {
-    const { result } = renderReview({ websites }, { tenantId: 'website-1' });
+    const { result } = renderReview({ websites }, { tenantId: WEBSITE_1 });
     await submit(result);
     await waitFor(() => {
       expect(navigation.push).toHaveBeenCalledWith('/websites/users/invite?step=person');
@@ -131,7 +132,7 @@ describe('useInviteUserForm', () => {
         fieldErrors: { email: ['auth.validation.email_invalid'] },
       },
     });
-    const { result } = renderReview({ initialTenantId: 'website-1' }, { email: 'ada@example.org' });
+    const { result } = renderReview({ initialTenantId: WEBSITE_1 }, { email: 'ada@example.org' });
     await submit(result);
     await waitFor(() => {
       expect(result.current.form.getFieldState('email').error?.message).toBe(

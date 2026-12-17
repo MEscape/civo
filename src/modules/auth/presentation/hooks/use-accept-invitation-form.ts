@@ -45,7 +45,10 @@ export function useAcceptInvitationForm(token: string, requiresExistingAccount =
     setFormErrorCode(null);
     startTransition(async () => {
       try {
-        const result = await acceptInvitationAction(values);
+        const payload = requiresExistingAccount
+          ? { token: values.token }
+          : { token: values.token, name: values.name, password: values.password };
+        const result = await acceptInvitationAction(payload);
         if (result.ok) {
           setStatus(result.data.status);
           return;

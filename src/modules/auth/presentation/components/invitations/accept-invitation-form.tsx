@@ -62,7 +62,9 @@ export function AcceptInvitationForm({
       )}
     >
       <form
-        onSubmit={form.handleSubmit(accept.handleSubmit)}
+        onSubmit={(event) => {
+          void form.handleSubmit(accept.handleSubmit)(event);
+        }}
         noValidate
         aria-busy={accept.isPending}
         className="space-y-5"

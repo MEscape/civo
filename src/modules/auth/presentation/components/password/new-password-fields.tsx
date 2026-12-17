@@ -58,7 +58,7 @@ export function NewPasswordFields({
         label={confirmLabel}
         autoComplete="new-password"
         error={confirmError}
-        guidanceId={matchId}
+        {...(confirmation.length > 0 && confirmation === password ? { guidanceId: matchId } : {})}
         {...confirmRegistration}
       >
         <PasswordMatch id={matchId} password={password} confirmation={confirmation} />

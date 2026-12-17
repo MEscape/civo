@@ -18,10 +18,8 @@ import type {
 type ValidKeys = NestedKeyOf<MessageCatalog['auth']>;
 
 /**
- * Codes -> translation keys. Keys are absolute (the `auth` namespace is
- * part of the key) because the same table also resolves shared keys such as
- * `errors.infrastructure`. `satisfies Record<AuthCode, ...>` makes a new
- * code fail to compile until it has a message.
+ * Codes -> translation keys within the `auth` namespace. `satisfies Record<AuthCode, ValidKeys>`
+ * makes a new code fail to compile until it has a message.
  *
  * `accountConflict` and the provider/mailer failures deliberately get the
  * generic messages: the precise reason must not reach the client.

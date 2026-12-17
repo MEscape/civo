@@ -7,7 +7,6 @@ import { Badge } from '@components/ui/badge';
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
-import { toInvitationRowDto } from '../../dto/user-dto';
 import { ROLE_MESSAGE_KEYS } from '../../messages/message-keys';
 
 import { RevokeInvitationButton } from './revoke-invitation-button.client';
@@ -46,11 +45,11 @@ export async function OpenInvitations({
       ) : (
         <ul className="divide-y divide-border">
           {invitations.map((invitation) => {
-            const row = toInvitationRowDto(invitation);
+            const expiresIso = invitation.expiresAt.toISOString();
             return (
-              <li key={row.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <li key={invitation.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 space-y-1">
-                  <p className="break-all text-sm font-medium text-copy">{row.email}</p>
+                  <p className="break-all text-sm font-medium text-copy">{invitation.email}</p>
                   <p className="flex flex-wrap items-center gap-1.5 text-xs text-copy-muted">
                     <Badge variant="outline">{t(ROLE_MESSAGE_KEYS[invitation.role])}</Badge>
                     {isGlobal && (
@@ -60,14 +59,14 @@ export async function OpenInvitations({
                           : (invitation.websiteName ?? invitation.tenantId)}
                       </span>
                     )}
-                    <time dateTime={row.expiresAt}>
-                      {t('users.invitations.expires', { date: formats.date(row.expiresAt) })}
+                    <time dateTime={expiresIso}>
+                      {t('users.invitations.expires', { date: formats.date(expiresIso) })}
                     </time>
                   </p>
                 </div>
                 <RevokeInvitationButton
-                  invitationId={row.id}
-                  email={row.email}
+                  invitationId={invitation.id}
+                  email={invitation.email}
                   tenantId={invitation.tenantId}
                 />
               </li>

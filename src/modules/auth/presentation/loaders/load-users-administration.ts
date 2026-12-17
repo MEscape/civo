@@ -2,15 +2,18 @@ import type { Locale } from '@i18n';
 
 import { getTranslations } from '@i18n/server';
 
-import { formatSort, nextSort, resolvePageRequest, resolveSort } from '@lib/pagination';
+import { formatSort, nextSort, resolvePageRequest, resolveSort, toPage } from '@lib/pagination';
 import type { PageRequest, SortSpec } from '@lib/pagination';
 import type { AppResultAsync } from '@lib/result';
 import { buildQueryString } from '@lib/utils';
 
-import { USER_SORT_FIELDS } from '../../application/contracts/auth-constraints';
+import {
+  INVITATION_PAGE_SIZE,
+  USER_SORT_FIELDS,
+} from '../../application/contracts/auth-constraints';
 import { userListParamsSchema } from '../schemas/user-admin-schema';
 
-import { ANY_WEBSITE, DEFAULT_USER_SORT, orNotFound } from './users-listing';
+import { DEFAULT_USER_SORT, orNotFound } from './users-listing';
 
 import type { UserSortField } from '../../application/contracts/auth-constraints';
 import type {
@@ -18,8 +21,6 @@ import type {
   PlatformUserListing,
   UserListReaders,
 } from '../../application/contracts/user-views';
-
-const INVITATION_PAGE_SIZE = 20;
 
 /**
  * Where user management is shown: one website, or every website the viewer
@@ -80,10 +81,7 @@ function parseFilters(
     sort: resolveSort(params.sort, USER_SORT_FIELDS, DEFAULT_USER_SORT),
     text: params.q === undefined || params.q === '' ? null : params.q,
     role: params.role ?? null,
-    websiteId:
-      scope.kind === 'global' && params.website !== undefined && params.website !== ANY_WEBSITE
-        ? params.website
-        : null,
+    websiteId: scope.kind === 'global' && params.website !== undefined ? params.website : null,
     isInvited: params.invited !== undefined,
   };
 }
@@ -155,6 +153,62 @@ function buildLinks(
   };
 }
 
+async function loadScopedDetails({
+  scope,
+  queries,
+  filters,
+  locale,
+}: {
+  readonly scope: UsersScope;
+  readonly queries: UserListReaders;
+  readonly filters: Filters;
+  readonly locale: Locale;
+}) {
+  if (scope.kind === 'website') {
+    const [people, t] = await Promise.all([
+      readPeople(scope, queries, filters),
+      getTranslations({ locale, namespace: 'auth' }),
+    ]);
+    const { websiteName, ...listing } = orNotFound(people);
+    const openInvitations = listing.canManage
+      ? orNotFound(
+          await queries.listInvitations.execute(filters.invitationPage, {
+            kind: 'website',
+            tenantId: scope.websiteId,
+          }),
+        )
+      : { ...toPage([], 0, filters.invitationPage), isTruncated: false };
+    return {
+      listing,
+      websiteName,
+      t,
+      openInvitations,
+      websites: [{ id: scope.websiteId, name: websiteName ?? scope.websiteId }],
+      isWebsiteListTruncated: openInvitations.isTruncated,
+    };
+  }
+  const [people, invitations, options, t] = await Promise.all([
+    readPeople(scope, queries, filters),
+    queries.listInvitations.execute(filters.invitationPage, {
+      kind: 'global',
+      ...(filters.websiteId === null ? {} : { tenantId: filters.websiteId }),
+    }),
+    queries.listManageableWebsites.execute(),
+    getTranslations({ locale, namespace: 'auth' }),
+  ]);
+  const { websiteName, ...listing } = orNotFound(people);
+  const openInvitations = orNotFound(invitations);
+  const websiteOptions = orNotFound(options);
+  return {
+    listing,
+    websiteName,
+    t,
+    openInvitations,
+    websites: websiteOptions.websites,
+    isWebsiteListTruncated: websiteOptions.isTruncated || openInvitations.isTruncated,
+  };
+}
+
 /**
  * Reads what the user page shows in either scope: the filters from the
  * address, one page of people with their website access, the open invitations,
@@ -169,27 +223,8 @@ export async function loadUsersAdministration({
   queries,
 }: LoadUsersAdministrationInput) {
   const filters = parseFilters(scope, searchParams);
-  const [people, invitations, options, t] = await Promise.all([
-    readPeople(scope, queries, filters),
-    queries.listInvitations.execute(
-      filters.invitationPage,
-      scope.kind === 'website'
-        ? { kind: 'website', tenantId: scope.websiteId }
-        : {
-            kind: 'global',
-            ...(filters.websiteId === null ? {} : { tenantId: filters.websiteId }),
-          },
-    ),
-    scope.kind === 'global' ? queries.listManageableWebsites.execute() : undefined,
-    getTranslations({ locale, namespace: 'auth' }),
-  ]);
-  const { websiteName, ...listing } = orNotFound(people);
-  const openInvitations = orNotFound(invitations);
-  const websiteOptions = options === undefined ? null : orNotFound(options);
-  const websites =
-    scope.kind === 'website'
-      ? [{ id: scope.websiteId, name: websiteName ?? scope.websiteId }]
-      : (websiteOptions?.websites ?? []);
+  const { listing, websiteName, t, openInvitations, websites, isWebsiteListTruncated } =
+    await loadScopedDetails({ scope, queries, filters, locale });
 
   return {
     ...listing,
@@ -201,7 +236,7 @@ export async function loadUsersAdministration({
     websiteName,
     websites,
     /** More websites are managed than one selector or invitation list reads. */
-    isWebsiteListTruncated: (websiteOptions?.isTruncated ?? false) || openInvitations.isTruncated,
+    isWebsiteListTruncated,
     text: filters.text,
     role: filters.role,
     websiteId: filters.websiteId,
