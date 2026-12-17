@@ -15,6 +15,7 @@ import { BERLIN, between, day } from '../support/time-fixtures';
 const FRIDAY = '2027-01-15';
 const TUESDAY = '2027-01-12';
 const WEDNESDAY = '2027-01-13';
+const THIRD_LOCATION = '00000000-0000-4000-8000-000000000103';
 
 const EIGHT_TO_FIVE = { ranges: [{ startMinute: 8 * 60, endMinute: 17 * 60 }], breaks: [] };
 const CLOSED = { ranges: [], breaks: [] };
@@ -62,7 +63,7 @@ describe('where a person works on a day', () => {
   it('lets a location serve the person who is sent there, and no other', () => {
     expect(servesLocation(person, OTHER_LOCATION)).toBe(true);
     expect(servesLocation(employee('ben'), OTHER_LOCATION)).toBe(false);
-    expect(servesLocation(person, toBookingLocationId('loc-third'))).toBe(false);
+    expect(servesLocation(person, toBookingLocationId(THIRD_LOCATION))).toBe(false);
   });
 });
 
@@ -103,16 +104,19 @@ describe('when a person works at a location', () => {
 });
 
 describe('where a manager sends someone', () => {
-  const rules = { home: LOCATION, locationIds: new Set([LOCATION, OTHER_LOCATION, 'loc-third']) };
+  const rules = {
+    home: LOCATION,
+    locationIds: new Set([LOCATION, OTHER_LOCATION, THIRD_LOCATION]),
+  };
   const spell = (locationId: string, from: string, to: string) => ({ locationId, from, to });
 
   it('reads the spells in the order of their days', () => {
     const read = parseCoverage(
-      [spell('loc-third', FRIDAY, FRIDAY), spell(OTHER_LOCATION, TUESDAY, WEDNESDAY)],
+      [spell(THIRD_LOCATION, FRIDAY, FRIDAY), spell(OTHER_LOCATION, TUESDAY, WEDNESDAY)],
       rules,
     )._unsafeUnwrap();
 
-    expect(read.map((entry) => entry.locationId)).toEqual([OTHER_LOCATION, 'loc-third']);
+    expect(read.map((entry) => entry.locationId)).toEqual([OTHER_LOCATION, THIRD_LOCATION]);
   });
 
   it.each([
@@ -128,7 +132,7 @@ describe('where a manager sends someone', () => {
 
   it('refuses two spells on one day, naming both, because a person is in one place at a time', () => {
     const error = parseCoverage(
-      [spell(OTHER_LOCATION, TUESDAY, WEDNESDAY), spell('loc-third', WEDNESDAY, FRIDAY)],
+      [spell(OTHER_LOCATION, TUESDAY, WEDNESDAY), spell(THIRD_LOCATION, WEDNESDAY, FRIDAY)],
       rules,
     )._unsafeUnwrapErr();
 

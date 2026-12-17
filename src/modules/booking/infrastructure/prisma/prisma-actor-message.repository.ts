@@ -11,6 +11,7 @@ import { MESSAGE_SELECT, toActorMessage } from './actor-message-record-mapper';
 import { toRecordInstant } from './instant-record-mapper';
 import { messagesOf } from './tenant-ownership';
 
+import type { ActorMessageId } from '../../domain/models/ids';
 import type {
   ActorMessagePage,
   ActorMessageRepository,
@@ -24,7 +25,6 @@ const failures = createPersistenceFailures({
   subject: 'Actor message',
 });
 
-/** One member's inbox: the website and the member are part of every statement. */
 export class PrismaActorMessageRepository implements ActorMessageRepository {
   list(
     scope: BookingScope,
@@ -33,16 +33,18 @@ export class PrismaActorMessageRepository implements ActorMessageRepository {
   ): AppResultAsync<ActorMessagePage, InfrastructureAppError> {
     return fromThrowableAsync(async () => {
       const own = () => messagesOf(scope).where({ recipientActorId: actorId });
-      const records = await own()
-        .select(...MESSAGE_SELECT)
-        .orderBy([(message) => message.createdAt.desc(), (message) => message.id.desc()])
-        .limit(limit)
-        .offset(offset)
-        .all();
-      const { total } = await own().aggregate((aggregate) => ({ total: aggregate.count() }));
-      const { unread } = await own()
-        .where((message) => message.readAt.isNull())
-        .aggregate((aggregate) => ({ unread: aggregate.count() }));
+      const [records, { total }, { unread }] = await Promise.all([
+        own()
+          .select(...MESSAGE_SELECT)
+          .orderBy([(message) => message.createdAt.desc(), (message) => message.id.desc()])
+          .limit(limit)
+          .offset(offset)
+          .all(),
+        own().aggregate((aggregate) => ({ total: aggregate.count() })),
+        own()
+          .where((message) => message.readAt.isNull())
+          .aggregate((aggregate) => ({ unread: aggregate.count() })),
+      ]);
       return { records, total, unread };
     }, failures.infraOnly('listMessages')).andThen(({ records, total, unread }) =>
       combine(records.map(toActorMessage)).map((items) => ({ items, total, unread })),
@@ -65,7 +67,7 @@ export class PrismaActorMessageRepository implements ActorMessageRepository {
   markRead(
     scope: BookingScope,
     actorId: ActorId,
-    { messageId, now }: { readonly messageId: string | null; readonly now: Instant },
+    { messageId, now }: { readonly messageId: ActorMessageId | null; readonly now: Instant },
   ): AppResultAsync<number, InfrastructureAppError> {
     return fromThrowableAsync(async () => {
       let unread = messagesOf(scope)
@@ -79,5 +81,4 @@ export class PrismaActorMessageRepository implements ActorMessageRepository {
   }
 }
 
-/** The one instance the composition root wires (the adapter holds no state). */
 export const prismaActorMessageRepository = new PrismaActorMessageRepository();

@@ -27,12 +27,6 @@ export type CancelBookingError =
   | BookingWriteError
   | InfrastructureAppError;
 
-/**
- * A manager cancels a booking or a hold. The service's policy still has its say (cancelling may be
- * switched off, or reserved for other actors), but the customer's deadline does not bind a manager.
- * The customer is told after the write returned. Safe to repeat: the second call finds the booking
- * already cancelled and answers with the rule's error, changing nothing.
- */
 export class CancelBooking {
   constructor(private readonly deps: BookingDependencies) {}
 
@@ -41,11 +35,13 @@ export class CancelBooking {
 
     return this.deps.access
       .authorizeWebsite('booking.manage', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) =>
+      .andThen((access) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, access.actor).map(() => access),
+      )
+      .andThen((access) =>
         retryOnStale(() =>
-          findBooking(this.deps, actor, input.bookingId).andThen(
-            ({ scope, stored, service, location }) =>
+          findBooking(this.deps, access, input.bookingId).andThen(
+            ({ actor, scope, stored, service, location }) =>
               cancelBooking({ booking: stored.booking, service, actor: 'manager', now })
                 .asyncAndThen((cancelled) =>
                   saveChange(this.deps, { scope, before: stored, next: cancelled, now }),

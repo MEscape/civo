@@ -12,11 +12,6 @@ import type { TeamDependencies } from '../booking-dependencies';
 import type { WebsiteTargetInput } from '../contracts/booking-inputs';
 import type { OwnProfileView } from '../contracts/team-views';
 
-/**
- * The signed-in employee's own calendar: their location, their qualifications (read only), their
- * week and absences, where a manager sends them, and what day it is for them. `null` while nobody has set
- * it up. Found by the person, never by an id. Needs `booking.profile.own`.
- */
 export class GetOwnProfile {
   constructor(private readonly deps: TeamDependencies) {}
 
@@ -28,7 +23,7 @@ export class GetOwnProfile {
   > {
     return this.deps.access
       .authorizeWebsite('booking.profile.own', input.websiteId)
-      .andThen(({ actor }) => loadOwnEmployee(this.deps, actor))
+      .andThen((authorized) => loadOwnEmployee(this.deps, authorized))
       .map((context) =>
         context === null
           ? null

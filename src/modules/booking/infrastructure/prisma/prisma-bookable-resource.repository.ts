@@ -2,12 +2,16 @@ import type { ActorId } from '@modules/auth';
 
 import { createPersistenceFailures } from '@lib/db';
 import type { InfrastructureAppError } from '@lib/errors';
-import { combine, fromThrowableAsync, okAsync } from '@lib/result';
+import { combine, err, fromThrowableAsync, ok, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
+import { keyBy, literalGuard, unique } from '@lib/utils';
 
-import { BOOKING_ERROR_CODES as CODES } from '../../domain/errors/booking-errors';
-import { servesLocation } from '../../domain/models/bookable-resource';
-import { compareIds } from '../../domain/models/ids';
+import {
+  BOOKING_ERROR_CODES as CODES,
+  bookingDataInvalid,
+} from '../../domain/errors/booking-errors';
+import { RESOURCE_TYPES, servesLocation } from '../../domain/models/bookable-resource';
+import { compareIds, toBookableResourceId } from '../../domain/models/ids';
 
 import { RESOURCE_SELECT, toResource } from './bookable-resource-record-mapper';
 import { resourcesOf } from './tenant-ownership';
@@ -17,6 +21,7 @@ import type { BookableResourceId } from '../../domain/models/ids';
 import type {
   BookableResourceRepository,
   ResourceListQuery,
+  ResourceSummaryRecord,
 } from '../../domain/ports/bookable-resource.repository';
 import type { BookingScope } from '../../domain/ports/booking.repository';
 
@@ -26,7 +31,8 @@ const failures = createPersistenceFailures({
   subject: 'Bookable resource',
 });
 
-/** Read-only access to the resources of a website, bound to its tenant and website in every statement. */
+const isResourceKind = literalGuard(RESOURCE_TYPES);
+
 export class PrismaBookableResourceRepository implements BookableResourceRepository {
   findById(
     scope: BookingScope,
@@ -42,6 +48,27 @@ export class PrismaBookableResourceRepository implements BookableResourceReposit
     ).andThen((record) => (record === null ? okAsync(null) : toResource(record)));
   }
 
+  findByIds(
+    scope: BookingScope,
+    ids: readonly BookableResourceId[],
+  ): AppResultAsync<ReadonlyMap<BookableResourceId, BookableResource>, InfrastructureAppError> {
+    const distinct = unique(ids);
+    if (distinct.length === 0) {
+      return okAsync(new Map());
+    }
+    return fromThrowableAsync(
+      async () =>
+        resourcesOf(scope)
+          .where((resource) => resource.id.in(distinct))
+          .select(...RESOURCE_SELECT)
+          .limit(distinct.length)
+          .all(),
+      failures.infraOnly('findByIds'),
+    ).andThen((records) =>
+      combine(records.map(toResource)).map((resources) => keyBy(resources, (r) => r.id)),
+    );
+  }
+
   findEmployeeOf(
     scope: BookingScope,
     actorId: ActorId,
@@ -51,7 +78,6 @@ export class PrismaBookableResourceRepository implements BookableResourceReposit
         resourcesOf(scope)
           .where({ assignedActorId: actorId, type: 'employee', isActive: true })
           .select(...RESOURCE_SELECT)
-          // Nothing in the database says "one per member"; the same one every time if there are two.
           .orderBy((resource) => resource.id.asc())
           .first(),
       failures.infraOnly('findEmployeeOf'),
@@ -72,27 +98,66 @@ export class PrismaBookableResourceRepository implements BookableResourceReposit
           .orderBy((resource) => resource.id.asc())
           .limit(limit)
           .all();
+
       if (servingLocationId === undefined) {
         return page(query);
       }
-      // The location's own resources and those that serve every location (no location of their own).
-      const own = await page(query.where({ locationId: servingLocationId }));
-      const shared = await page(query.where((resource) => resource.locationId.isNull()));
-      // Employees sent here for some days (a few at most: only calendars that name another place).
-      const sent = await page(query.where((resource) => resource.coverage.isNotNull()));
-      return [...own, ...shared, ...sent]
-        .filter((record, index, all) => all.findIndex(({ id }) => id === record.id) === index)
-        .sort((a, b) => compareIds(a.id, b.id))
-        .slice(0, limit);
+      const [own, shared, sent] = await Promise.all([
+        page(query.where({ locationId: servingLocationId })),
+        page(query.where((resource) => resource.locationId.isNull())),
+        page(
+          query
+            .where((resource) => resource.locationId.neq(servingLocationId))
+            .where((resource) => resource.coverage.isNotNull()),
+        ),
+      ]);
+      const byId = new Map<string, (typeof own)[number]>();
+      for (const record of [...own, ...shared, ...sent]) {
+        byId.set(record.id, record);
+      }
+      return [...byId.values()];
     }, failures.infraOnly('list')).andThen((records) =>
-      combine(records.map((record) => toResource(record))).map((resources) =>
-        servingLocationId === undefined
-          ? resources
-          : resources.filter((resource) => servesLocation(resource, servingLocationId)),
-      ),
+      combine(records.map(toResource)).map((resources) => {
+        const filtered =
+          servingLocationId === undefined
+            ? resources
+            : resources.filter((resource) => servesLocation(resource, servingLocationId));
+        return filtered.sort((a, b) => compareIds(a.id, b.id)).slice(0, limit);
+      }),
     );
+  }
+
+  listSummaries(
+    scope: BookingScope,
+    limit: number,
+  ): AppResultAsync<
+    { readonly resources: readonly ResourceSummaryRecord[]; readonly isTruncated: boolean },
+    InfrastructureAppError
+  > {
+    return fromThrowableAsync(
+      async () =>
+        resourcesOf(scope)
+          .select('id', 'name', 'type', 'isActive')
+          .orderBy([(resource) => resource.name.asc(), (resource) => resource.id.asc()])
+          .limit(limit + 1)
+          .all(),
+      failures.infraOnly('listResourceSummaries'),
+    ).andThen((rows) => {
+      const resources: ResourceSummaryRecord[] = [];
+      for (const row of rows.slice(0, limit)) {
+        if (!isResourceKind(row.type)) {
+          return err(bookingDataInvalid('resource'));
+        }
+        resources.push({
+          id: toBookableResourceId(row.id),
+          name: row.name,
+          type: row.type,
+          isActive: row.isActive,
+        });
+      }
+      return ok({ resources, isTruncated: rows.length > limit });
+    });
   }
 }
 
-/** The one instance the composition root wires (the adapter holds no state). */
 export const prismaBookableResourceRepository = new PrismaBookableResourceRepository();

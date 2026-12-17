@@ -7,7 +7,12 @@ import { isPlainObject, isString } from '@lib/utils';
 import { bookingDataInvalid } from '../../domain/errors/booking-errors';
 import { CALENDAR_CHANGED, MESSAGE_KINDS } from '../../domain/models/actor-message';
 import { MANAGER_CHANGE_PARTS } from '../../domain/models/employee-calendar';
-import { toBookableServiceId, toBookingId, toBookingLocationId } from '../../domain/models/ids';
+import {
+  toActorMessageId,
+  toBookableServiceId,
+  toBookingId,
+  toBookingLocationId,
+} from '../../domain/models/ids';
 import { instantToDate, parseInstant } from '../../domain/time/instant';
 
 import { readInstant, readOptionalInstant } from './instant-record-mapper';
@@ -27,7 +32,6 @@ export interface ActorMessageRecord {
   readonly readAt: InstantRecord | null;
 }
 
-/** What a message keeps of its booking: the booking as the change left it, never a name or a customer. */
 export function toMessageParams(booking: Booking) {
   return {
     serviceId: booking.serviceId,
@@ -37,7 +41,6 @@ export function toMessageParams(booking: Booking) {
   };
 }
 
-/** What a message about the calendar keeps: where, and which parts changed. */
 export function toCalendarParams({ locationId, parts }: CalendarNotice) {
   return { locationId, parts: [...parts] };
 }
@@ -93,7 +96,6 @@ function toBookingMessage(
   });
 }
 
-/** A stored message as the inbox reads it; a row in another shape is a failure, never half a message. */
 export function toActorMessage(
   record: ActorMessageRecord,
 ): AppResult<ActorMessage, InfrastructureAppError> {
@@ -104,7 +106,12 @@ export function toActorMessage(
   if (!isPlainObject(params) || locationId === null || createdAt === null || readAt === undefined) {
     return failed();
   }
-  const base = { id: record.id, locationId: toBookingLocationId(locationId), createdAt, readAt };
+  const base: MessageBase = {
+    id: toActorMessageId(record.id),
+    locationId: toBookingLocationId(locationId),
+    createdAt,
+    readAt,
+  };
   return record.type === CALENDAR_CHANGED
     ? toCalendarMessage(base, params)
     : toBookingMessage(record, base, params);

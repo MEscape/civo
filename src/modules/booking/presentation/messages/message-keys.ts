@@ -54,6 +54,7 @@ export const MESSAGE_KEY_BY_CODE = {
   [ERRORS.resourceTaken]: fieldPath('errors', 'resourceTaken'),
   [ERRORS.capacityExceeded]: fieldPath('errors', 'capacityExceeded'),
   [ERRORS.bookingStale]: fieldPath('errors', 'bookingStale'),
+  [ERRORS.bookingIdTaken]: fieldPath('errors', 'bookingStale'),
   [ERRORS.referenceTaken]: fieldPath('errors', 'referenceTaken'),
   [ERRORS.bookingNotFound]: fieldPath('errors', 'bookingNotFound'),
   [ERRORS.persistenceFailed]: fieldPath('errors', 'infrastructure'),

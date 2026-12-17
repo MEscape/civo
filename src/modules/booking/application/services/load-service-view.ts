@@ -1,8 +1,8 @@
-import type { InfrastructureAppError, NotFoundAppError } from '@lib/errors';
-import { errAsync } from '@lib/result';
+import type { InfrastructureAppError } from '@lib/errors';
+import { ResultAsync, errAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
-import { serviceNotFound } from '../../domain/errors/booking-errors';
+import { bookingDataInvalid } from '../../domain/errors/booking-errors';
 import { SERVICE_LIMITS } from '../contracts/booking-constraints';
 
 import { countFutureServiceBookings } from './service-bookings';
@@ -18,12 +18,6 @@ import type { Instant } from '../../domain/time/instant';
 import type { ServiceAdminDependencies } from '../booking-dependencies';
 import type { ServiceView } from '../contracts/service-views';
 
-/**
- * A service at a location made into the view its forms and overview read: the names of the other
- * locations and of the resources it uses, how many services use each, and the bookings it has ahead
- * here and everywhere. Shared by every use case that answers with a service, so they all describe it
- * the same way.
- */
 export function loadServiceView(
   deps: ServiceAdminDependencies,
   request: {
@@ -42,28 +36,26 @@ export function loadServiceView(
       now,
     });
 
-  return loadLocationNames(deps, scope).andThen((names) =>
-    loadResourcesServing(deps, scope, location.id).andThen((resources) =>
-      deps.services.countResourceUse(scope, SERVICE_LIMITS.listMax).andThen((use) =>
-        count(location.id).andThen((here) =>
-          count().map((all) =>
-            toServiceView({
-              websiteId: scope.websiteId,
-              found,
-              names,
-              resources,
-              use: use.counts,
-              futureBookingCount: here,
-              futureBookingCountAll: all,
-            }),
-          ),
-        ),
-      ),
-    ),
+  return ResultAsync.combine([
+    loadLocationNames(deps, scope),
+    loadResourcesServing(deps, scope, location.id),
+    deps.services.countResourceUse(scope, SERVICE_LIMITS.listMax),
+    count(location.id),
+    count(),
+  ] as const).map(([names, resources, use, here, all]) =>
+    toServiceView({
+      websiteId: scope.websiteId,
+      found,
+      names,
+      resources,
+      use: use.counts,
+      futureBookingCount: here,
+      futureBookingCountAll: all,
+    }),
   );
 }
 
-/** The view of a service that was just stored, at the location it was stored for. */
+/** Loads the view of a just-committed service; a missing setting post-commit is an infrastructure invariant violation. */
 export function loadSavedServiceView(
   deps: ServiceAdminDependencies,
   request: {
@@ -72,10 +64,10 @@ export function loadSavedServiceView(
     readonly location: StoredLocation;
     readonly now: Instant;
   },
-): AppResultAsync<ServiceView, InfrastructureAppError | NotFoundAppError> {
+): AppResultAsync<ServiceView, InfrastructureAppError> {
   const { scope, service, location, now } = request;
   const setting = service.locations.find((part) => part.locationId === location.id);
   return setting === undefined
-    ? errAsync(serviceNotFound())
+    ? errAsync(bookingDataInvalid('saved service location missing'))
     : loadServiceView(deps, { scope, found: { service, location, setting }, now });
 }

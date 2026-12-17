@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
 import { db, retryTransient, rollbackWith, rollbackable, toJsonValue } from '@lib/db';
-import type { ConflictAppError } from '@lib/errors';
+import type { ConflictAppError, InfrastructureAppError, NotFoundAppError } from '@lib/errors';
 
-import { serviceStale } from '../../domain/errors/booking-errors';
+import { serviceNotFound, serviceStale } from '../../domain/errors/booking-errors';
 import { toBookableServiceId } from '../../domain/models/ids';
 import { asInstant, laterOf } from '../../domain/time/instant';
 import { toRecordInstant, versionWindow } from '../prisma/instant-record-mapper';
@@ -11,6 +11,7 @@ import { toServiceColumns } from '../prisma/service-admin-record-mapper';
 import { serviceLocationsOf, servicesOf } from '../prisma/tenant-ownership';
 
 import { writeBookingChange } from './booking-change-write';
+import { readService } from './service-lookup-queries';
 
 import type { BookableServiceId, BookingLocationId } from '../../domain/models/ids';
 import type { ServiceLocationSetting } from '../../domain/models/service-location';
@@ -20,11 +21,9 @@ import type { ServiceChange } from '../../domain/ports/service-admin.repository'
 import type { Instant } from '../../domain/time/instant';
 import type { WriteScope } from '../prisma/tenant-ownership';
 
-/** The part of a setting that is stored as JSON: which resources, and whether each is needed. */
 const linksOf = (setting: Pick<ServiceLocationSetting, 'resources'>) =>
   toJsonValue(setting.resources.map(({ resourceId, isRequired }) => ({ resourceId, isRequired })));
 
-/** A new service and its part at one location, in one transaction. */
 export async function writeNewService(
   scope: BookingScope,
   created: {
@@ -68,32 +67,40 @@ export async function writeNewService(
   };
 }
 
-/** Switches a service on at one more location; the table's own key refuses a second row for the pair. */
+type WriteRefusal = ConflictAppError | NotFoundAppError | InfrastructureAppError;
+
 export async function writeEnablement(request: {
   readonly scope: BookingScope;
   readonly serviceId: BookableServiceId;
   readonly setting: ServiceLocationSetting;
   readonly now: Instant;
-}): Promise<void> {
+}) {
   const { scope, serviceId, setting, now } = request;
   const stamp = toRecordInstant(now);
-  await db.orm.public.BookableServiceLocation.select('serviceId').create({
-    serviceId,
-    locationId: setting.locationId,
-    tenantId: scope.tenantId,
-    websiteId: scope.websiteId,
-    isActive: setting.isActive,
-    isOnlineBookable: setting.isOnlineBookable,
-    resources: linksOf(setting),
-    createdAt: stamp,
-    updatedAt: stamp,
-  });
+  return rollbackable<StoredService, WriteRefusal>(() =>
+    retryTransient(() =>
+      db.transaction(async (tx) => {
+        await tx.orm.public.BookableServiceLocation.select('serviceId').create({
+          serviceId,
+          locationId: setting.locationId,
+          tenantId: scope.tenantId,
+          websiteId: scope.websiteId,
+          isActive: setting.isActive,
+          isOnlineBookable: setting.isOnlineBookable,
+          resources: linksOf(setting),
+          createdAt: stamp,
+          updatedAt: stamp,
+        });
+        const saved = await readService(scope, serviceId, tx);
+        if (saved === null) {
+          return rollbackWith(serviceNotFound());
+        }
+        return saved.isOk() ? saved.value : rollbackWith(saved.error);
+      }),
+    ),
+  );
 }
 
-/** `null` when the change is applied, or why it was refused; every part is undone in that case. */
-type Refusal = ConflictAppError | null;
-
-/** One compare-and-swap on the shared definition, in the transaction `write` runs in. */
 async function swapService(
   write: WriteScope,
   change: NonNullable<ServiceChange['service']>,
@@ -108,7 +115,6 @@ async function swapService(
   return swapped > 0;
 }
 
-/** One compare-and-swap on a location's part. */
 async function swapSetting(
   write: WriteScope,
   change: NonNullable<ServiceChange['setting']>,
@@ -131,22 +137,15 @@ async function swapSetting(
   return swapped > 0;
 }
 
-/**
- * Applies a change in one transaction: the shared definition and the location's part, each a
- * compare-and-swap on the version it was read at (one `UPDATE … WHERE`, never read-then-write), and
- * every booking that ends with it, through the same writer a booking's own change uses. A part that
- * no longer has the version it was read at, or a booking that moved on, refuses the whole change and
- * everything already written is undone: a service is never off with some of its bookings left, nor
- * some cancelled while it is still on.
- */
-export async function writeServiceChange(
-  scope: BookingScope,
-  change: ServiceChange,
-): Promise<Refusal> {
+export async function writeServiceChange(scope: BookingScope, change: ServiceChange) {
   const { service, setting, cancellations, now } = change;
-  const outcome = await rollbackable<null, ConflictAppError>(() =>
+  const id = service?.stored.id ?? setting?.serviceId;
+  return rollbackable<StoredService, WriteRefusal>(() =>
     retryTransient(() =>
       db.transaction(async (tx) => {
+        if (id === undefined) {
+          return rollbackWith(serviceNotFound());
+        }
         if (service !== null && !(await swapService({ tx, scope, now }, service))) {
           return rollbackWith(serviceStale());
         }
@@ -156,13 +155,15 @@ export async function writeServiceChange(
         for (const cancellation of cancellations) {
           const written = await writeBookingChange({ tx, scope, now }, cancellation);
           if (written.kind === 'refused') {
-            // A booking moved on while the manager decided: the service stays as it was.
             return rollbackWith(written.error);
           }
         }
-        return null;
+        const saved = await readService(scope, id, tx);
+        if (saved === null) {
+          return rollbackWith(serviceNotFound());
+        }
+        return saved.isOk() ? saved.value : rollbackWith(saved.error);
       }),
     ),
   );
-  return outcome.kind === 'done' ? outcome.value : outcome.refusal;
 }

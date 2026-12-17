@@ -24,12 +24,6 @@ export type CompleteOwnBookingError =
   | BookingWriteError
   | InfrastructureAppError;
 
-/**
- * An employee records that an appointment of theirs took place. Only their own bookings are reachable
- * (a booking they do not hold is "not found"), and the manager's rules apply: only after the
- * appointment began, and only while it is confirmed. Moving or cancelling a booking stays with the
- * managers, since that changes what the citizen was promised.
- */
 export class CompleteOwnBooking {
   constructor(private readonly deps: BookingDependencies) {}
 
@@ -38,10 +32,12 @@ export class CompleteOwnBooking {
 
     return this.deps.access
       .authorizeWebsite('booking.claim.own', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.claimActor, actor))
-      .andThen((actor) =>
+      .andThen((access) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.claimActor, access.actor).map(() => access),
+      )
+      .andThen((access) =>
         recordOwnOutcome(this.deps, {
-          actor,
+          access,
           bookingId: input.bookingId,
           decide: completeBooking,
           now,
@@ -50,7 +46,7 @@ export class CompleteOwnBooking {
             type: 'booking.completed',
             tenantId: scope.tenantId,
             websiteId: scope.websiteId,
-            actorId: actor.id,
+            actorId: access.actor.id,
             bookingId: saved.booking.id,
             serviceId: service.id,
           });

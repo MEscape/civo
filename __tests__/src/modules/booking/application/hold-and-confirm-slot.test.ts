@@ -27,10 +27,10 @@ import { TENANT } from '../support/location-fakes';
 import { at, BERLIN } from '../support/time-fixtures';
 
 describe('HoldSlot, ConfirmBooking, and ReleaseHold', () => {
-  const websiteId = toWebsiteId('site-1');
-  const locationId = toBookingLocationId('loc-1');
-  const serviceId = toBookableServiceId('svc-1');
-  const bookingId = toBookingId('b-test-1');
+  const websiteId = toWebsiteId('00000000-0000-4000-8000-000000000001');
+  const locationId = toBookingLocationId('00000000-0000-4000-8000-000000000101');
+  const serviceId = toBookableServiceId('00000000-0000-4000-8000-000000000201');
+  const bookingId = toBookingId('00000000-0000-4000-8000-000000000301');
   const nowInstant = at('2027-01-10', '12:00');
   const slotStart = at(MONDAY, '10:00');
   const slotEnd = at(MONDAY, '10:30');
@@ -120,9 +120,11 @@ describe('HoldSlot, ConfirmBooking, and ReleaseHold', () => {
     clock: { now: () => new Date(nowInstant) },
     services: {
       findById: vi.fn().mockReturnValue(okAsync(service)),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[service.id, service]]))),
     },
     locations: {
       findById: vi.fn().mockReturnValue(okAsync(locationFacts)),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[locationFacts.id, locationFacts]]))),
     },
     resources: {
       list: vi.fn().mockReturnValue(okAsync([empResource])),
@@ -159,7 +161,10 @@ describe('HoldSlot, ConfirmBooking, and ReleaseHold', () => {
     it('fails when website is not found', async () => {
       const deps = makeDeps();
       const cmd = new HoldSlot(deps);
-      const result = await cmd.execute({ ...holdInput, websiteId: 'non-existent' });
+      const result = await cmd.execute({
+        ...holdInput,
+        websiteId: '00000000-0000-4000-8000-000000000999',
+      });
       expect(result.isErr()).toBe(true);
       expect(result._unsafeUnwrapErr().code).toBe('booking.website_not_found');
     });

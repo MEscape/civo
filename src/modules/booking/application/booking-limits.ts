@@ -39,8 +39,6 @@ export const MAX_LOCATIONS_NAMED = 500;
 export const LOCATION_PAGE_LIMITS = { defaultPageSize: 25, maxPageSize: 100 } as const;
 /** The resources list of a location: each row carries today's use, so a page is short. */
 export const RESOURCE_PAGE_LIMITS = { defaultPageSize: 10, maxPageSize: 50 } as const;
-/** How far ahead a change of opening hours looks for the bookings it would leave outside, in days. */
-export const IMPACT_HORIZON_DAYS = 366;
 /** Bookings one impact answer carries; one more than this in the range makes the answer incomplete. */
 export const MAX_IMPACT_BOOKINGS = 500;
 /** How far ahead "bookings that have not started yet" counts, in days (about ten years). */

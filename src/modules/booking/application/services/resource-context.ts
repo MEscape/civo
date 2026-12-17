@@ -1,5 +1,5 @@
 import type { InfrastructureAppError, NotFoundAppError } from '@lib/errors';
-import { errAsync } from '@lib/result';
+import { ResultAsync, errAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { locationNotFound } from '../../domain/errors/booking-errors';
@@ -15,11 +15,6 @@ import type { BookingScope } from '../../domain/ports/booking.repository';
 import type { Instant } from '../../domain/time/instant';
 import type { ResourceAdminDependencies } from '../booking-dependencies';
 
-/**
- * What every view of a location's resources is drawn from: the location (its clock and hours), the
- * services that use its resources, and the bookings that hold anything there today. Another
- * website's location is "not found".
- */
 export function loadResourceContext(
   deps: Pick<ResourceAdminDependencies, 'locations' | 'resources' | 'bookings'>,
   request: {
@@ -38,19 +33,45 @@ export function loadResourceContext(
       start: startOfLocalDay(today, location.zone),
       end: startOfLocalDay(addLocalDays(today, 1), location.zone),
     };
-    return deps.resources
-      .listUsers(scope, location.id, SERVICE_LIMITS.listMax)
-      .andThen(({ users, isTruncated }) =>
-        // Past the bound, today is drawn from a cut list and shows less use than there is; the view says so.
-        deps.bookings
-          .listBlocking(scope, { span, now, limit: MAX_BLOCKING_BOOKINGS_PER_QUERY })
-          .map(({ bookings }) => ({
-            location,
-            users,
-            isUsersTruncated: isTruncated,
-            today: bookings.map(({ booking }) => booking),
-            now,
-          })),
-      );
+    return ResultAsync.combine([
+      deps.resources.listUsers(scope, location.id, SERVICE_LIMITS.listMax),
+      deps.bookings.listBlocking(scope, {
+        span,
+        now,
+        locationId: location.id,
+        limit: MAX_BLOCKING_BOOKINGS_PER_QUERY,
+      }),
+    ] as const).map(([{ users, isTruncated }, { bookings }]) => ({
+      location,
+      users,
+      isUsersTruncated: isTruncated,
+      today: bookings.map(({ booking }) => booking),
+      now,
+    }));
   });
+}
+
+/** Context for a newly created resource, which has no bookings and no linked services yet. */
+export function loadNewResourceContext(
+  deps: Pick<ResourceAdminDependencies, 'locations'>,
+  request: {
+    readonly scope: BookingScope;
+    readonly locationId: BookingLocationId;
+    readonly now: Instant;
+  },
+): AppResultAsync<ResourceContext, NotFoundAppError | InfrastructureAppError> {
+  const { scope, locationId, now } = request;
+  return deps.locations.findById(scope, locationId).andThen((location) =>
+    location === null
+      ? errAsync(locationNotFound())
+      : ResultAsync.fromSafePromise(
+          Promise.resolve<ResourceContext>({
+            location,
+            users: [],
+            isUsersTruncated: false,
+            today: [],
+            now,
+          }),
+        ),
+  );
 }

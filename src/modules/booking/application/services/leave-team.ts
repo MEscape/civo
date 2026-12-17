@@ -1,30 +1,24 @@
 import type { ActorId } from '@modules/auth';
 
-import { errAsync } from '@lib/result';
+import type { InfrastructureAppError } from '@lib/errors';
+import { errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
+import { MS_PER_DAY, unique } from '@lib/utils';
 
 import { resourceImpactUnacknowledged, resourceStale } from '../../domain/errors/booking-errors';
-import { CLOSED_DAY, WEEKDAYS } from '../../domain/scheduling/weekly-hours';
-
-import { impactAcrossPlaces } from './calendar-impact';
-import { withdrawFromBookings } from './withdraw-from-bookings';
+import { toBookingId } from '../../domain/models/ids';
+import { asInstant } from '../../domain/time/instant';
+import { formatInstantInZone } from '../../domain/time/instant-format';
+import { FUTURE_BOOKINGS_DAYS, MAX_IMPACT_BOOKINGS } from '../booking-limits';
 
 import type { CalendarReads } from './calendar-impact';
 import type { CalendarChangeError } from './employee-calendar-change';
 import type { BookingScope } from '../../domain/ports/booking.repository';
 import type { StoredLocation } from '../../domain/ports/location-admin.repository';
 import type { StoredEmployee } from '../../domain/ports/team.repository';
-import type { AvailabilityPlan } from '../../domain/scheduling/availability-plan';
-import type { WeeklyHours } from '../../domain/scheduling/weekly-hours';
 import type { Instant } from '../../domain/time/instant';
 import type { TeamDependencies } from '../booking-dependencies';
 import type { ResourceImpactView } from '../contracts/resource-views';
-
-/** A calendar nobody works in: what leaving the team makes of it. */
-const NEVER_AVAILABLE: AvailabilityPlan = {
-  weekly: Object.fromEntries(WEEKDAYS.map((weekday) => [weekday, CLOSED_DAY])) as WeeklyHours,
-  exceptions: [],
-};
 
 interface Leaving {
   readonly scope: BookingScope;
@@ -34,33 +28,66 @@ interface Leaving {
 }
 
 /**
- * Every booking of the calendar that has not begun, at every place the person is or is going to be:
- * the bookings that are open again when they leave the team (all of them, not only those a change would
- * newly leave, since from now on nobody is there).
+ * Every confirmed booking of `employee` that has not started yet across ALL locations (home and
+ * coverage alike), matching the exact precondition of `withdrawResource` (`start > now`).
  */
 export function previewLeavingTeam(
   deps: CalendarReads,
   { scope, employee, location, now }: Leaving,
-): AppResultAsync<ResourceImpactView, CalendarChangeError> {
-  return impactAcrossPlaces(deps, {
-    scope,
-    employee,
-    location,
-    before: { availability: null, capacity: null, coverage: [] },
-    next: { availability: NEVER_AVAILABLE, capacity: null, coverage: [] },
-    now,
-  });
+): AppResultAsync<ResourceImpactView, InfrastructureAppError> {
+  const ahead = {
+    start: asInstant(now + 1),
+    end: asInstant(now + FUTURE_BOOKINGS_DAYS * MS_PER_DAY),
+  };
+
+  return deps.bookings
+    .list(scope, {
+      span: ahead,
+      statuses: ['confirmed'],
+      resourceId: employee.id,
+      limit: MAX_IMPACT_BOOKINGS + 1,
+      offset: 0,
+    })
+    .andThen((found) => {
+      const bookings = found.slice(0, MAX_IMPACT_BOOKINGS).map(({ booking }) => booking);
+      const isTruncated = found.length > MAX_IMPACT_BOOKINGS;
+      if (bookings.length === 0) {
+        return okAsync({ affected: [], isTruncated });
+      }
+      const otherLocationIds = unique(
+        bookings.map((b) => b.locationId).filter((id) => id !== location.id),
+      );
+      const loadOthers =
+        otherLocationIds.length === 0
+          ? okAsync(new Map<StoredLocation['id'], StoredLocation>())
+          : deps.locations.findByIds(scope, otherLocationIds);
+
+      return loadOthers.map((others) => ({
+        isTruncated,
+        affected: bookings.map((booking) => {
+          const zone =
+            booking.locationId === location.id
+              ? location.zone
+              : (others.get(booking.locationId)?.zone ?? location.zone);
+          return {
+            bookingId: booking.id,
+            serviceId: booking.serviceId,
+            timeZone: zone,
+            start: formatInstantInZone(booking.start, zone),
+            end: formatInstantInZone(booking.end, zone),
+            reason: 'resource-unavailable' as const,
+          };
+        }),
+      }));
+    });
 }
 
 /**
- * Takes a member out of their team: the calendar is switched off (calendars are never deleted, the
- * bookings it held and the history stay with it), cover is cleared, and every booking that has not
- * begun is made open again like for any other loss of the person (`withdrawFromBookings`). Refused when
- * somebody saved the calendar since it was read (`booking.resource_stale`), and when bookings are
- * affected and the manager has not seen them (`booking.resource_impact_unacknowledged`).
+ * Atomically deactivates `employee` and withdraws them from all confirmed future bookings.
+ * Emits `booking.unassigned` audit events only after the transaction commits.
  */
 export function leaveTeam(
-  deps: CalendarReads & Pick<TeamDependencies, 'team' | 'audit' | 'bookings'>,
+  deps: CalendarReads & Pick<TeamDependencies, 'team' | 'audit'>,
   request: Leaving & {
     readonly expected: Instant;
     readonly acknowledgeImpact: boolean;
@@ -83,15 +110,24 @@ export function leaveTeam(
         stored: { ...employee, isActive: false, coverage: [] },
         expected,
         now,
-      })
-      .andThen((saved) =>
-        withdrawFromBookings(deps, {
-          scope,
-          resourceId: employee.id,
-          bookingIds: found.affected.map(({ bookingId }) => bookingId),
+        withdraw: {
+          bookingIds: found.affected.map(({ bookingId }) => toBookingId(bookingId)),
           actorId,
-          now,
-        }).map((released) => ({ saved, released })),
-      );
+        },
+      })
+      .map(({ saved, withdrawnBookingIds }) => {
+        for (const withdrawn of withdrawnBookingIds) {
+          deps.audit.record({
+            type: 'booking.unassigned',
+            tenantId: scope.tenantId,
+            websiteId: scope.websiteId,
+            actorId,
+            bookingId: withdrawn.bookingId,
+            serviceId: withdrawn.serviceId,
+            resourceId: employee.id,
+          });
+        }
+        return { saved, released: withdrawnBookingIds.length };
+      });
   });
 }

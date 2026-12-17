@@ -4,13 +4,8 @@ import {
   BOOKING_ERROR_CODES as CODES,
   BOOKING_VALIDATION_CODES,
 } from '@modules/booking/domain/errors/booking-errors';
-import {
-  confirmBooking,
-  createHold,
-  expireHold,
-} from '@modules/booking/domain/lifecycle/booking-hold';
+import { confirmBooking, createHold } from '@modules/booking/domain/lifecycle/booking-hold';
 import { findInvariantViolations } from '@modules/booking/domain/lifecycle/booking-invariants';
-import { isBlocking } from '@modules/booking/domain/models/booking';
 import { addMinutes } from '@modules/booking/domain/time/instant';
 
 import {
@@ -202,26 +197,5 @@ describe('confirming a hold', () => {
         ),
       ).toBe(CODES.invalidStateTransition);
     }
-  });
-});
-
-describe('letting a hold expire', () => {
-  const hold = makeBooking({
-    status: 'held',
-    customer: null,
-    holdExpiresAt: addMinutes(NOW, minutes(10)),
-  });
-
-  it('marks a hold that ran out, and refuses one that is still running', () => {
-    expect(codeOf(expireHold(hold, addMinutes(NOW, minutes(9))))).toBe(CODES.holdNotExpired);
-    const expired = unwrap(expireHold(hold, addMinutes(NOW, minutes(10))));
-    expect(expired.status).toBe('expired');
-    expect(expired.holdExpiresAt).toBeNull();
-    expect(isBlocking(expired, NOW)).toBe(false);
-    expect(findInvariantViolations(expired)).toEqual([]);
-  });
-
-  it('refuses anything that is not a hold', () => {
-    expect(codeOf(expireHold(makeBooking(), NOW))).toBe(CODES.invalidStateTransition);
   });
 });

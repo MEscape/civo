@@ -12,9 +12,11 @@ import {
   createStartWindow,
   isStartAllowed,
 } from '@modules/booking/domain/scheduling/start-window';
-import { intervalLengthMinutes } from '@modules/booking/domain/time/time-interval';
 
 import { BERLIN, at, clock, rulesOf, unwrap } from '../support/time-fixtures';
+
+const lengthMinutes = (span: { readonly start: number; readonly end: number }) =>
+  (span.end - span.start) / 60_000;
 
 const VALID = { durationMinutes: 30, preparationMinutes: 0, cleanupMinutes: 0, stepMinutes: 15 };
 
@@ -91,7 +93,7 @@ describe('slot rules', () => {
       '2027-01-11 09:50',
       '2027-01-11 11:00',
     ]);
-    expect(intervalLengthMinutes(occupied)).toBe(70);
+    expect(lengthMinutes(occupied)).toBe(70);
   });
 
   it('measures the appointment in elapsed time on a daylight-saving day', () => {
@@ -99,7 +101,7 @@ describe('slot rules', () => {
     // 01:30 + 60 minutes crosses the spring-forward gap: it ends at 03:30 on the wall clock.
     const appointment = appointmentAt(at('2027-03-28', '01:30'), rules);
     expect(clock(appointment.end)).toBe('2027-03-28 03:30');
-    expect(intervalLengthMinutes(appointment)).toBe(60);
+    expect(lengthMinutes(appointment)).toBe(60);
   });
 });
 

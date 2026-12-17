@@ -80,14 +80,30 @@ describe('GetEmployeeDayPlan', () => {
           ? okAsync({
               actor: { id: actorId, tenantId: TENANT, roles: ['employee'] },
               websiteId: TENANT,
+              scope: { tenantId: TENANT, websiteId: TENANT },
             })
           : errAsync(forbiddenError('auth.permission_denied', 'Permission denied')),
       ),
+      checkWebsitePermission: vi.fn().mockReturnValue(okAsync(true)),
     },
     resources: {
       findEmployeeOf: vi.fn().mockReturnValue(okAsync(empResource)),
       findById: vi.fn().mockReturnValue(okAsync(empResource)),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[empResource.id, empResource]]))),
       list: vi.fn().mockReturnValue(okAsync([empResource])),
+      listSummaries: vi.fn().mockReturnValue(
+        okAsync({
+          resources: [
+            {
+              id: empResource.id,
+              name: empResource.name,
+              type: empResource.type,
+              isActive: empResource.isActive,
+            },
+          ],
+          isTruncated: false,
+        }),
+      ),
     },
     bookings: {
       list: vi.fn().mockReturnValue(okAsync([])),
@@ -96,16 +112,27 @@ describe('GetEmployeeDayPlan', () => {
     preferences: {} as any,
     services: {
       findById: vi.fn().mockReturnValue(okAsync(service)),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[service.id, service]]))),
     },
     locations: {
       findById: vi.fn().mockReturnValue(okAsync(locationFacts)),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[locationFacts.id, locationFacts]]))),
     },
     locationAdmin: {
       list: vi.fn().mockReturnValue(okAsync([locationFacts])),
+      listNames: vi.fn().mockReturnValue(
+        okAsync({
+          locations: [{ id: locationFacts.id, name: locationFacts.name, zone: locationFacts.zone }],
+          isTruncated: false,
+        }),
+      ),
     },
     serviceAdmin: {
       findById: vi.fn().mockReturnValue(okAsync(storedServiceRecord)),
-      listAtLocation: vi.fn().mockReturnValue(okAsync({ entries: [], isTruncated: false })),
+      findByIds: vi
+        .fn()
+        .mockReturnValue(okAsync(new Map([[storedServiceRecord.id, storedServiceRecord]]))),
+      listOfferedServices: vi.fn().mockReturnValue(okAsync([])),
       listNames: vi.fn().mockReturnValue(
         okAsync({
           services: [{ id: service.id, name: service.name, category: null, isActive: true }],
@@ -128,6 +155,7 @@ describe('GetEmployeeDayPlan', () => {
         authorizeWebsite: vi
           .fn()
           .mockReturnValue(errAsync(forbiddenError('auth.permission_denied', 'Permission denied'))),
+        checkWebsitePermission: vi.fn().mockReturnValue(okAsync(false)),
       },
     });
     const query = new GetEmployeeDayPlan(deps);

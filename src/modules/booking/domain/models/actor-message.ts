@@ -2,27 +2,25 @@ import { isDefined, unique } from '@lib/utils';
 
 import type { Booking } from './booking';
 import type { ManagerChangePart } from './employee-calendar';
-import type { BookableResourceId, BookableServiceId, BookingId, BookingLocationId } from './ids';
+import type {
+  ActorMessageId,
+  BookableResourceId,
+  BookableServiceId,
+  BookingId,
+  BookingLocationId,
+} from './ids';
 import type { Instant } from '../time/instant';
 
-/**
- * What changed for an employee on a booking they serve (BD-11). A message is a type and the facts of
- * the booking as the change left it, never text: the screen words it in the reader's language, and
- * names are read when it is shown (a renamed service reads with its new name).
- */
 export const MESSAGE_KINDS = ['assigned', 'unassigned', 'cancelled', 'rescheduled'] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
-/** The one message that is about the calendar and not about a booking: a manager changed it. */
 export const CALENDAR_CHANGED = 'calendar_changed';
 
-/** Who is told what about a change: the employee is named by their calendar. */
 export interface AssignmentNotice {
   readonly resourceId: BookableResourceId;
   readonly type: MessageKind;
 }
 
-/** A manager changed the employee's calendar: where, and which parts (never who, never the values). */
 export interface CalendarNotice {
   readonly resourceId: BookableResourceId;
   readonly locationId: BookingLocationId;
@@ -30,13 +28,12 @@ export interface CalendarNotice {
 }
 
 interface MessageBase {
-  readonly id: string;
+  readonly id: ActorMessageId;
   readonly locationId: BookingLocationId;
   readonly createdAt: Instant;
   readonly readAt: Instant | null;
 }
 
-/** A message about a booking, as the inbox reads it. */
 export interface BookingMessage extends MessageBase {
   readonly type: MessageKind;
   readonly bookingId: BookingId;
@@ -45,7 +42,6 @@ export interface BookingMessage extends MessageBase {
   readonly end: Instant;
 }
 
-/** A message about the employee's own calendar. */
 export interface CalendarMessage extends MessageBase {
   readonly type: typeof CALENDAR_CHANGED;
   readonly parts: readonly ManagerChangePart[];
@@ -62,11 +58,8 @@ const employeesOf = (booking: Booking): BookableResourceId[] =>
   );
 
 /**
- * The employees a change to a booking concerns, and what to tell each: taken on, taken off, the
- * booking cancelled, or moved to another time. Derived from the booking before and after, so a message
- * can only describe what the write really does. A booking that becomes confirmed (made by staff, or a
- * hold that was confirmed: `before` is `null` or a hold) tells the employees it already has that it is
- * theirs; a hold, a hold that runs out and the end of a booking (completed, no-show) tell nobody anything.
+ * Derives employee inbox notices from the booking diff before and after a write so messages
+ * always match committed state transitions.
  */
 export function assignmentNoticesOf(before: Booking | null, after: Booking): AssignmentNotice[] {
   if (before === null || before.status === 'held') {

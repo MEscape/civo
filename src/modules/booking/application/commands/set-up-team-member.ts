@@ -4,7 +4,7 @@ import type {
   NotFoundAppError,
   ValidationAppError,
 } from '@lib/errors';
-import { ResultAsync, errAsync } from '@lib/result';
+import { Result, ResultAsync, errAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import {
@@ -12,12 +12,12 @@ import {
   fieldValidationFailed,
   locationNotFound,
 } from '../../domain/errors/booking-errors';
-import { parseBookingLocationId } from '../../domain/models/ids';
+import { parseActorId, parseBookingLocationId } from '../../domain/models/ids';
 import { RESOURCE_LIMITS } from '../contracts/booking-constraints';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
-import { scopeOfActor } from '../services/booking-scope';
 import { currentInstant } from '../services/clock-instant';
 import { withinActorLimit } from '../services/limit-actor';
+import { placesOf } from '../services/team-access';
 import { toTeamMemberView } from '../services/team-views';
 
 import type { BookingAccessError } from '../../domain/ports/booking-access.port';
@@ -34,13 +34,6 @@ export type SetUpTeamMemberError =
   | ConflictAppError
   | InfrastructureAppError;
 
-/**
- * A manager gives a member their calendar at a location: one per member (EX-19), so a member who has
- * one anywhere is refused (`booking.employee_already_set_up`). Only a member of the manager's own
- * tenant who holds the role `employee` can be set up; anyone else is an invalid choice. The calendar
- * starts with the location's hours, no absences and no qualifications, and the employee is told that
- * it was set up for them. Needs `booking.configure`.
- */
 export class SetUpTeamMember {
   constructor(private readonly deps: TeamDependencies) {}
 
@@ -50,19 +43,25 @@ export class SetUpTeamMember {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) => {
-        const scope = scopeOfActor(actor);
-        return parseBookingLocationId(input.locationId).asyncAndThen((locationId) =>
+      .andThen((authorized) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
+          () => authorized,
+        ),
+      )
+      .andThen(({ actor, scope }) =>
+        Result.combine([
+          parseBookingLocationId(input.locationId),
+          parseActorId(input.actorId),
+        ]).asyncAndThen(([locationId, memberId]) =>
           ResultAsync.combine([
             locations.findById(scope, locationId),
-            directory.listEmployees(scope.websiteId),
-          ] as const).andThen(([location, roster]) => {
-            const member = roster.members.find(({ id }) => id === input.actorId);
+            directory.findEmployee(scope.websiteId, memberId),
+            placesOf(this.deps, scope),
+          ] as const).andThen(([location, member, places]) => {
             if (location === null) {
               return errAsync(locationNotFound());
             }
-            if (member === undefined) {
+            if (member === null) {
               return errAsync(fieldValidationFailed('actorId', CODES.idInvalid));
             }
             return team
@@ -95,11 +94,11 @@ export class SetUpTeamMember {
                   location,
                   name: member.name,
                   knownQualifications: [],
-                  places: [],
+                  places,
                 });
               });
           }),
-        );
-      });
+        ),
+      );
   }
 }

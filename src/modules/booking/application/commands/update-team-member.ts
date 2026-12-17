@@ -1,3 +1,4 @@
+import { Result } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
@@ -23,13 +24,6 @@ import type { ActorLimitError } from '../services/limit-actor';
 
 export type UpdateTeamMemberError = BookingAccessError | ActorLimitError | CalendarChangeError;
 
-/**
- * A manager changes an employee's week, absences, qualifications or cover at other locations (only
- * managers grant qualifications, BD-06, and send people elsewhere). The week must lie inside the location's hours; a change that leaves bookings without the
- * employee is saved only once the manager has seen them; nothing is cancelled or moved. Whatever
- * changed is added to the notice the employee sees until they acknowledge it (EX-19). Needs
- * `booking.configure`.
- */
 export class UpdateTeamMember {
   constructor(private readonly deps: TeamDependencies) {}
 
@@ -39,25 +33,25 @@ export class UpdateTeamMember {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) =>
-        loadManagedEmployee(this.deps, actor, input.employeeId).andThen((context) =>
-          parseEmployeeCalendar(input)
-            .andThen((calendar) =>
-              parseQualifications(input.qualifications).andThen((qualifications) =>
-                parseCoverage(input.coverage, coverageRulesOf(context)).andThen((coverage) =>
-                  parseVersion('expectedVersion', input.expectedVersion).map((expected) => ({
-                    next: { ...calendar, qualifications, coverage },
-                    expected,
-                  })),
-                ),
-              ),
-            )
-            .asyncAndThen(({ next, expected }) =>
+      .andThen((authorized) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
+          () => authorized,
+        ),
+      )
+      .andThen(({ actor, scope }) =>
+        loadManagedEmployee(this.deps, scope, input.employeeId).andThen((context) =>
+          Result.combine([
+            parseEmployeeCalendar(input),
+            parseQualifications(input.qualifications),
+            parseCoverage(input.coverage, coverageRulesOf(context)),
+            parseVersion('expectedVersion', input.expectedVersion),
+          ])
+            .asyncAndThen(([calendar, qualifications, coverage, expected]) =>
               changeCalendar(this.deps, {
                 scope: context.scope,
                 employee: context.employee,
-                next,
+                location: context.location,
+                next: { ...calendar, qualifications, coverage },
                 expected,
                 now,
                 acknowledgeImpact: input.acknowledgeImpact,

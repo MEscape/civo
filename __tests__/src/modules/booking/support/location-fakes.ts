@@ -34,8 +34,8 @@ import { NOW, makeBooking } from './booking-fixtures';
 
 export { NOW };
 
-export const TENANT = toTenantId('tenant-1');
-export const OTHER_TENANT = toTenantId('tenant-2');
+export const TENANT = toTenantId('00000000-0000-4000-8000-000000000001');
+export const OTHER_TENANT = toTenantId('00000000-0000-4000-8000-000000000002');
 
 export function actorOf(role: Role, tenantId = TENANT): Actor {
   return { id: toActorId(`actor-${role}`), tenantId, roles: [role] };
@@ -71,15 +71,34 @@ export class FakeLocations implements LocationAdminRepository {
     return okAsync(this.visible(scope, query).slice(query.offset, query.offset + query.limit));
   }
 
+  listNames(scope: BookingScope, limit: number) {
+    const all = this.visible(scope, { limit: limit + 1, offset: 0 });
+    return okAsync({
+      locations: all.slice(0, limit).map(({ id, name, zone }) => ({ id, name, zone })),
+      isTruncated: all.length > limit,
+    });
+  }
+
   findById(scope: BookingScope, id: BookingLocationId) {
     return okAsync(this.rows.get(this.key(scope, id)) ?? null);
+  }
+
+  findByIds(scope: BookingScope, ids: readonly BookingLocationId[]) {
+    const found = new Map<BookingLocationId, StoredLocation>();
+    for (const id of ids) {
+      const location = this.rows.get(this.key(scope, id));
+      if (location !== undefined) {
+        found.set(id, location);
+      }
+    }
+    return okAsync(found);
   }
 
   create(scope: BookingScope, location: NewLocation, now: Instant) {
     this.sequence += 1;
     const stored: StoredLocation = {
       ...location,
-      id: toBookingLocationId(`loc-${this.sequence}`),
+      id: toBookingLocationId(`00000000-0000-4000-8000-${String(this.sequence).padStart(12, '0')}`),
       updatedAt: now,
     };
     this.rows.set(this.key(scope, stored.id), stored);
@@ -172,12 +191,27 @@ export function createLocationWorld(): LocationWorld {
   const locations = new FakeLocations();
 
   const access: BookingAccess = {
-    authorizeWebsite: (permission, rawWebsiteId) =>
-      current !== null &&
-      rawWebsiteId === current.tenantId &&
-      actorHasPermission(current, permission)
-        ? okAsync({ actor: current, websiteId: toWebsiteId(current.tenantId) })
-        : errAsync(forbiddenError('auth.permission_denied', 'Not allowed.')),
+    authorizeWebsite: (permission, rawWebsiteId) => {
+      if (
+        current !== null &&
+        rawWebsiteId === current.tenantId &&
+        actorHasPermission(current, permission)
+      ) {
+        const websiteId = toWebsiteId(current.tenantId);
+        return okAsync({
+          actor: current,
+          websiteId,
+          scope: { tenantId: current.tenantId, websiteId },
+        });
+      }
+      return errAsync(forbiddenError('auth.permission_denied', 'Not allowed.'));
+    },
+    checkWebsitePermission: (permission, websiteId) =>
+      okAsync(
+        current !== null &&
+          String(websiteId) === String(current.tenantId) &&
+          actorHasPermission(current, permission),
+      ),
   };
   const allowance = { limit: 1, remaining: 1, resetAfterSeconds: 1, degraded: false };
   const take = (policyId: string) => {
@@ -208,6 +242,18 @@ export function createLocationWorld(): LocationWorld {
     bookings: {
       list: (scope, query) => bookings.list(scope, query),
       count: (scope, query) => bookings.count(scope, query),
+      listBlocking: (_scope, query) =>
+        bookings
+          .list(_scope, {
+            span: query.span,
+            statuses: ['confirmed', 'held'],
+            ...(query.locationId === undefined ? {} : { locationId: query.locationId }),
+            limit: query.limit + 1,
+          })
+          .map((items) => ({
+            bookings: items.slice(0, query.limit),
+            isComplete: items.length <= query.limit,
+          })),
     },
   };
 

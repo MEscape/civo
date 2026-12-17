@@ -4,9 +4,7 @@ import { BOOKING_ERROR_CODES as CODES } from '@modules/booking/domain/errors/boo
 import {
   ACTIONS_BY_STATUS,
   BOOKING_ACTIONS,
-  canTransition,
   isActionAllowed,
-  isTerminal,
 } from '@modules/booking/domain/lifecycle/booking-actions';
 import { isHoldExpired } from '@modules/booking/domain/lifecycle/booking-hold';
 import { findInvariantViolations } from '@modules/booking/domain/lifecycle/booking-invariants';
@@ -16,7 +14,7 @@ import {
   markNoShow,
   rescheduleBooking,
 } from '@modules/booking/domain/lifecycle/booking-lifecycle';
-import { BOOKING_STATUSES, isBlocking } from '@modules/booking/domain/models/booking';
+import { isBlocking } from '@modules/booking/domain/models/booking';
 import { addMinutes } from '@modules/booking/domain/time/instant';
 
 import {
@@ -48,35 +46,11 @@ describe('the status table', () => {
 
   it('has no way out of a terminal status', () => {
     for (const status of ['cancelled', 'completed', 'no_show', 'expired'] as const) {
-      expect(isTerminal(status)).toBe(true);
+      expect(ACTIONS_BY_STATUS[status]).toEqual([]);
       for (const action of BOOKING_ACTIONS) {
         expect(isActionAllowed(status, action)).toBe(false);
       }
     }
-    expect(isTerminal('held')).toBe(false);
-    expect(isTerminal('confirmed')).toBe(false);
-  });
-
-  it('derives the allowed transitions from the actions, and forbids the others', () => {
-    const allowed = BOOKING_STATUSES.flatMap((from) =>
-      BOOKING_STATUSES.filter((to) => canTransition(from, to)).map((to) => `${from}>${to}`),
-    );
-    expect(allowed.sort()).toEqual(
-      [
-        'held>confirmed',
-        'held>expired',
-        'held>cancelled',
-        'confirmed>cancelled',
-        'confirmed>completed',
-        'confirmed>no_show',
-      ].sort(),
-    );
-    // Not allowed: skipping the confirmation, coming back, and moving between ends.
-    expect(canTransition('held', 'completed')).toBe(false);
-    expect(canTransition('cancelled', 'confirmed')).toBe(false);
-    expect(canTransition('completed', 'no_show')).toBe(false);
-    expect(canTransition('confirmed', 'held')).toBe(false);
-    expect(canTransition('confirmed', 'expired')).toBe(false);
   });
 });
 

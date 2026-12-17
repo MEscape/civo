@@ -12,27 +12,23 @@ import { isDefined } from '@lib/utils';
 import {
   BOOKING_ERROR_CODES as CODES,
   employeeAlreadySetUp,
-  resourceNotFound,
-  resourceStale,
 } from '../../domain/errors/booking-errors';
 import { isSentTo } from '../../domain/models/employee-coverage';
 import { toBookableResourceId } from '../../domain/models/ids';
-import { asInstant, laterOf } from '../../domain/time/instant';
 import { writeCalendarNotice } from '../transactions/calendar-notice';
+import { writeEmployeeChange, writeEmployeeMove } from '../transactions/team-write-transactions';
 
-import { toRecordInstant, versionWindow } from './instant-record-mapper';
-import {
-  EMPLOYEE_SELECT,
-  toEmployeeChangeColumns,
-  toNewEmployeeColumns,
-  toStoredEmployee,
-} from './team-record-mapper';
+import { toRecordInstant } from './instant-record-mapper';
+import { EMPLOYEE_SELECT, toNewEmployeeColumns, toStoredEmployee } from './team-record-mapper';
 import { resourcesOf } from './tenant-ownership';
 
 import type { BookableResourceId, BookingLocationId } from '../../domain/models/ids';
 import type { BookingScope } from '../../domain/ports/booking.repository';
 import type {
   EmployeeChange,
+  EmployeeMove,
+  EmployeeMoveOutcome,
+  EmployeeSaveOutcome,
   EmployeeSetUp,
   EmployeeWriteError,
   StoredEmployee,
@@ -46,11 +42,6 @@ const failures = createPersistenceFailures({
   subject: 'Employee calendar',
 });
 
-/**
- * The people's calendars of a website: employee resources that name their member, and are in a team.
- * A member taken out of a team keeps the calendar (calendars are never deleted: its bookings and history
- * belong to it) but it is switched off, so it is nowhere in the team and the member can be set up again.
- */
 const calendarsOf = (scope: BookingScope, source?: Parameters<typeof resourcesOf>[1]) =>
   resourcesOf(scope, source)
     .where({ type: 'employee', isActive: true })
@@ -62,11 +53,6 @@ function readOne(
   return record === null ? ok(null) : toStoredEmployee(record);
 }
 
-/**
- * The team's access to employees' calendars, bound to the tenant and the website in every statement.
- * Setting a member up takes a lock on the member first, so two managers doing it at once make one
- * calendar, not two; a change is one `UPDATE … WHERE id AND updatedAt`.
- */
 export class PrismaTeamRepository implements TeamRepository {
   listAt(
     scope: BookingScope,
@@ -86,9 +72,10 @@ export class PrismaTeamRepository implements TeamRepository {
           .all(),
       failures.infraOnly('listTeam'),
     ).andThen((records) =>
-      combine(records.slice(0, limit).map(toStoredEmployee)).asyncMap((members) =>
-        Promise.resolve({ members, isTruncated: records.length > limit }),
-      ),
+      combine(records.slice(0, limit).map(toStoredEmployee)).map((members) => ({
+        members,
+        isTruncated: records.length > limit,
+      })),
     );
   }
 
@@ -103,6 +90,7 @@ export class PrismaTeamRepository implements TeamRepository {
     return fromThrowableAsync(
       async () =>
         calendarsOf(scope)
+          .where((resource) => resource.locationId.neq(locationId))
           .where((resource) => resource.coverage.isNotNull())
           .select(...EMPLOYEE_SELECT)
           .orderBy([(resource) => resource.name.asc(), (resource) => resource.id.asc()])
@@ -110,35 +98,36 @@ export class PrismaTeamRepository implements TeamRepository {
           .all(),
       failures.infraOnly('listVisiting'),
     ).andThen((records) =>
-      combine(records.slice(0, limit).map(toStoredEmployee)).map((members) => ({
-        members: members.filter((member) => isSentTo(member, locationId)),
-        isTruncated: records.length > limit,
-      })),
+      combine(records.slice(0, limit).map(toStoredEmployee)).map((members) => {
+        const matching = members.filter((member) => isSentTo(member, locationId));
+        return {
+          members: matching.slice(0, limit),
+          isTruncated: records.length > limit || matching.length > limit,
+        };
+      }),
     );
   }
 
-  listActorIds(
+  findActorIdsIn(
     scope: BookingScope,
-    limit: number,
-  ): AppResultAsync<
-    { readonly actorIds: readonly ActorId[]; readonly isTruncated: boolean },
-    InfrastructureAppError
-  > {
+    actorIds: readonly ActorId[],
+  ): AppResultAsync<ReadonlySet<ActorId>, InfrastructureAppError> {
+    if (actorIds.length === 0) {
+      return okAsync(new Set());
+    }
     return fromThrowableAsync(async () => {
       const rows = await calendarsOf(scope)
+        .where((resource) => resource.assignedActorId.in([...actorIds]))
         .select('assignedActorId')
-        .orderBy((resource) => resource.id.asc())
-        .limit(limit + 1)
+        .limit(actorIds.length)
         .all();
-      return {
-        actorIds: rows
-          .slice(0, limit)
+      return new Set(
+        rows
           .map((row) => row.assignedActorId)
           .filter(isDefined)
           .map(toActorId),
-        isTruncated: rows.length > limit,
-      };
-    }, failures.infraOnly('listTeamMembers'));
+      );
+    }, failures.infraOnly('findActorIdsIn'));
   }
 
   findById(
@@ -164,7 +153,6 @@ export class PrismaTeamRepository implements TeamRepository {
         calendarsOf(scope)
           .where({ assignedActorId: actorId })
           .select(...EMPLOYEE_SELECT)
-          // Rows written before the lock existed may name a member twice: the same one every time.
           .orderBy((resource) => resource.id.asc())
           .first(),
       failures.infraOnly('findEmployeeOfActor'),
@@ -220,46 +208,27 @@ export class PrismaTeamRepository implements TeamRepository {
 
   save(
     scope: BookingScope,
-    { stored, expected, now, notice = [] }: EmployeeChange,
-  ): AppResultAsync<StoredEmployee, EmployeeWriteError> {
-    // The stamp is the version the next writer must name, so it moves even when this clock does not.
-    const stamp = laterOf(now, asInstant(expected + 1));
+    change: EmployeeChange,
+  ): AppResultAsync<EmployeeSaveOutcome, EmployeeWriteError> {
     return fromThrowableAsync(
-      () =>
-        retryTransient(() =>
-          db.transaction(async (tx) => {
-            const swapped = await calendarsOf(scope, tx)
-              .where({ id: stored.id })
-              .where((resource) => resource.updatedAt.gte(versionWindow(expected).from))
-              .where((resource) => resource.updatedAt.lt(versionWindow(expected).until))
-              .updateAndCount({
-                ...toEmployeeChangeColumns(stored),
-                updatedAt: toRecordInstant(stamp),
-              });
-            if (swapped > 0) {
-              await writeCalendarNotice(
-                { tx, scope, now },
-                {
-                  resourceId: stored.id,
-                  locationId: stored.locationId,
-                  parts: notice,
-                },
-              );
-            }
-            return swapped;
-          }),
-        ),
+      () => writeEmployeeChange(scope, change),
       failures.infraOnly('saveEmployee'),
-    ).andThen((swapped): AppResultAsync<StoredEmployee, EmployeeWriteError> => {
-      if (swapped > 0) {
-        return okAsync({ ...stored, updatedAt: stamp });
-      }
-      return this.findById(scope, stored.id).andThen((current) =>
-        errAsync(current === null ? resourceNotFound() : resourceStale()),
-      );
-    });
+    ).andThen((outcome) =>
+      outcome.kind === 'done' ? okAsync(outcome.value) : errAsync(outcome.refusal),
+    );
+  }
+
+  move(
+    scope: BookingScope,
+    change: EmployeeMove,
+  ): AppResultAsync<EmployeeMoveOutcome, EmployeeWriteError> {
+    return fromThrowableAsync(
+      () => writeEmployeeMove(scope, change),
+      failures.infraOnly('moveEmployee'),
+    ).andThen((outcome) =>
+      outcome.kind === 'done' ? okAsync(outcome.value) : errAsync(outcome.refusal),
+    );
   }
 }
 
-/** The one instance the composition root wires (the adapter holds no state). */
 export const prismaTeamRepository = new PrismaTeamRepository();

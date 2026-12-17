@@ -4,11 +4,8 @@ import {
   CLOSED_DAY,
   createTimeRange,
   windowsForDate,
-  windowsForRange,
 } from '@modules/booking/domain/scheduling/weekly-hours';
-import type { DaySchedule, WeeklyHours } from '@modules/booking/domain/scheduling/weekly-hours';
-import { createLocalDateRange } from '@modules/booking/domain/time/local-date-range';
-import { intervalLengthMinutes } from '@modules/booking/domain/time/time-interval';
+import type { DaySchedule } from '@modules/booking/domain/scheduling/weekly-hours';
 import type { TimeInterval } from '@modules/booking/domain/time/time-interval';
 
 import { BERLIN, NEW_YORK, clock, day } from '../support/time-fixtures';
@@ -31,13 +28,9 @@ function schedule(
   };
 }
 
-function weekOf(monday: DaySchedule, others: DaySchedule = CLOSED_DAY): WeeklyHours {
-  return { 1: monday, 2: others, 3: others, 4: others, 5: others, 6: others, 7: others };
-}
-
 /** The combined length of the windows, in elapsed minutes. */
 function totalMinutes(windows: readonly TimeInterval[]): number {
-  return windows.reduce((sum, window) => sum + intervalLengthMinutes(window), 0);
+  return windows.reduce((sum, window) => sum + (window.end - window.start) / 60_000, 0);
 }
 
 function wall(windows: readonly TimeInterval[]): string[] {
@@ -137,42 +130,5 @@ describe('the windows of one day', () => {
     const windows = windowsForDate(schedule([[150, 240]]), day('2027-10-31'), BERLIN);
     // From the first 02:30 (summer time) to 04:00 (winter time): 2h30 elapsed, not 1h30.
     expect(totalMinutes(windows)).toBe(150);
-  });
-});
-
-describe('the windows of a range of days', () => {
-  function days(from: string, to: string) {
-    const created = createLocalDateRange(day(from), day(to), 62);
-    if (created === null) {
-      throw new Error('fixture');
-    }
-    return created;
-  }
-
-  it('applies each weekday its own schedule, earliest first', () => {
-    const week = weekOf(schedule([[540, 600]]), schedule([[900, 960]]));
-    const windows = windowsForRange(week, days('2027-01-11', '2027-01-13'), BERLIN);
-    expect(wall(windows)).toEqual([
-      '2027-01-11 09:00 - 2027-01-11 10:00',
-      '2027-01-12 15:00 - 2027-01-12 16:00',
-      '2027-01-13 15:00 - 2027-01-13 16:00',
-    ]);
-  });
-
-  it('merges windows that meet at midnight into one', () => {
-    const week = weekOf(schedule([[1320, 1440]]), schedule([[0, 120]]));
-    const windows = windowsForRange(week, days('2027-01-11', '2027-01-12'), BERLIN);
-    expect(wall(windows)).toEqual(['2027-01-11 22:00 - 2027-01-12 02:00']);
-  });
-
-  it('keeps windows separate when a minute of closure lies between them', () => {
-    const week = weekOf(schedule([[1320, 1439]]), schedule([[0, 120]]));
-    expect(windowsForRange(week, days('2027-01-11', '2027-01-12'), BERLIN)).toHaveLength(2);
-  });
-
-  it('is empty for a week that is closed', () => {
-    expect(windowsForRange(weekOf(CLOSED_DAY), days('2027-01-11', '2027-01-17'), BERLIN)).toEqual(
-      [],
-    );
   });
 });

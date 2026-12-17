@@ -8,7 +8,7 @@ import type { BookingDto } from '@modules/booking/client';
 import { OverviewWeek } from '@modules/booking/presentation/components/shared/overview-week';
 import enBooking from '@modules/booking/presentation/i18n/en.json';
 
-import { createAppFormatters } from '@i18n/formatters/app-formatters';
+import { createAppFormatters } from '@i18n';
 
 import { renderServer } from '../../../support/server-render';
 
@@ -17,7 +17,8 @@ vi.mock('@i18n/server', () => ({
     createTranslator({ locale: 'en', messages: enBooking, namespace: 'booking' }),
   getAppFormatters: async () => createAppFormatters('en', 'Europe/Berlin'),
 }));
-vi.mock('@i18n', () => ({
+vi.mock('@i18n', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>
       {children}

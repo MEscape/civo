@@ -7,7 +7,6 @@ import {
   fieldValidationFailed,
 } from '../../domain/errors/booking-errors';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
-import { scopeOfActor } from '../services/booking-scope';
 import { currentInstant } from '../services/clock-instant';
 import { withinActorLimit } from '../services/limit-actor';
 import { loadLocation } from '../services/load-service-at-location';
@@ -29,13 +28,6 @@ export type CreateBookableServiceError =
   | NotFoundAppError
   | InfrastructureAppError;
 
-/**
- * A manager defines a new service at a location: what it is called, how long it takes, what it
- * needs, who may change a booking and until when. It is the location's own: nothing else has it,
- * and it is independent of every other service. What the form sent is read into the rules' own types
- * first (every field problem is reported at once, by path); the website and the person come from the
- * session. The resources named must be ones that serve this location. Needs `booking.configure`.
- */
 export class CreateBookableService {
   constructor(private readonly deps: ServiceAdminDependencies) {}
 
@@ -45,58 +37,57 @@ export class CreateBookableService {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) => {
-        const scope = scopeOfActor(actor);
-        return loadLocation(this.deps, scope, input.locationId).andThen((location) =>
+      .andThen((authorized) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
+          () => authorized,
+        ),
+      )
+      .andThen(({ actor, scope }) =>
+        loadLocation(this.deps, scope, input.locationId).andThen((location) =>
           parseServiceInput(input).asyncAndThen((parsed) =>
-            loadResourcesServing(this.deps, scope, location.id).andThen((serving) =>
-              linksFor(parsed.local.resources, serving).asyncAndThen(
-                (links): AppResultAsync<ServiceView, CreateBookableServiceError> => {
-                  const definition = definitionOf(
-                    parsed.shared,
-                    newBase({ homeLocationId: location.id, copiedFromLocationId: null }),
-                  );
-                  if (definition === null) {
-                    return errAsync(
-                      fieldValidationFailed('durationMinutes', CODES.durationInvalid),
-                    );
-                  }
-                  return services
-                    .create(
-                      scope,
-                      {
-                        service: definition,
-                        locationId: location.id,
-                        setting: {
-                          isActive: parsed.local.isActive,
-                          isOnlineBookable: parsed.local.isOnlineBookable,
-                          resources: links,
-                        },
+            loadResourcesServing(this.deps, scope, location.id)
+              .andThen((serving) => linksFor(parsed.local.resources, serving))
+              .andThen((links): AppResultAsync<ServiceView, CreateBookableServiceError> => {
+                const definition = definitionOf(
+                  parsed.shared,
+                  newBase({ homeLocationId: location.id, copiedFromLocationId: null }),
+                );
+                if (definition === null) {
+                  return errAsync(fieldValidationFailed('durationMinutes', CODES.durationInvalid));
+                }
+                return services
+                  .create(
+                    scope,
+                    {
+                      service: definition,
+                      locationId: location.id,
+                      setting: {
+                        isActive: parsed.local.isActive,
+                        isOnlineBookable: parsed.local.isOnlineBookable,
+                        resources: links,
                       },
-                      now,
-                    )
-                    .andThen((created) => {
-                      audit.record({
-                        type: 'booking.service_created',
-                        tenantId: scope.tenantId,
-                        websiteId: scope.websiteId,
-                        actorId: actor.id,
-                        serviceId: created.id,
-                        locationId: location.id,
-                      });
-                      return loadSavedServiceView(this.deps, {
-                        scope,
-                        service: created,
-                        location,
-                        now,
-                      });
+                    },
+                    now,
+                  )
+                  .andThen((created) => {
+                    audit.record({
+                      type: 'booking.service_created',
+                      tenantId: scope.tenantId,
+                      websiteId: scope.websiteId,
+                      actorId: actor.id,
+                      serviceId: created.id,
+                      locationId: location.id,
                     });
-                },
-              ),
-            ),
+                    return loadSavedServiceView(this.deps, {
+                      scope,
+                      service: created,
+                      location,
+                      now,
+                    });
+                  });
+              }),
           ),
-        );
-      });
+        ),
+      );
   }
 }

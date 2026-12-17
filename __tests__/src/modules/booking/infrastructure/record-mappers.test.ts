@@ -125,14 +125,17 @@ describe('reading a stored booking', () => {
     expect(booking.customer).toEqual({ email: 'a@example.org' });
   });
 
-  it('reads "staff", which the first version stored as the canceller, as a manager', () => {
+  it('rejects the removed legacy "staff" canceller as an infrastructure failure', () => {
     const record = bookingRecord({
       status: 'CANCELLED',
       cancelledAt: iso('2027-01-06T08:00:00Z') as never,
       cancelledBy: 'staff',
     });
 
-    expect(toStoredBooking(record)._unsafeUnwrap().booking.cancelledBy).toBe('manager');
+    expect(toStoredBooking(record)._unsafeUnwrapErr()).toMatchObject({
+      kind: 'infrastructure',
+      code: CODES.persistenceFailed,
+    });
   });
 
   it.each<[string, Partial<BookingRecord>]>([
@@ -270,7 +273,11 @@ const requirement = (count: number) => ({
 });
 
 describe('reading the setup of a website', () => {
-  const policy = { isAllowed: true, deadlineMinutes: 60, allowedActors: ['customer', 'staff'] };
+  const policy = {
+    isAllowed: true,
+    deadlineMinutes: 60,
+    allowedActors: ['customer', 'employee', 'manager'],
+  };
   const service = (overrides: Partial<ServiceRecord> = {}): ServiceRecord => ({
     id: 's1',
     name: 'Reisepass',
@@ -306,13 +313,16 @@ describe('reading the setup of a website', () => {
     });
   });
 
-  it('reads the "staff" of the first version as employee and manager, once', () => {
-    const { cancellation } = toService(
+  it('rejects the removed legacy "staff" actor in change policies', () => {
+    const result = toService(
       service({ cancellation: { ...policy, allowedActors: ['employee', 'staff'] } }),
       [],
-    )._unsafeUnwrap();
+    );
 
-    expect(cancellation.allowedActors).toEqual(['employee', 'manager']);
+    expect(result._unsafeUnwrapErr()).toMatchObject({
+      kind: 'infrastructure',
+      code: CODES.persistenceFailed,
+    });
   });
 
   it.each([

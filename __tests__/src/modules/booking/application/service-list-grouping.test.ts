@@ -11,8 +11,8 @@ import type { ServiceListEntry } from '@modules/booking/domain/ports/service-adm
 const WEST = toBookingLocationId('west');
 const EAST = toBookingLocationId('east');
 const NAMES = new Map([
-  ['west', 'West'],
-  ['east', 'East'],
+  [WEST, 'West'],
+  [EAST, 'East'],
 ]);
 
 const entry = (name: string, overrides: Partial<ServiceListEntry> = {}): ServiceListEntry => ({

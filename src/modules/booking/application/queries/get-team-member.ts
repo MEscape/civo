@@ -13,18 +13,13 @@ import type { TeamMemberView } from '../contracts/team-views';
 export type GetTeamMemberError =
   BookingAccessError | ValidationAppError | NotFoundAppError | InfrastructureAppError;
 
-/**
- * One employee's calendar in the shape the manager's form edits, with the qualifications held at
- * the location to choose from and the version a change must name. A physical resource or another
- * website's calendar is "not found". Needs `booking.configure`.
- */
 export class GetTeamMember {
   constructor(private readonly deps: TeamDependencies) {}
 
   execute(input: GetTeamMemberInput): AppResultAsync<TeamMemberView, GetTeamMemberError> {
     return this.deps.access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen(({ actor }) => loadManagedEmployee(this.deps, actor, input.employeeId))
+      .andThen(({ scope }) => loadManagedEmployee(this.deps, scope, input.employeeId))
       .andThen((context) =>
         ResultAsync.combine([
           employeeNames(this.deps, context.scope.websiteId),

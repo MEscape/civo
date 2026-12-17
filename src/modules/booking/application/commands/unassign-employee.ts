@@ -28,12 +28,6 @@ export type UnassignEmployeeError =
   | BookingWriteError
   | InfrastructureAppError;
 
-/**
- * A manager takes an employee off a booking, so that its unit is open again. The domain refuses it
- * for a service whose employees are assigned at booking time (replace them instead), for a room, for
- * a resource that is not on the booking, and once the booking has begun (`booking.started`). The
- * booking itself is never cancelled by this.
- */
 export class UnassignEmployee {
   constructor(private readonly deps: BookingDependencies) {}
 
@@ -42,12 +36,14 @@ export class UnassignEmployee {
 
     return this.deps.access
       .authorizeWebsite('booking.manage', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) =>
+      .andThen((access) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, access.actor).map(() => access),
+      )
+      .andThen((access) =>
         parseBookableResourceId(input.resourceId).asyncAndThen((resourceId) =>
           retryOnStale(() =>
-            findBooking(this.deps, actor, input.bookingId).andThen(
-              ({ scope, stored, service, location }) =>
+            findBooking(this.deps, access, input.bookingId).andThen(
+              ({ actor, scope, stored, service, location }) =>
                 releaseAssignment({ booking: stored.booking, service, resourceId, now })
                   .asyncAndThen((released) =>
                     saveChange(this.deps, { scope, before: stored, next: released, now }),

@@ -10,9 +10,13 @@ import enBooking from '@modules/booking/presentation/i18n/en.json';
 
 import enApp from '@i18n/messages/en.json';
 
+const LOC_WEST = '00000000-0000-4000-8000-000000000101';
+const LOC_OST = '00000000-0000-4000-8000-000000000102';
+const LOC_MITTE = '00000000-0000-4000-8000-000000000103';
+
 const CHOICES = [
-  { id: 'loc-west', name: 'Bürgerbüro West' },
-  { id: 'loc-ost', name: 'Bürgerbüro Ost' },
+  { id: LOC_WEST, name: 'Bürgerbüro West' },
+  { id: LOC_OST, name: 'Bürgerbüro Ost' },
 ];
 
 function Harness({ initial }: { initial: readonly CoverageInputDto[] }) {
@@ -25,7 +29,7 @@ function Harness({ initial }: { initial: readonly CoverageInputDto[] }) {
     >
       <CoverageEditor
         value={value}
-        home="loc-mitte"
+        home={LOC_MITTE}
         choices={CHOICES}
         onChange={(next) => {
           setValue(next);
@@ -48,9 +52,7 @@ describe('where a manager sends an employee for some days', () => {
   });
 
   it('lists a spell with its place and its days', () => {
-    render(
-      <Harness initial={[{ locationId: 'loc-west', from: '2027-02-01', to: '2027-02-03' }]} />,
-    );
+    render(<Harness initial={[{ locationId: LOC_WEST, from: '2027-02-01', to: '2027-02-03' }]} />);
 
     expect(screen.getByText('Bürgerbüro West')).toBeInTheDocument();
     expect(rows()).toHaveLength(1);
@@ -93,9 +95,7 @@ describe('where a manager sends an employee for some days', () => {
   });
 
   it('refuses two spells on one day, because a person is in one place at a time', () => {
-    render(
-      <Harness initial={[{ locationId: 'loc-west', from: '2027-02-01', to: '2027-02-05' }]} />,
-    );
+    render(<Harness initial={[{ locationId: LOC_WEST, from: '2027-02-01', to: '2027-02-05' }]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Send to a location' }));
     const dialog = screen.getByRole('dialog', { name: 'Send to another location', hidden: true });
 

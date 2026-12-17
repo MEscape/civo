@@ -5,7 +5,6 @@ import type { AppResultAsync } from '@lib/result';
 import { BOOKING_ERROR_CODES as CODES, bookingConflict } from '../../domain/errors/booking-errors';
 import { rescheduleBooking } from '../../domain/lifecycle/booking-lifecycle';
 import { assessSlot } from '../../domain/scheduling/slot-engine';
-import { createLocalDateRange } from '../../domain/time/local-date-range';
 import { localDateOf } from '../../domain/time/time-zone';
 import { toPublicBookingView } from '../booking-view-mappers';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
@@ -37,15 +36,7 @@ export type RescheduleOwnBookingError =
   | BookingWriteError
   | InfrastructureAppError;
 
-/**
- * A visitor moves their own booking to another start. The new start is judged by the scheduling
- * engine on the current hours and bookings, with the booking itself not blocking its new time; the
- * domain's `rescheduleBooking` applies the service's policy (allowed, deadline, how often) and the
- * write is refused if the booking or the new time was taken meanwhile. The old time is freed in the
- * same write that takes the new one.
- *
- * @authorization public A visitor has no account; the reference together with the booking's address is what proves the booking is theirs.
- */
+/** @authorization public The reference together with the booking's address proves ownership. */
 export class RescheduleOwnBooking {
   constructor(private readonly deps: BookingFlowDependencies) {}
 
@@ -64,11 +55,12 @@ export class RescheduleOwnBooking {
           findOwnBooking(this.deps, scope, input).andThen((own) => {
             const { stored, service, location } = own;
             const day = localDateOf(start, location.zone);
-            const range = createLocalDateRange(day, day, 1);
-            if (range === null) {
-              return errAsync(bookingConflict(CODES.slotUnavailable, 'The time is not available.'));
-            }
-            return loadOwnBookingScheduling(this.deps, { scope, own, range, now })
+            return loadOwnBookingScheduling(this.deps, {
+              scope,
+              own,
+              range: { from: day, to: day },
+              now,
+            })
               .andThen((scheduling) => {
                 const assessment = assessSlot(scheduling, start);
                 return assessment.kind === 'rejected'

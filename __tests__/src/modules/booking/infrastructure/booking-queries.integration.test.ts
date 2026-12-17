@@ -206,12 +206,10 @@ describe('booking queries (real Postgres)', () => {
         bookings.listBlocking(world.otherScope, { span, now: NOW, limit: 50 }),
         bookings.listOpen(world.otherScope, { now: NOW, limit: 50 }),
       ]);
-      const swept = await bookings.releaseExpiredHolds(world.otherScope, NOW, 50);
 
       expect(listed._unsafeUnwrap()).toEqual([]);
       expect(blocking._unsafeUnwrap()).toEqual({ bookings: [], isComplete: true });
       expect(open._unsafeUnwrap()).toEqual([]);
-      expect(swept._unsafeUnwrap()).toBe(0);
     });
   });
 });

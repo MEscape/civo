@@ -1,6 +1,7 @@
 import type { InfrastructureAppError, ValidationAppError } from '@lib/errors';
-import { err, ok } from '@lib/result';
+import { Result, err, ok } from '@lib/result';
 import type { AppResult, AppResultAsync } from '@lib/result';
+import { invariant, keyBy } from '@lib/utils';
 
 import {
   BOOKING_VALIDATION_CODES as CODES,
@@ -17,19 +18,19 @@ import { addLocalDays, formatLocalDate } from '../../domain/time/local-date';
 import { startOfLocalDay } from '../../domain/time/local-time-resolution';
 import { createInterval } from '../../domain/time/time-interval';
 import { localDateOf, parseTimeZone } from '../../domain/time/time-zone';
+import { MAX_LOCATIONS_NAMED } from '../booking-limits';
 import { toBookingView } from '../booking-view-mappers';
 
-import { loadLocations } from './employee-labels';
 import { parseDateRange } from './request-parsing';
 
-import type { LocationsById } from './employee-labels';
 import type { BookingStatus } from '../../domain/models/booking';
-import type { WebsiteId } from '../../domain/models/ids';
+import type { BookingLocationId, WebsiteId } from '../../domain/models/ids';
 import type {
   BookingCountQuery,
   BookingScope,
   StoredBooking,
 } from '../../domain/ports/booking.repository';
+import type { LocationSummaryRecord } from '../../domain/ports/location-admin.repository';
 import type { Instant } from '../../domain/time/instant';
 import type { LocalDateRange } from '../../domain/time/local-date-range';
 import type { TimeInterval } from '../../domain/time/time-interval';
@@ -39,18 +40,20 @@ import type { BookingFilterInput, BookingListState } from '../contracts/booking-
 import type { BookingStateCountsView, BookingView } from '../contracts/booking-views';
 
 type Reads = Pick<EmployeeAreaDependencies, 'bookings' | 'locationAdmin'>;
+type LocationZonesById = ReadonlyMap<BookingLocationId, LocationSummaryRecord>;
 
-/** What a manager's list or calendar asks the repository for, resolved from the request. */
 export interface BookingFilter {
   readonly days: LocalDateRange;
   readonly query: BookingCountQuery;
   readonly statuses: readonly BookingStatus[];
   readonly assignment?: 'open' | 'assigned';
-  /** The website's locations: what each booking is put on the clock of. */
-  readonly locations: LocationsById;
+  readonly locations: LocationZonesById;
 }
 
-/** A state as the statuses and the assignment it stands for (BD-04). */
+const parsedUtc = parseTimeZone('UTC');
+invariant(parsedUtc !== null, 'UTC time zone must be supported by Intl runtime.');
+const UTC_ZONE: TimeZone = parsedUtc;
+
 function selectionOf(
   state: BookingListState | undefined,
 ): Pick<BookingFilter, 'statuses' | 'assignment'> {
@@ -62,47 +65,38 @@ function selectionOf(
     : { statuses: [state] };
 }
 
-/** The ids a filter names, parsed; a filter that is absent stays absent. */
+function parseOptional<T>(
+  raw: string | undefined,
+  parser: (text: string) => AppResult<T, ValidationAppError>,
+): AppResult<T | undefined, ValidationAppError> {
+  return raw === undefined ? ok(undefined) : parser(raw);
+}
+
 function parseIds(
   input: BookingFilterInput,
 ): AppResult<
   Pick<BookingCountQuery, 'locationId' | 'serviceId' | 'resourceId'>,
   ValidationAppError
 > {
-  const parse = <T>(
-    raw: string | undefined,
-    parser: (text: string) => AppResult<T, ValidationAppError>,
-  ) => (raw === undefined ? ok(undefined) : parser(raw));
-  const locationId = parse(input.locationId, parseBookingLocationId);
-  const serviceId = parse(input.serviceId, parseBookableServiceId);
-  const resourceId = parse(input.resourceId, parseBookableResourceId);
-  if (locationId.isErr()) {
-    return err(locationId.error);
-  }
-  if (serviceId.isErr()) {
-    return err(serviceId.error);
-  }
-  if (resourceId.isErr()) {
-    return err(resourceId.error);
-  }
-  return ok({
-    ...(locationId.value === undefined ? {} : { locationId: locationId.value }),
-    ...(serviceId.value === undefined ? {} : { serviceId: serviceId.value }),
-    ...(resourceId.value === undefined ? {} : { resourceId: resourceId.value }),
-  });
+  return Result.combine([
+    parseOptional(input.locationId, parseBookingLocationId),
+    parseOptional(input.serviceId, parseBookableServiceId),
+    parseOptional(input.resourceId, parseBookableResourceId),
+  ]).map(([locationId, serviceId, resourceId]) => ({
+    ...(locationId === undefined ? {} : { locationId }),
+    ...(serviceId === undefined ? {} : { serviceId }),
+    ...(resourceId === undefined ? {} : { resourceId }),
+  }));
 }
 
-/**
- * The clocks the days are read on: the chosen location's, else every location's. A website keeps its
- * locations in one zone in practice; when they differ, the span reaches from the earliest midnight to
- * the latest, so no booking of the days is left out (one of another zone near midnight may be in).
- */
-function zonesOf(locations: LocationsById, locationId: string | undefined): readonly TimeZone[] {
+function zonesOf(
+  locations: LocationZonesById,
+  locationId: BookingLocationId | undefined,
+): readonly [TimeZone, ...TimeZone[]] {
   const chosen = locationId === undefined ? undefined : locations.get(locationId);
   const zones = chosen === undefined ? [...locations.values()].map((l) => l.zone) : [chosen.zone];
-  // A website without locations has no bookings; its days are read in UTC, and nothing is found.
-  const utc = parseTimeZone('UTC');
-  return zones.length > 0 || utc === null ? zones : [utc];
+  const [first, ...rest] = zones;
+  return first === undefined ? [UTC_ZONE] : [first, ...rest];
 }
 
 function spanOf(
@@ -115,27 +109,19 @@ function spanOf(
   return span === null ? err(fieldValidationFailed('to', CODES.dateRangeInvalid)) : ok(span);
 }
 
-/**
- * Reads a manager's filters: the days (today on the locations' clock when none are given, at most
- * `maxDays`), the ids, the reference and the state. A reference is compared exactly, so text that is
- * not one simply finds nothing.
- */
 export function resolveBookingFilter(
   deps: Reads,
   scope: BookingScope,
   request: { readonly input: BookingFilterInput; readonly now: Instant; readonly maxDays: number },
 ): AppResultAsync<BookingFilter, ValidationAppError | InfrastructureAppError> {
   const { input, now, maxDays } = request;
-  return loadLocations(deps, scope).andThen((locations) => {
-    const zones = zonesOf(locations, input.locationId);
-    const [first] = zones;
-    if (first === undefined) {
-      return err(fieldValidationFailed('locationId', CODES.locationInvalid));
-    }
-    const from = input.from ?? formatLocalDate(localDateOf(now, first));
-    const reference = input.reference?.trim().toUpperCase();
-    return parseDateRange({ from, to: input.to ?? from }, maxDays).andThen((days) =>
-      parseIds(input).andThen((ids) =>
+  return parseIds(input).asyncAndThen((ids) =>
+    deps.locationAdmin.listNames(scope, MAX_LOCATIONS_NAMED).andThen(({ locations: listed }) => {
+      const locations = keyBy(listed, (location) => location.id);
+      const zones = zonesOf(locations, ids.locationId);
+      const from = input.from ?? formatLocalDate(localDateOf(now, zones[0]));
+      const reference = input.reference?.trim().toUpperCase();
+      return parseDateRange({ from, to: input.to ?? from }, maxDays).andThen((days) =>
         spanOf(days, zones).map((span): BookingFilter => ({
           days,
           locations,
@@ -147,12 +133,11 @@ export function resolveBookingFilter(
             ...(reference === undefined || reference === '' ? {} : { reference }),
           },
         })),
-      ),
-    );
-  });
+      );
+    }),
+  );
 }
 
-/** The counts of the tabs: every state of the days and filters, whatever state is chosen. */
 export function countsOf(
   deps: Reads,
   scope: BookingScope,
@@ -173,13 +158,9 @@ export function countsOf(
   });
 }
 
-/**
- * Each booking on the clock of its own location (BD-02); one whose location is gone is left out.
- * Who booked is shown only to those who may contact customers (`mayContactCustomers`).
- */
 export function viewsOf(
   stored: readonly StoredBooking[],
-  locations: LocationsById,
+  locations: LocationZonesById,
   view: { readonly websiteId: WebsiteId; readonly withCustomer: boolean },
 ): BookingView[] {
   return stored.flatMap((one) => {
@@ -192,7 +173,6 @@ export function viewsOf(
   });
 }
 
-/** The days as the views carry them. */
 export const daysView = (days: LocalDateRange) => ({
   from: formatLocalDate(days.from),
   to: formatLocalDate(days.to),

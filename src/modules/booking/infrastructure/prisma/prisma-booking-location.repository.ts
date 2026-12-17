@@ -1,7 +1,8 @@
 import { createPersistenceFailures } from '@lib/db';
 import type { InfrastructureAppError } from '@lib/errors';
-import { fromThrowableAsync, okAsync } from '@lib/result';
+import { combine, fromThrowableAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
+import { keyBy, unique } from '@lib/utils';
 
 import { BOOKING_ERROR_CODES as CODES } from '../../domain/errors/booking-errors';
 
@@ -21,7 +22,6 @@ const failures = createPersistenceFailures({
   subject: 'Booking location',
 });
 
-/** Read-only access to the locations of a website, bound to its tenant and website in every statement. */
 export class PrismaBookingLocationRepository implements BookingLocationRepository {
   findById(
     scope: BookingScope,
@@ -36,7 +36,27 @@ export class PrismaBookingLocationRepository implements BookingLocationRepositor
       failures.infraOnly('findById'),
     ).andThen((record) => (record === null ? okAsync(null) : toLocation(record)));
   }
+
+  findByIds(
+    scope: BookingScope,
+    ids: readonly BookingLocationId[],
+  ): AppResultAsync<ReadonlyMap<BookingLocationId, BookingLocationFacts>, InfrastructureAppError> {
+    const distinct = unique(ids);
+    if (distinct.length === 0) {
+      return okAsync(new Map());
+    }
+    return fromThrowableAsync(
+      async () =>
+        locationsOf(scope)
+          .where((location) => location.id.in(distinct))
+          .select(...LOCATION_SELECT)
+          .limit(distinct.length)
+          .all(),
+      failures.infraOnly('findByIds'),
+    ).andThen((records) =>
+      combine(records.map(toLocation)).map((locations) => keyBy(locations, (l) => l.id)),
+    );
+  }
 }
 
-/** The one instance the composition root wires (the adapter holds no state). */
 export const prismaBookingLocationRepository = new PrismaBookingLocationRepository();

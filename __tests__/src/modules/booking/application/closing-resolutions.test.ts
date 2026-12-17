@@ -60,15 +60,17 @@ describe('closing-resolutions application service', () => {
 
   describe('parseResolutions', () => {
     it('parses valid resolution inputs', () => {
+      const b1 = '00000000-0000-4000-8000-000000000301';
+      const b2 = '00000000-0000-4000-8000-000000000302';
       const result = parseResolutions([
-        { bookingId: 'b-1', kind: 'cancel' },
-        { bookingId: 'b-2', kind: 'leave' },
+        { bookingId: b1, kind: 'cancel' },
+        { bookingId: b2, kind: 'leave' },
       ]);
 
       expect(result.isOk()).toBe(true);
       if (result.isOk()) {
-        expect(result.value.get(toBookingId('b-1'))).toBe('cancel');
-        expect(result.value.get(toBookingId('b-2'))).toBe('leave');
+        expect(result.value.get(toBookingId(b1))).toBe('cancel');
+        expect(result.value.get(toBookingId(b2))).toBe('leave');
       }
     });
 

@@ -12,11 +12,6 @@ import type { TeamDependencies } from '../booking-dependencies';
 import type { ResourceImpactView } from '../contracts/resource-views';
 import type { PreviewOwnProfileChangeInput } from '../contracts/team-inputs';
 
-/**
- * Which of their existing bookings an employee's change of their own week or absences would leave
- * without them. Reads only. "Not found" while nobody has set the calendar up. Needs
- * `booking.profile.own`.
- */
 export class PreviewOwnProfileChange {
   constructor(private readonly deps: TeamDependencies) {}
 
@@ -26,7 +21,7 @@ export class PreviewOwnProfileChange {
     const now = currentInstant(this.deps.clock);
     return this.deps.access
       .authorizeWebsite('booking.profile.own', input.websiteId)
-      .andThen(({ actor }) => loadOwnEmployee(this.deps, actor))
+      .andThen((authorized) => loadOwnEmployee(this.deps, authorized))
       .andThen((context) =>
         context === null
           ? errAsync(resourceNotFound())

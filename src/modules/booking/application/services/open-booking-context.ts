@@ -1,7 +1,7 @@
 import type { InfrastructureAppError } from '@lib/errors';
-import { combineAsync, errAsync, okAsync } from '@lib/result';
+import { err, ok } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
-import { MS_PER_MINUTE, isDefined, keyBy, unique } from '@lib/utils';
+import { MS_PER_MINUTE, unique } from '@lib/utils';
 
 import { scheduleTooLarge } from '../../domain/errors/booking-errors';
 import { isBlocking } from '../../domain/models/booking';
@@ -16,19 +16,15 @@ import type { BookingScope, StoredBooking } from '../../domain/ports/booking.rep
 import type { Instant } from '../../domain/time/instant';
 import type { BookingDependencies } from '../booking-dependencies';
 
-/** The services the open bookings are of, each read once. */
 export function servicesOfBookings(
   deps: Pick<BookingDependencies, 'services'>,
   scope: BookingScope,
   open: readonly StoredBooking[],
 ): AppResultAsync<ReadonlyMap<BookableServiceId, BookableService>, InfrastructureAppError> {
   const ids = unique(open.map(({ booking }) => booking.serviceId));
-  return combineAsync(ids.map((id) => deps.services.findById(scope, id))).map((found) =>
-    keyBy(found.filter(isDefined), (service) => service.id),
-  );
+  return deps.services.findByIds(scope, ids);
 }
 
-/** The bookings that hold the employee around the open ones: what their calendar is made of. */
 export function blockingAround(
   deps: Pick<BookingDependencies, 'bookings'>,
   around: {
@@ -50,9 +46,8 @@ export function blockingAround(
   return deps.bookings
     .listBlocking(scope, { span, now, resourceIds: [own], limit: MAX_BLOCKING_BOOKINGS_PER_QUERY })
     .andThen(({ bookings, isComplete }) =>
-      isComplete ? okAsync(bookings) : errAsync(scheduleTooLarge()),
-    )
-    .map((stored) =>
-      stored.map(({ booking }) => booking).filter((booking) => isBlocking(booking, now)),
+      isComplete
+        ? ok(bookings.map(({ booking }) => booking).filter((booking) => isBlocking(booking, now)))
+        : err(scheduleTooLarge()),
     );
 }

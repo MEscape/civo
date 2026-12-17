@@ -30,10 +30,10 @@ import { at, BERLIN } from '../support/time-fixtures';
 
 describe('Resource and Staff Assignment Administration', () => {
   const actorId = toActorId('actor-admin-1');
-  const locationId = toBookingLocationId('loc-1');
-  const serviceId = toBookableServiceId('svc-1');
-  const resourceId = toBookableResourceId('res-room-1');
-  const bookingId = toBookingId('b-assign-1');
+  const locationId = toBookingLocationId('00000000-0000-4000-8000-000000000101');
+  const serviceId = toBookableServiceId('00000000-0000-4000-8000-000000000201');
+  const resourceId = toBookableResourceId('00000000-0000-4000-8000-000000000401');
+  const bookingId = toBookingId('00000000-0000-4000-8000-000000000301');
   const nowInstant = at('2027-01-10', '12:00');
   const version1 = at('2027-01-01', '10:00');
   const slotStart = at(MONDAY, '10:00');
@@ -74,6 +74,7 @@ describe('Resource and Staff Assignment Administration', () => {
   };
 
   const empResource = employee('emp-1', {
+    id: toBookableResourceId('00000000-0000-4000-8000-000000000403'),
     skills: ['ausweise'],
     locationId,
     availability: { weekly: workingSchedule, exceptions: [] },
@@ -131,9 +132,11 @@ describe('Resource and Staff Assignment Administration', () => {
           ? okAsync({
               actor: { id: actorId, tenantId: TENANT, roles: ['admin'] },
               websiteId: TENANT,
+              scope: { tenantId: TENANT, websiteId: TENANT },
             })
           : errAsync(forbiddenError('auth.permission_denied', 'Permission denied')),
       ),
+      checkWebsitePermission: vi.fn().mockReturnValue(okAsync(true)),
     },
     rateLimiter: {
       enforce: vi
@@ -149,11 +152,13 @@ describe('Resource and Staff Assignment Administration', () => {
     resources: {
       findById: vi.fn().mockReturnValue(okAsync(storedRes)),
       list: vi.fn().mockReturnValue(okAsync([storedRes])),
-      create: vi
-        .fn()
-        .mockImplementation((_scope, newRes, now) =>
-          okAsync({ ...newRes, id: toBookableResourceId('res-new'), updatedAt: now }),
-        ),
+      create: vi.fn().mockImplementation((_scope, newRes, now) =>
+        okAsync({
+          ...newRes,
+          id: toBookableResourceId('00000000-0000-4000-8000-000000000402'),
+          updatedAt: now,
+        }),
+      ),
       save: vi.fn().mockImplementation((_scope, change) => okAsync(change.stored)),
       listUsers: vi.fn().mockReturnValue(okAsync({ users: [], isTruncated: false })),
     } as any,
@@ -171,8 +176,10 @@ describe('Resource and Staff Assignment Administration', () => {
         okAsync({
           actor: { id: actorId, tenantId: TENANT, roles: ['manager'] },
           websiteId: TENANT,
+          scope: { tenantId: TENANT, websiteId: TENANT },
         }),
       ),
+      checkWebsitePermission: vi.fn().mockReturnValue(okAsync(true)),
     },
     rateLimiter: {
       enforce: vi
@@ -184,9 +191,11 @@ describe('Resource and Staff Assignment Administration', () => {
     clock: { now: () => new Date(nowInstant) },
     services: {
       findById: vi.fn().mockReturnValue(okAsync(service)),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[service.id, service]]))),
     },
     locations: {
       findById: vi.fn().mockReturnValue(okAsync(location)),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[location.id, location]]))),
     },
     resources: {
       findEmployeeOf: vi.fn().mockReturnValue(okAsync(empResource)),
@@ -199,8 +208,35 @@ describe('Resource and Staff Assignment Administration', () => {
         }
         return okAsync(null);
       }),
+      findByIds: vi.fn().mockReturnValue(
+        okAsync(
+          new Map([
+            [empResource.id, empResource],
+            [storedRes.id, { ...storedRes, skills: [], coverage: [] }],
+          ]),
+        ),
+      ),
       // The list reads calendars of every kind: a room has no cover, like every resource but a person's.
       list: vi.fn().mockReturnValue(okAsync([empResource, { ...storedRes, coverage: [] }])),
+      listSummaries: vi.fn().mockReturnValue(
+        okAsync({
+          resources: [
+            {
+              id: empResource.id,
+              name: empResource.name,
+              type: empResource.type,
+              isActive: empResource.isActive,
+            },
+            {
+              id: storedRes.id,
+              name: storedRes.name,
+              type: storedRes.type,
+              isActive: storedRes.isActive,
+            },
+          ],
+          isTruncated: false,
+        }),
+      ),
     },
     bookings: {
       findById: vi.fn().mockReturnValue(okAsync(makeStoredBooking())),
@@ -224,7 +260,7 @@ describe('Resource and Staff Assignment Administration', () => {
       const deps = makeResourceDeps();
       const cmd = new CreateBookableResource(deps);
       const result = await cmd.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         locationId: String(locationId),
         name: 'Schalter 1',
         internalNote: '',
@@ -251,7 +287,7 @@ describe('Resource and Staff Assignment Administration', () => {
       const deps = makeResourceDeps();
       const cmd = new CreateBookableResource(deps);
       const result = await cmd.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         locationId: String(locationId),
         name: 'Invalid',
         internalNote: '',
@@ -272,7 +308,7 @@ describe('Resource and Staff Assignment Administration', () => {
       const deps = makeResourceDeps();
       const cmd = new UpdateBookableResource(deps);
       const result = await cmd.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         resourceId: String(resourceId),
         expectedVersion: new Date(version1).toISOString(),
         name: 'Besprechungsraum 1 Renoviert',
@@ -300,7 +336,7 @@ describe('Resource and Staff Assignment Administration', () => {
       const deps = makeResourceDeps();
       const cmd = new UpdateBookableResource(deps);
       const result = await cmd.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         resourceId: String(resourceId),
         expectedVersion: new Date(version1 + 100000).toISOString(),
         name: 'Renoviert',
@@ -322,7 +358,7 @@ describe('Resource and Staff Assignment Administration', () => {
       const deps = makeBookingDeps();
       const cmd = new AssignEmployee(deps);
       const result = await cmd.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         bookingId: String(bookingId),
         resourceId: String(empResource.id),
       });
@@ -356,7 +392,7 @@ describe('Resource and Staff Assignment Administration', () => {
       });
       const cmd = new UnassignEmployee(deps);
       const result = await cmd.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         bookingId: String(bookingId),
         resourceId: String(empResource.id),
       });

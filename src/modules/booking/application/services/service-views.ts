@@ -7,7 +7,7 @@ import { toServiceResources } from './service-resources';
 import type { ServiceAtLocation } from './load-service-at-location';
 import type { LocationNames } from './service-names';
 import type { BookableResource } from '../../domain/models/bookable-resource';
-import type { BookingLocationId, WebsiteId } from '../../domain/models/ids';
+import type { BookableResourceId, BookingLocationId, WebsiteId } from '../../domain/models/ids';
 import type { StoredService } from '../../domain/models/stored-service';
 import type { ServiceListEntry } from '../../domain/ports/service-admin.repository';
 import type { EmployeeNeed } from '../contracts/booking-constraints';
@@ -15,7 +15,6 @@ import type { ServiceSummaryView, ServiceView } from '../contracts/service-views
 
 const versionOf = (instant: StoredService['updatedAt']) => instantToDate(instant).toISOString();
 
-/** Who the employee of a service is, from its shared requirement: nobody, anyone, or someone qualified. */
 export function employeeOf(service: StoredService): {
   readonly employee: EmployeeNeed;
   readonly qualification: string;
@@ -30,7 +29,6 @@ export function employeeOf(service: StoredService): {
     : { employee: 'qualified', qualification: skill };
 }
 
-/** A service in the list of a location: enough to draw a row and say where it came from. */
 export function toServiceSummary(
   entry: ServiceListEntry,
   locationId: BookingLocationId,
@@ -51,14 +49,12 @@ export interface ServiceViewContext {
   readonly websiteId: WebsiteId;
   readonly found: ServiceAtLocation;
   readonly names: LocationNames;
-  /** The resources that can serve the location, to name what the service uses. */
   readonly resources: readonly BookableResource[];
-  readonly use: ReadonlyMap<string, number>;
+  readonly use: ReadonlyMap<BookableResourceId, number>;
   readonly futureBookingCount: number;
   readonly futureBookingCountAll: number;
 }
 
-/** A service at one location in the shape its forms edit, with the versions a change must name. */
 export function toServiceView(context: ServiceViewContext): ServiceView {
   const { websiteId, found, names, resources, use } = context;
   const { service, location, setting } = found;

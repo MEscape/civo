@@ -1,5 +1,5 @@
 import type { InfrastructureAppError, NotFoundAppError, ValidationAppError } from '@lib/errors';
-import { ok } from '@lib/result';
+import { Result, ok } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { currentInstant } from '../services/clock-instant';
@@ -16,11 +16,6 @@ import type { PreviewTeamMemberChangeInput } from '../contracts/team-inputs';
 export type PreviewCalendarError =
   BookingAccessError | ValidationAppError | NotFoundAppError | InfrastructureAppError;
 
-/**
- * Which existing bookings a manager's change of an employee's week or absences would leave without
- * the employee. Reads only; a week outside the location's hours is refused at its days. Needs
- * `booking.configure`.
- */
 export class PreviewTeamMemberChange {
   constructor(private readonly deps: TeamDependencies) {}
 
@@ -30,18 +25,20 @@ export class PreviewTeamMemberChange {
     const now = currentInstant(this.deps.clock);
     return this.deps.access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen(({ actor }) => loadManagedEmployee(this.deps, actor, input.employeeId))
+      .andThen(({ scope }) => loadManagedEmployee(this.deps, scope, input.employeeId))
       .andThen((context) =>
-        parseEmployeeCalendar(input.calendar)
-          .andThen((calendar) =>
-            input.coverage === undefined
-              ? ok(calendar)
-              : parseCoverage(input.coverage, coverageRulesOf(context)).map((coverage) => ({
-                  ...calendar,
-                  coverage,
-                })),
-          )
-          .asyncAndThen((next) => previewCalendar(this.deps, { ...context, next, now })),
+        Result.combine([
+          parseEmployeeCalendar(input.calendar),
+          input.coverage === undefined
+            ? ok(undefined)
+            : parseCoverage(input.coverage, coverageRulesOf(context)),
+        ]).asyncAndThen(([calendar, coverage]) =>
+          previewCalendar(this.deps, {
+            ...context,
+            next: coverage === undefined ? calendar : { ...calendar, coverage },
+            now,
+          }),
+        ),
       );
   }
 }

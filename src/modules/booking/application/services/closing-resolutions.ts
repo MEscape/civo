@@ -1,6 +1,7 @@
 import type { ConflictAppError, ValidationAppError } from '@lib/errors';
 import { err, ok } from '@lib/result';
 import type { AppResult } from '@lib/result';
+import { unique } from '@lib/utils';
 
 import {
   BOOKING_VALIDATION_CODES as CODES,
@@ -19,7 +20,6 @@ import type { Instant } from '../../domain/time/instant';
 import type { ServiceResolution } from '../contracts/booking-constraints';
 import type { ServiceResolutionInput } from '../contracts/service-inputs';
 
-/** What the manager decided for each booking, by id: read from the request, never trusted blindly. */
 export function parseResolutions(
   raw: readonly ServiceResolutionInput[],
 ): AppResult<ReadonlyMap<BookingId, ServiceResolution>, ValidationAppError> {
@@ -35,28 +35,17 @@ export function parseResolutions(
   return ok(decided);
 }
 
-/**
- * The service as it is judged when its bookings are ended because it closes: a manager may cancel
- * them whatever the service's own cancellation rule says (that rule is for a citizen and a day to
- * day change, not for closing the service down). The deadline binds customers only already.
- */
 function asClosing(service: StoredService): StoredService {
   return {
     ...service,
     cancellation: {
       ...service.cancellation,
       isAllowed: true,
-      allowedActors: [...service.cancellation.allowedActors, 'manager'],
+      allowedActors: unique([...service.cancellation.allowedActors, 'manager']),
     },
   };
 }
 
-/**
- * The bookings a closing service ends, as changes to write with it. Every booking the closing
- * reaches must have a decision: one that is left unresolved (or an answer that was cut short, so
- * some were never shown) stops the closing with `booking.service_impact_unresolved`. Leaving a
- * booking is a decision; nothing is cancelled that the manager did not choose.
- */
 export function cancellationsFor(request: {
   readonly service: StoredService;
   readonly bookings: readonly StoredBooking[];
@@ -71,12 +60,13 @@ export function cancellationsFor(request: {
   if (isTruncated || bookings.some(({ booking }) => !decided.has(booking.id))) {
     return err(serviceImpactUnresolved());
   }
+  const closingService = asClosing(service);
   const changes: BookingChange[] = [];
   for (const stored of bookings) {
     if (decided.get(stored.booking.id) === 'cancel') {
       const cancelled = cancelBooking({
         booking: stored.booking,
-        service: asClosing(service),
+        service: closingService,
         actor: 'manager',
         now,
       });

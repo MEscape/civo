@@ -1,7 +1,8 @@
 import { createPersistenceFailures } from '@lib/db';
 import type { InfrastructureAppError } from '@lib/errors';
-import { fromThrowableAsync, okAsync } from '@lib/result';
+import { combine, fromThrowableAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
+import { keyBy, unique } from '@lib/utils';
 
 import { BOOKING_ERROR_CODES as CODES } from '../../domain/errors/booking-errors';
 import { loadResourceTypes } from '../transactions/service-settings-loader';
@@ -21,10 +22,6 @@ const failures = createPersistenceFailures({
   subject: 'Bookable service',
 });
 
-/**
- * Read-only access to the services of a website as the booking rules read them, with the locations
- * each one is switched on at. Bound to its tenant and website in every statement.
- */
 export class PrismaBookableServiceRepository implements BookableServiceRepository {
   findById(
     scope: BookingScope,
@@ -48,7 +45,35 @@ export class PrismaBookableServiceRepository implements BookableServiceRepositor
           ),
     );
   }
+
+  findByIds(
+    scope: BookingScope,
+    ids: readonly BookableServiceId[],
+  ): AppResultAsync<ReadonlyMap<BookableServiceId, BookableService>, InfrastructureAppError> {
+    const distinct = unique(ids);
+    if (distinct.length === 0) {
+      return okAsync(new Map());
+    }
+    return fromThrowableAsync(async () => {
+      const records = await servicesOf(scope)
+        .where((service) => service.id.in(distinct))
+        .select(...SERVICE_SELECT)
+        .include('locations', (rows) => rows.select(...SERVICE_LOCATION_SELECT))
+        .limit(distinct.length)
+        .all();
+      const types = await loadResourceTypes(
+        scope,
+        records.flatMap((record) => record.locations),
+      );
+      return { records, types };
+    }, failures.infraOnly('findByIds')).andThen(({ records, types }) =>
+      combine(
+        records.map((record) =>
+          readSettings(record.locations, types).andThen((settings) => toService(record, settings)),
+        ),
+      ).map((services) => keyBy(services, (service) => service.id)),
+    );
+  }
 }
 
-/** The one instance the composition root wires (the adapter holds no state). */
 export const prismaBookableServiceRepository = new PrismaBookableServiceRepository();

@@ -47,15 +47,16 @@ describe('ids from outside', () => {
     ['websiteId', parseWebsiteId],
   ] as const;
 
-  it('accepts a non-empty id up to the bound, and says which field is wrong otherwise', () => {
+  it('accepts a canonical UUID id, and says which field is wrong otherwise', () => {
+    const validUuid = '00000000-0000-4000-8000-000000000001';
     for (const [field, parse] of parsers) {
-      expect(parse('abc').isOk()).toBe(true);
-      expect(parse('x'.repeat(BOOKING_ID_MAX_LENGTH)).isOk()).toBe(true);
+      expect(parse(validUuid).isOk()).toBe(true);
 
       const empty = parse('');
       expect(empty.isErr() && empty.error.fieldErrors).toEqual({
         [field]: ['booking.validation.id_invalid'],
       });
+      expect(parse('abc').isErr()).toBe(true);
       expect(parse('x'.repeat(BOOKING_ID_MAX_LENGTH + 1)).isErr()).toBe(true);
     }
   });

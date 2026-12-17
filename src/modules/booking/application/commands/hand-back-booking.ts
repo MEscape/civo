@@ -26,13 +26,6 @@ export type HandBackBookingError =
   | BookingWriteError
   | InfrastructureAppError;
 
-/**
- * An employee gives a booking they hold back, so that it is open again. Only their own bookings are
- * reachable: the calendar is the signed-in person's, and a booking they do not hold is "not found".
- * The domain refuses it for a service whose employees are assigned at booking time, and once the
- * booking has begun (`booking.started`), the rule the day plan's button follows. The booking is
- * never cancelled by this, and the customer is not told (they have not been, when it was taken).
- */
 export class HandBackBooking {
   constructor(private readonly deps: BookingDependencies) {}
 
@@ -41,11 +34,13 @@ export class HandBackBooking {
 
     return this.deps.access
       .authorizeWebsite('booking.claim.own', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.claimActor, actor))
-      .andThen((actor) =>
+      .andThen((access) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.claimActor, access.actor).map(() => access),
+      )
+      .andThen((access) =>
         retryOnStale(() =>
-          findEmployeeBooking(this.deps, actor, input.bookingId).andThen(
-            ({ scope, stored, service, location, own }) =>
+          findEmployeeBooking(this.deps, access, input.bookingId).andThen(
+            ({ actor, scope, stored, service, location, own }) =>
               releaseAssignment({ booking: stored.booking, service, resourceId: own.id, now })
                 .asyncAndThen((released) =>
                   saveChange(this.deps, {

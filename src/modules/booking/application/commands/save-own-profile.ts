@@ -1,4 +1,4 @@
-import { errAsync } from '@lib/result';
+import { Result, errAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { resourceNotFound } from '../../domain/errors/booking-errors';
@@ -20,14 +20,6 @@ import type { ActorLimitError } from '../services/limit-actor';
 
 export type SaveOwnProfileError = BookingAccessError | ActorLimitError | CalendarChangeError;
 
-/**
- * An employee changes their own week and absences: never their location or their qualifications,
- * which managers look after. The calendar is found by the person signed in, never by an id, so
- * nobody changes a colleague's; one that nobody has set up yet is "not found". The same rules as a
- * manager's change apply (inside the location's hours, bookings left without them only once seen).
- * Saving also clears the notice of a manager's change: they have looked at their calendar. Needs
- * `booking.profile.own`.
- */
 export class SaveOwnProfile {
   constructor(private readonly deps: TeamDependencies) {}
 
@@ -37,40 +29,42 @@ export class SaveOwnProfile {
 
     return access
       .authorizeWebsite('booking.profile.own', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) =>
-        loadOwnEmployee(this.deps, actor).andThen((context) => {
+      .andThen((authorized) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.employeeActor, authorized.actor).map(
+          () => authorized,
+        ),
+      )
+      .andThen((authorized) =>
+        loadOwnEmployee(this.deps, authorized).andThen((context) => {
           if (context === null) {
             return errAsync(resourceNotFound());
           }
-          return parseEmployeeCalendar(input)
-            .andThen((next) =>
-              parseVersion('expectedVersion', input.expectedVersion).map((expected) => ({
-                next,
-                expected,
-              })),
-            )
-            .asyncAndThen(({ next, expected }) =>
+          return Result.combine([
+            parseEmployeeCalendar(input),
+            parseVersion('expectedVersion', input.expectedVersion),
+          ])
+            .asyncAndThen(([next, expected]) =>
               changeCalendar(this.deps, {
                 scope: context.scope,
                 employee: context.employee,
+                location: context.location,
                 next,
                 expected,
                 now,
                 acknowledgeImpact: input.acknowledgeImpact,
                 byManager: false,
-                actorId: actor.id,
+                actorId: authorized.actor.id,
               }),
             )
             .map(({ saved, parts, leftOpen }) => {
               audit.record({
                 type: 'booking.team_member_updated',
-                actorId: actor.id,
+                actorId: authorized.actor.id,
                 tenantId: context.scope.tenantId,
                 websiteId: context.scope.websiteId,
                 resourceId: saved.id,
                 locationId: saved.locationId,
-                memberId: actor.id,
+                memberId: authorized.actor.id,
                 parts,
                 leftOpen,
               });

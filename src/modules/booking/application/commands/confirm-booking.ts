@@ -1,6 +1,7 @@
 import type { ConflictAppError, InfrastructureAppError, ValidationAppError } from '@lib/errors';
 import { errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
+import { deepEqual } from '@lib/utils';
 
 import { tooManyBookings } from '../../domain/errors/booking-errors';
 import { confirmBooking } from '../../domain/lifecycle/booking-hold';
@@ -34,23 +35,12 @@ export type ConfirmBookingError =
   | BookingWriteError
   | InfrastructureAppError;
 
-/**
- * Turns a hold into a booking once the visitor's details are in. The hold must not have run out and
- * the required details must be present (the domain's `confirmBooking`), an address may carry only a
- * few live bookings, and the write is refused if the hold changed meanwhile. The visitor is told only
- * after the write returned.
- *
- * Safe to repeat: confirming a booking that is already confirmed with the same address returns it
- * unchanged, writes nothing and sends nothing, so a retry after a lost answer is harmless.
- *
- * @authorization public The hold's id is the visitor's capability, handed out by the hold itself; the details they submit become the booking's.
- */
+/** @authorization public The hold id is the visitor's capability handed out by `HoldSlot`. */
 export class ConfirmBooking {
   constructor(private readonly deps: BookingFlowDependencies) {}
 
   execute(input: ConfirmBookingInput): AppResultAsync<PublicBookingView, ConfirmBookingError> {
-    const { clock } = this.deps;
-    const now = currentInstant(clock);
+    const now = currentInstant(this.deps.clock);
 
     return resolveScopeWithinBudget(
       this.deps,
@@ -80,11 +70,11 @@ export class ConfirmBooking {
       toPublicBookingView(confirmed, { service, location, now }, scope.websiteId);
 
     const email = normalizeEmail(input.customer.email);
-    if (
+    const storedEmail = normalizeEmail(booking.customer?.email);
+    const isIdempotentReplay =
       booking.status === 'confirmed' &&
-      email !== null &&
-      email === normalizeEmail(booking.customer?.email)
-    ) {
+      (email !== null ? email === storedEmail : deepEqual(booking.customer, input.customer));
+    if (isIdempotentReplay) {
       return okAsync(view(stored));
     }
 

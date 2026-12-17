@@ -7,7 +7,6 @@ import {
   createInterval,
   intersectIntervals,
   intervalContains,
-  intervalLengthMinutes,
   intervalsAtDepth,
   intervalsOverlap,
   listCovers,
@@ -50,11 +49,6 @@ describe('creating an interval', () => {
     expect(createInterval(m(10), m(20))).not.toBeNull();
     expect(createInterval(m(10), m(10))).toBeNull();
     expect(createInterval(m(20), m(10))).toBeNull();
-  });
-
-  it('measures its length in minutes', () => {
-    expect(intervalLengthMinutes(iv(10, 70))).toBe(60);
-    expect(intervalLengthMinutes(iv(0, 1))).toBe(1);
   });
 });
 

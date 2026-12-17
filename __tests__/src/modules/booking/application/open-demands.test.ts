@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { openDemandsOf } from '@modules/booking/application/services/open-demands';
 import type { BookableResource } from '@modules/booking/domain/models/bookable-resource';
+import { toBookableResourceId } from '@modules/booking/domain/models/ids';
 import type { StoredBooking } from '@modules/booking/domain/ports/booking.repository';
 import type { ResourceSchedule } from '@modules/booking/domain/scheduling/scheduling-types';
 import { asInstant } from '@modules/booking/domain/time/instant';
@@ -49,8 +50,8 @@ function waiting(
 const team = {
   employees: [employee('e1', ['passport']), employee('e2')],
   schedules: new Map([
-    ['e1', free('e1')],
-    ['e2', free('e2')],
+    [toBookableResourceId('e1'), free('e1')],
+    [toBookableResourceId('e2'), free('e2')],
   ]),
 };
 

@@ -18,13 +18,13 @@ import { NOW, STORED_WORKING_WEEK, makeBooking } from '../support/booking-fixtur
 
 describe('booking-filter application service', () => {
   const scope: BookingScope = {
-    tenantId: toTenantId('tenant-1'),
+    tenantId: toTenantId('00000000-0000-4000-8000-000000000001'),
     websiteId: toWebsiteId('website-1'),
   };
 
   const storedLocation: StoredLocation = {
     address: null,
-    id: toBookingLocationId('loc-west'),
+    id: toBookingLocationId('00000000-0000-4000-8000-000000000101'),
     name: 'Rathaus West',
     zone: 'Europe/Berlin' as any,
     openingHours: STORED_WORKING_WEEK as any,
@@ -35,6 +35,13 @@ describe('booking-filter application service', () => {
   const fakeDeps = {
     locationAdmin: {
       list: () => okAsync([storedLocation]),
+      listNames: () =>
+        okAsync({
+          locations: [
+            { id: storedLocation.id, name: storedLocation.name, zone: storedLocation.zone },
+          ],
+          isTruncated: false,
+        }),
       count: () => okAsync(1),
       findById: () => okAsync(storedLocation),
       create: () => okAsync(storedLocation),
@@ -61,7 +68,7 @@ describe('booking-filter application service', () => {
   describe('resolveBookingFilter', () => {
     it('resolves default filter with today date and all statuses', async () => {
       const result = await resolveBookingFilter(fakeDeps as any, scope, {
-        input: { websiteId: 'tenant-1', ...{} },
+        input: { websiteId: '00000000-0000-4000-8000-000000000001', ...{} },
         now: NOW,
         maxDays: 30,
       });
@@ -78,7 +85,7 @@ describe('booking-filter application service', () => {
 
     it('resolves open confirmed state filter', async () => {
       const result = await resolveBookingFilter(fakeDeps as any, scope, {
-        input: { websiteId: 'tenant-1', ...{ state: 'open' } },
+        input: { websiteId: '00000000-0000-4000-8000-000000000001', ...{ state: 'open' } },
         now: NOW,
         maxDays: 30,
       });
@@ -92,7 +99,7 @@ describe('booking-filter application service', () => {
 
     it('resolves assigned confirmed state filter', async () => {
       const result = await resolveBookingFilter(fakeDeps as any, scope, {
-        input: { websiteId: 'tenant-1', ...{ state: 'assigned' } },
+        input: { websiteId: '00000000-0000-4000-8000-000000000001', ...{ state: 'assigned' } },
         now: NOW,
         maxDays: 30,
       });
@@ -106,7 +113,7 @@ describe('booking-filter application service', () => {
 
     it('resolves held state filter', async () => {
       const result = await resolveBookingFilter(fakeDeps as any, scope, {
-        input: { websiteId: 'tenant-1', ...{ state: 'held' } },
+        input: { websiteId: '00000000-0000-4000-8000-000000000001', ...{ state: 'held' } },
         now: NOW,
         maxDays: 30,
       });
@@ -119,12 +126,14 @@ describe('booking-filter application service', () => {
     });
 
     it('parses reference, locationId, serviceId, resourceId', async () => {
+      const serviceId = '00000000-0000-4000-8000-000000000201';
+      const resourceId = '00000000-0000-4000-8000-000000000301';
       const result = await resolveBookingFilter(fakeDeps as any, scope, {
         input: {
-          websiteId: 'tenant-1',
-          locationId: 'loc-west',
-          serviceId: 'svc-passport',
-          resourceId: 'res-anna',
+          websiteId: '00000000-0000-4000-8000-000000000001',
+          locationId: '00000000-0000-4000-8000-000000000101',
+          serviceId,
+          resourceId,
           reference: '  ref-abc  ',
           customerEmail: 'customer@example.com',
         },
@@ -135,9 +144,9 @@ describe('booking-filter application service', () => {
       expect(result.isOk()).toBe(true);
       if (result.isOk()) {
         expect(result.value.query.reference).toBe('REF-ABC');
-        expect(result.value.query.locationId).toBe('loc-west');
-        expect(result.value.query.serviceId).toBe('svc-passport');
-        expect(result.value.query.resourceId).toBe('res-anna');
+        expect(result.value.query.locationId).toBe('00000000-0000-4000-8000-000000000101');
+        expect(result.value.query.serviceId).toBe(serviceId);
+        expect(result.value.query.resourceId).toBe(resourceId);
         expect(result.value.query.customerEmail).toBe('customer@example.com');
       }
     });
@@ -164,10 +173,10 @@ describe('booking-filter application service', () => {
 
   describe('viewsOf', () => {
     const storedBooking1: StoredBooking = {
-      tenantId: toTenantId('tenant-1'),
+      tenantId: toTenantId('00000000-0000-4000-8000-000000000001'),
       booking: makeBooking({
         id: toBookingId('b-1'),
-        locationId: toBookingLocationId('loc-west'),
+        locationId: toBookingLocationId('00000000-0000-4000-8000-000000000101'),
         customer: { firstName: 'Alice', email: 'alice@example.com' },
       }),
       placement: {
@@ -188,7 +197,7 @@ describe('booking-filter application service', () => {
     };
 
     it('creates booking views with customer when withCustomer is true', () => {
-      const locations = new Map([['loc-west', storedLocation as any]]);
+      const locations = new Map([['00000000-0000-4000-8000-000000000101', storedLocation as any]]);
       const views = viewsOf([storedBooking1, storedBookingMissingLocation], locations as any, {
         websiteId: toWebsiteId('website-1'),
         withCustomer: true,
@@ -200,7 +209,7 @@ describe('booking-filter application service', () => {
     });
 
     it('masks customer when withCustomer is false', () => {
-      const locations = new Map([['loc-west', storedLocation as any]]);
+      const locations = new Map([['00000000-0000-4000-8000-000000000101', storedLocation as any]]);
       const views = viewsOf([storedBooking1], locations as any, {
         websiteId: toWebsiteId('website-1'),
         withCustomer: false,

@@ -27,10 +27,10 @@ import { BERLIN, at } from '../support/time-fixtures';
 describe('Booking Queries and Messaging Use Cases', () => {
   const actorId = toActorId('actor-emp-1');
   const otherActorId = toActorId('actor-other-2');
-  const locationId = toBookingLocationId('loc-1');
-  const serviceId = toBookableServiceId('svc-1');
-  const bookingId = toBookingId('b-query-1');
-  const resourceId = toBookableResourceId('res-emp-1');
+  const locationId = toBookingLocationId('00000000-0000-4000-8000-000000000101');
+  const serviceId = toBookableServiceId('00000000-0000-4000-8000-000000000201');
+  const bookingId = toBookingId('00000000-0000-4000-8000-000000000301');
+  const resourceId = toBookableResourceId('00000000-0000-4000-8000-000000000401');
 
   const nowInstant = at('2027-01-10', '12:00');
   const slotStart = at(MONDAY, '10:00');
@@ -122,8 +122,10 @@ describe('Booking Queries and Messaging Use Cases', () => {
           okAsync({
             actor: { id: actorId, tenantId: TENANT, roles: ['manager'] },
             websiteId: TENANT,
+            scope: { tenantId: TENANT, websiteId: TENANT },
           }),
         ),
+        checkWebsitePermission: vi.fn().mockReturnValue(okAsync(true)),
       },
       rateLimiter: {
         enforce: vi
@@ -135,15 +137,36 @@ describe('Booking Queries and Messaging Use Cases', () => {
       clock: { now: () => new Date(nowInstant) },
       locations: {
         findById: vi.fn().mockReturnValue(okAsync(location)),
+        findByIds: vi.fn().mockReturnValue(okAsync(new Map([[location.id, location]]))),
         list: vi.fn().mockReturnValue(okAsync([location])),
       } as any,
       locationAdmin: {
         list: vi.fn().mockReturnValue(okAsync([location])),
+        listNames: vi.fn().mockReturnValue(
+          okAsync({
+            locations: [{ id: location.id, name: location.name, zone: location.zone }],
+            isTruncated: false,
+          }),
+        ),
       },
       resources: {
         findById: vi.fn().mockReturnValue(okAsync(empResource)),
+        findByIds: vi.fn().mockReturnValue(okAsync(new Map([[empResource.id, empResource]]))),
         findEmployeeOf: vi.fn().mockReturnValue(okAsync(empResource)),
         list: vi.fn().mockReturnValue(okAsync([empResource])),
+        listSummaries: vi.fn().mockReturnValue(
+          okAsync({
+            resources: [
+              {
+                id: empResource.id,
+                name: empResource.name,
+                type: empResource.type,
+                isActive: empResource.isActive,
+              },
+            ],
+            isTruncated: false,
+          }),
+        ),
       },
       bookings: {
         findById: vi.fn().mockReturnValue(okAsync(storedBooking)),
@@ -158,10 +181,12 @@ describe('Booking Queries and Messaging Use Cases', () => {
       } as any,
       services: {
         findById: vi.fn().mockReturnValue(okAsync(service)),
+        findByIds: vi.fn().mockReturnValue(okAsync(new Map([[service.id, service]]))),
       },
       serviceAdmin: {
         findById: vi.fn().mockReturnValue(okAsync(storedService)),
-        listAtLocation: vi.fn().mockReturnValue(okAsync({ entries: [], isTruncated: false })),
+        findByIds: vi.fn().mockReturnValue(okAsync(new Map([[storedService.id, storedService]]))),
+        listOfferedServices: vi.fn().mockReturnValue(okAsync([])),
         listNames: vi.fn().mockReturnValue(
           okAsync({
             services: [{ id: serviceId, name: 'Personalausweis', category: null, isActive: true }],
@@ -203,11 +228,12 @@ describe('Booking Queries and Messaging Use Cases', () => {
             .mockReturnValue(
               errAsync(forbiddenError('auth.permission_denied', 'Permission denied')),
             ),
+          checkWebsitePermission: vi.fn().mockReturnValue(okAsync(false)),
         },
       });
       const query = new ListBookings(deps);
       const result = await query.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         page: { page: 1, pageSize: 25 },
       });
       expect(result.isErr()).toBe(true);
@@ -218,7 +244,7 @@ describe('Booking Queries and Messaging Use Cases', () => {
       const deps = makeDeps();
       const query = new ListBookings(deps);
       const result = await query.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         from: '2027-01-11',
         to: '2027-01-11',
         state: 'open',
@@ -239,14 +265,18 @@ describe('Booking Queries and Messaging Use Cases', () => {
               ? okAsync({
                   actor: { id: actorId, tenantId: TENANT, roles: ['viewer'] },
                   websiteId: TENANT,
+                  scope: { tenantId: TENANT, websiteId: TENANT },
                 })
               : errAsync(forbiddenError('auth.permission_denied', 'Permission denied')),
           ),
+          checkWebsitePermission: vi
+            .fn()
+            .mockImplementation((perm) => okAsync(perm === 'booking.read')),
         },
       });
       const query = new ListBookings(deps);
       const result = await query.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         page: { page: 1, pageSize: 25 },
       });
       expect(result.isOk()).toBe(true);
@@ -259,7 +289,7 @@ describe('Booking Queries and Messaging Use Cases', () => {
     it('returns full booking details with staff changes for managers', async () => {
       const deps = makeDeps();
       const query = new GetBooking(deps);
-      const result = await query.execute({ websiteId: 'tenant-1', bookingId: String(bookingId) });
+      const result = await query.execute({ websiteId: TENANT, bookingId: String(bookingId) });
       expect(result.isOk()).toBe(true);
       const detail = result._unsafeUnwrap();
       expect(detail.id).toBe(bookingId);
@@ -275,13 +305,19 @@ describe('Booking Queries and Messaging Use Cases', () => {
               ? okAsync({
                   actor: { id: otherActorId, tenantId: TENANT, roles: ['viewer'] },
                   websiteId: TENANT,
+                  scope: { tenantId: TENANT, websiteId: TENANT },
                 })
               : errAsync(forbiddenError('auth.permission_denied', 'Permission denied')),
           ),
+          checkWebsitePermission: vi
+            .fn()
+            .mockImplementation((perm) =>
+              okAsync(perm === 'booking.read' || perm === 'booking.read.own'),
+            ),
         },
       });
       const query = new GetBooking(deps);
-      const result = await query.execute({ websiteId: 'tenant-1', bookingId: String(bookingId) });
+      const result = await query.execute({ websiteId: TENANT, bookingId: String(bookingId) });
       expect(result.isOk()).toBe(true);
       const detail = result._unsafeUnwrap();
       expect(detail.customer).toBeNull();
@@ -295,21 +331,27 @@ describe('Booking Queries and Messaging Use Cases', () => {
               ? okAsync({
                   actor: { id: otherActorId, tenantId: TENANT, roles: ['employee'] },
                   websiteId: TENANT,
+                  scope: { tenantId: TENANT, websiteId: TENANT },
                 })
               : errAsync(forbiddenError('auth.permission_denied', 'Permission denied')),
           ),
+          checkWebsitePermission: vi
+            .fn()
+            .mockImplementation((perm) => okAsync(perm === 'booking.read.own')),
         },
         resources: {
           findById: vi.fn().mockReturnValue(okAsync(empResource)),
-          findEmployeeOf: vi
-            .fn()
-            .mockReturnValue(
-              okAsync(employee('emp-other', { id: toBookableResourceId('res-other') })),
+          findEmployeeOf: vi.fn().mockReturnValue(
+            okAsync(
+              employee('emp-other', {
+                id: toBookableResourceId('00000000-0000-4000-8000-000000000402'),
+              }),
             ),
+          ),
         } as any,
       });
       const query = new GetBooking(deps);
-      const result = await query.execute({ websiteId: 'tenant-1', bookingId: String(bookingId) });
+      const result = await query.execute({ websiteId: TENANT, bookingId: String(bookingId) });
       expect(result.isErr()).toBe(true);
       expect(result._unsafeUnwrapErr().code).toBe('booking.not_found');
     });
@@ -319,7 +361,7 @@ describe('Booking Queries and Messaging Use Cases', () => {
     it('lists employee messages mapped with formatted dates and unread count', async () => {
       const deps = makeDeps();
       const query = new ListMessages(deps);
-      const result = await query.execute({ websiteId: 'tenant-1', page: 1 });
+      const result = await query.execute({ websiteId: TENANT, page: 1 });
       expect(result.isOk()).toBe(true);
       const page = result._unsafeUnwrap();
       expect(page.items.length).toBe(1);
@@ -331,7 +373,7 @@ describe('Booking Queries and Messaging Use Cases', () => {
     it('counts unread messages for the signed-in actor', async () => {
       const deps = makeDeps();
       const query = new CountUnreadMessages(deps);
-      const result = await query.execute({ websiteId: 'tenant-1' });
+      const result = await query.execute({ websiteId: TENANT });
       expect(result.isOk()).toBe(true);
       expect(result._unsafeUnwrap()).toBe(3);
     });

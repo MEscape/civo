@@ -40,7 +40,6 @@ import type {
 } from '../../domain/models/bookable-service';
 import type { ServiceLocationSetting } from '../../domain/models/service-location';
 
-/** The columns the rules read. Prisma's own types stay behind the repository. */
 export interface ServiceRecord {
   readonly id: string;
   readonly name: string;
@@ -117,22 +116,11 @@ const isInformation = objectOf<StoredInformation>({
   isRequired: isBoolean,
 });
 
-/** The first version stored one actor, `staff`, for "an employee or a manager" (BD-10). */
-const LEGACY_ACTORS: Readonly<Record<string, readonly ChangeActor[]>> = {
-  staff: ['employee', 'manager'],
-};
-
-/** The actors a stored policy names, with the first version's `staff` read as employee and manager. */
 function readActors(stored: readonly string[]): ChangeActor[] | null {
-  const actors: ChangeActor[] = [];
-  for (const name of stored) {
-    const expanded = isChangeActor(name) ? [name] : LEGACY_ACTORS[name];
-    if (expanded === undefined) {
-      return null;
-    }
-    actors.push(...expanded);
+  if (!stored.every(isChangeActor)) {
+    return null;
   }
-  return unique(actors);
+  return unique(stored);
 }
 
 function readPolicy(raw: unknown): ChangePolicy | null {
@@ -146,7 +134,6 @@ function readPolicy(raw: unknown): ChangePolicy | null {
     : { isAllowed: raw.isAllowed, deadlineMinutes, allowedActors };
 }
 
-/** Requirements within the limits the scheduling engine accepts, so no service can make a question it refuses. */
 export function readRequirements(raw: unknown): ServiceRequirement[] | null {
   const limits = SCHEDULING_LIMITS;
   if (!arrayOf(isRequirement)(raw) || raw.length > limits.maxRequirements) {
@@ -165,7 +152,6 @@ export function readRequirements(raw: unknown): ServiceRequirement[] | null {
   }));
 }
 
-/** The two change policies of a service, both or neither. */
 function readPolicies(record: ServiceRecord) {
   const cancellation = readPolicy(record.cancellation);
   const rescheduling = readPolicy(record.rescheduling);

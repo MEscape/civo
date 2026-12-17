@@ -9,7 +9,6 @@ import type {
   ServiceListing,
 } from '../../domain/ports/service-admin.repository';
 
-/** The columns of a service a list row needs. */
 const LIST_COLUMNS = [
   'id',
   'name',
@@ -23,13 +22,11 @@ const LIST_COLUMNS = [
 const optionalLocation = (id: string | null): BookingLocationId | null =>
   id === null ? null : toBookingLocationId(id);
 
-/** The services switched on at a location, with how this location has each: two statements, never one per row. */
 export async function readListing(
   scope: BookingScope,
   locationId: BookingLocationId,
   limit: number,
 ): Promise<ServiceListing> {
-  // One more than asked for: it tells a full answer from a cut one.
   const settings = await serviceLocationsOf(scope)
     .where({ locationId })
     .select('serviceId', 'isActive', 'isOnlineBookable')
@@ -67,30 +64,23 @@ export async function readListing(
   return { entries, isTruncated };
 }
 
-/** The services some other location has on and this one has not, each once, with where it is on. */
 export async function readAdoptable(
   scope: BookingScope,
   locationId: BookingLocationId | null,
   limit: number,
 ): Promise<{ services: AdoptableService[]; isTruncated: boolean }> {
-  // A location that is not made yet has nothing on, and nowhere is "elsewhere" from it.
-  const here =
-    locationId === null
-      ? []
-      : await serviceLocationsOf(scope)
-          .where({ locationId })
-          .select('serviceId')
-          .limit(limit)
-          .all();
-  const taken = new Set(here.map((row) => row.serviceId));
   const everywhere = serviceLocationsOf(scope);
-  const elsewhere = await (
-    locationId === null ? everywhere : everywhere.where((row) => row.locationId.neq(locationId))
-  )
-    .select('serviceId', 'locationId')
-    .orderBy((row) => row.serviceId.asc())
-    .limit(limit + 1)
-    .all();
+  const [here, elsewhere] = await Promise.all([
+    locationId === null
+      ? Promise.resolve([])
+      : serviceLocationsOf(scope).where({ locationId }).select('serviceId').limit(limit).all(),
+    (locationId === null ? everywhere : everywhere.where((row) => row.locationId.neq(locationId)))
+      .select('serviceId', 'locationId')
+      .orderBy((row) => row.serviceId.asc())
+      .limit(limit + 1)
+      .all(),
+  ]);
+  const taken = new Set(here.map((row) => row.serviceId));
   const isTruncated = elsewhere.length > limit;
   const offeredAt = new Map<string, BookingLocationId[]>();
   for (const row of elsewhere.slice(0, limit)) {

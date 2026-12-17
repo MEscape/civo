@@ -1,6 +1,7 @@
 import type { AuthorizationService, getAuthQueries, Permission } from '@modules/auth';
 
-import { errAsync } from '@lib/result';
+import type { InfrastructureAppError } from '@lib/errors';
+import { errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import {
@@ -9,13 +10,13 @@ import {
 } from '../../domain/errors/booking-errors';
 import { parseWebsiteId } from '../../domain/models/ids';
 
+import type { WebsiteId } from '../../domain/models/ids';
 import type {
   BookingAccess,
   BookingAccessError,
   BookingAccessScope,
 } from '../../domain/ports/booking-access.port';
 
-/** Delegates target permissions to auth; no actor or membership is captured at construction. */
 export class AuthBookingAccess implements BookingAccess {
   constructor(
     private readonly getQueries: () => Pick<
@@ -36,9 +37,22 @@ export class AuthBookingAccess implements BookingAccess {
       return parseWebsiteId(rawWebsiteId).asyncAndThen((websiteId) =>
         this.getQueries()
           .authorizeWebsiteAccess.execute(permission, websiteId)
-          // Audit and rate-limit subjects belong to the authorized target, even when another website is open.
-          .map((tenantId) => ({ websiteId, actor: { ...actor, tenantId } })),
+          .map((tenantId) => ({
+            websiteId,
+            actor: { ...actor, tenantId },
+            scope: { tenantId, websiteId },
+          })),
       );
     });
+  }
+
+  checkWebsitePermission(
+    permission: Permission,
+    websiteId: WebsiteId,
+  ): AppResultAsync<boolean, InfrastructureAppError> {
+    return this.getQueries()
+      .authorizeWebsiteAccess.execute(permission, websiteId)
+      .map(() => true)
+      .orElse((error) => (error.kind === 'infrastructure' ? errAsync(error) : okAsync(false)));
   }
 }

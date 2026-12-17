@@ -17,6 +17,7 @@ import type { AppResultAsync } from '@lib/result';
 
 import {
   OTHER_TENANT,
+  TENANT,
   actorOf,
   createLocationWorld,
   storedBooking,
@@ -42,7 +43,7 @@ async function created(
   { world, create }: ReturnType<typeof setup>,
   input: LocationInput = locationInput(),
 ): Promise<LocationView> {
-  const result = await create.execute({ websiteId: 'tenant-1', ...input });
+  const result = await create.execute({ websiteId: TENANT, ...input });
   if (result.isErr()) {
     throw new Error(`could not create the location: ${result.error.code}`);
   }
@@ -57,7 +58,7 @@ function change(
 ): UpdateLocationInput {
   return {
     ...input,
-    websiteId: 'tenant-1',
+    websiteId: TENANT,
     locationId: view.id,
     expectedVersion: view.version,
     acknowledgeImpact,
@@ -76,9 +77,24 @@ const FRIDAY = '2027-01-15';
 function fridayAfternoon(locationId: string) {
   const id = toBookingLocationId(locationId);
   return [
-    storedBooking('b-1430', id, at(FRIDAY, '14:30'), at(FRIDAY, '15:00')),
-    storedBooking('b-1500', id, at(FRIDAY, '15:00'), at(FRIDAY, '15:30')),
-    storedBooking('b-1530', id, at(FRIDAY, '15:30'), at(FRIDAY, '16:00')),
+    storedBooking(
+      '00000000-0000-4000-8000-000000001430',
+      id,
+      at(FRIDAY, '14:30'),
+      at(FRIDAY, '15:00'),
+    ),
+    storedBooking(
+      '00000000-0000-4000-8000-000000001500',
+      id,
+      at(FRIDAY, '15:00'),
+      at(FRIDAY, '15:30'),
+    ),
+    storedBooking(
+      '00000000-0000-4000-8000-000000001530',
+      id,
+      at(FRIDAY, '15:30'),
+      at(FRIDAY, '16:00'),
+    ),
   ];
 }
 
@@ -97,9 +113,7 @@ describe('who may do what', () => {
       s.world.actAs(actorOf(role));
 
       expect(
-        await codeOf(
-          s.create.execute({ websiteId: 'tenant-1', ...locationInput({ name: 'Neu' }) }),
-        ),
+        await codeOf(s.create.execute({ websiteId: TENANT, ...locationInput({ name: 'Neu' }) })),
       ).toBe('auth.permission_denied');
       expect(await codeOf(s.update.execute(change(view, locationInput({ name: 'Anders' }))))).toBe(
         'auth.permission_denied',
@@ -107,7 +121,7 @@ describe('who may do what', () => {
       expect(
         await codeOf(
           s.preview.execute({
-            websiteId: 'tenant-1',
+            websiteId: TENANT,
             locationId: view.id,
             location: locationInput(),
           }),
@@ -125,14 +139,14 @@ describe('who may do what', () => {
     const view = await created(s);
 
     s.world.actAs(actorOf('viewer'));
-    expect((await s.list.execute({ websiteId: 'tenant-1', page: {} })).isOk()).toBe(true);
-    expect((await s.get.execute({ websiteId: 'tenant-1', locationId: view.id })).isOk()).toBe(true);
+    expect((await s.list.execute({ websiteId: TENANT, page: {} })).isOk()).toBe(true);
+    expect((await s.get.execute({ websiteId: TENANT, locationId: view.id })).isOk()).toBe(true);
 
     s.world.actAs(actorOf('employee'));
-    expect(await codeOf(s.list.execute({ websiteId: 'tenant-1', page: {} }))).toBe(
+    expect(await codeOf(s.list.execute({ websiteId: TENANT, page: {} }))).toBe(
       'auth.permission_denied',
     );
-    expect(await codeOf(s.get.execute({ websiteId: 'tenant-1', locationId: view.id }))).toBe(
+    expect(await codeOf(s.get.execute({ websiteId: TENANT, locationId: view.id }))).toBe(
       'auth.permission_denied',
     );
   });
@@ -141,10 +155,10 @@ describe('who may do what', () => {
     const s = setup();
     s.world.actAs(null);
 
-    expect(await codeOf(s.create.execute({ websiteId: 'tenant-1', ...locationInput() }))).toBe(
+    expect(await codeOf(s.create.execute({ websiteId: TENANT, ...locationInput() }))).toBe(
       'auth.permission_denied',
     );
-    expect(await codeOf(s.list.execute({ websiteId: 'tenant-1', page: {} }))).toBe(
+    expect(await codeOf(s.list.execute({ websiteId: TENANT, page: {} }))).toBe(
       'auth.permission_denied',
     );
   });
@@ -154,7 +168,7 @@ describe('who may do what', () => {
     const view = await created(s);
     s.world.actAs(actorOf('admin', OTHER_TENANT));
 
-    expect(await codeOf(s.get.execute({ websiteId: 'tenant-1', locationId: view.id }))).toBe(
+    expect(await codeOf(s.get.execute({ websiteId: TENANT, locationId: view.id }))).toBe(
       'auth.permission_denied',
     );
     expect(await codeOf(s.update.execute(change(view, locationInput({ name: 'Mein' }))))).toBe(
@@ -163,14 +177,14 @@ describe('who may do what', () => {
     expect(
       await codeOf(
         s.preview.execute({
-          websiteId: 'tenant-1',
+          websiteId: TENANT,
           locationId: view.id,
           location: locationInput(),
         }),
       ),
     ).toBe('auth.permission_denied');
     s.world.actAs(actorOf('admin'));
-    const own = await s.list.execute({ websiteId: 'tenant-1', page: {} });
+    const own = await s.list.execute({ websiteId: TENANT, page: {} });
     expect(own.isOk() && own.value.total).toBe(1);
     expect([...s.world.locations.rows.values()][0]?.name).toBe('Bürgerbüro Mitte');
   });
@@ -179,17 +193,19 @@ describe('who may do what', () => {
     const s = setup();
     const view = await created(s);
 
-    expect(await codeOf(s.get.execute({ websiteId: 'tenant-1', locationId: 'elsewhere' }))).toBe(
-      ERRORS.locationNotFound,
-    );
-    expect(view.websiteId).toBe('tenant-1');
+    expect(
+      await codeOf(
+        s.get.execute({ websiteId: TENANT, locationId: '00000000-0000-4000-8000-000000000999' }),
+      ),
+    ).toBe(ERRORS.locationNotFound);
+    expect(view.websiteId).toBe(TENANT);
   });
 
   it('stops a manager who has used up the budget for changes', async () => {
     const s = setup();
     s.world.limitTo(0);
 
-    expect(await codeOf(s.create.execute({ websiteId: 'tenant-1', ...locationInput() }))).toBe(
+    expect(await codeOf(s.create.execute({ websiteId: TENANT, ...locationInput() }))).toBe(
       ERRORS.rateLimited,
     );
     expect(s.world.locations.rows.size).toBe(0);
@@ -201,7 +217,7 @@ describe('creating a location', () => {
   it('stores it for the manager website, answers the form shape, and audits who did it', async () => {
     const s = setup();
     const result = await s.create.execute({
-      websiteId: 'tenant-1',
+      websiteId: TENANT,
       ...locationInput({ address: '' }),
     });
 
@@ -227,7 +243,7 @@ describe('creating a location', () => {
   it('refuses invalid hours with the fields at fault and stores nothing', async () => {
     const s = setup();
     const result = await s.create.execute({
-      websiteId: 'tenant-1',
+      websiteId: TENANT,
       ...locationInput({
         name: '',
         openingHours: {
@@ -259,12 +275,12 @@ describe('listing locations', () => {
     await three(s);
 
     const search = await s.list.execute({
-      websiteId: 'tenant-1',
+      websiteId: TENANT,
       search: ' BÜRGERBÜRO ',
       page: {},
     });
-    const inactive = await s.list.execute({ websiteId: 'tenant-1', isActive: false, page: {} });
-    const active = await s.list.execute({ websiteId: 'tenant-1', isActive: true, page: {} });
+    const inactive = await s.list.execute({ websiteId: TENANT, isActive: false, page: {} });
+    const active = await s.list.execute({ websiteId: TENANT, isActive: true, page: {} });
 
     expect(search.isOk() && search.value.items.map(({ name }) => name)).toEqual([
       'Bürgerbüro Nord',
@@ -280,8 +296,8 @@ describe('listing locations', () => {
     const s = setup();
     await three(s);
 
-    const second = await s.list.execute({ websiteId: 'tenant-1', page: { page: 2, pageSize: 2 } });
-    const past = await s.list.execute({ websiteId: 'tenant-1', page: { page: 9, pageSize: 2 } });
+    const second = await s.list.execute({ websiteId: TENANT, page: { page: 2, pageSize: 2 } });
+    const past = await s.list.execute({ websiteId: TENANT, page: { page: 9, pageSize: 2 } });
 
     expect(second.isOk() && second.value).toMatchObject({
       page: 2,
@@ -307,7 +323,7 @@ describe('listing locations', () => {
       }),
     );
 
-    const page = await s.list.execute({ websiteId: 'tenant-1', page: {} });
+    const page = await s.list.execute({ websiteId: TENANT, page: {} });
 
     const [berlin, newYork] = page.isOk() ? page.value.items : [];
     expect(berlin?.todayWindows).toEqual([
@@ -325,7 +341,7 @@ describe('listing locations', () => {
     s.world.setNow(at('2027-01-16', '10:00'));
     await created(s);
 
-    const page = await s.list.execute({ websiteId: 'tenant-1', page: {} });
+    const page = await s.list.execute({ websiteId: TENANT, page: {} });
 
     expect(page.isOk() && page.value.items[0]?.todayWindows).toEqual([]);
   });
@@ -361,7 +377,7 @@ describe('listing locations', () => {
       }),
     );
 
-    const page = await s.list.execute({ websiteId: 'tenant-1', page: {} });
+    const page = await s.list.execute({ websiteId: TENANT, page: {} });
 
     const [closed, override] = page.isOk() ? page.value.items : [];
     expect(closed?.name).toBe('Geschlossen');
@@ -392,7 +408,7 @@ describe('listing locations', () => {
         }),
       );
 
-      const page = await s.list.execute({ websiteId: 'tenant-1', page: {} });
+      const page = await s.list.execute({ websiteId: TENANT, page: {} });
 
       expect(page.isOk() && page.value.items[0]?.todayWindows).toEqual([{ start, end }]);
     },
@@ -405,7 +421,7 @@ describe('reading one location', () => {
     const view = await created(s);
     s.world.setBookings(fridayAfternoon(view.id));
 
-    const result = await s.get.execute({ websiteId: 'tenant-1', locationId: view.id });
+    const result = await s.get.execute({ websiteId: TENANT, locationId: view.id });
 
     expect(result.isOk() && result.value).toMatchObject({
       id: view.id,
@@ -441,12 +457,14 @@ describe('reading one location', () => {
   it('refuses an id that is not one, and one that does not exist', async () => {
     const s = setup();
 
-    expect(await codeOf(s.get.execute({ websiteId: 'tenant-1', locationId: '' }))).toBe(
+    expect(await codeOf(s.get.execute({ websiteId: TENANT, locationId: '' }))).toBe(
       ERRORS.validationFailed,
     );
-    expect(await codeOf(s.get.execute({ websiteId: 'tenant-1', locationId: 'nowhere' }))).toBe(
-      ERRORS.locationNotFound,
-    );
+    expect(
+      await codeOf(
+        s.get.execute({ websiteId: TENANT, locationId: '00000000-0000-4000-8000-000000000999' }),
+      ),
+    ).toBe(ERRORS.locationNotFound);
   });
 });
 
@@ -471,7 +489,7 @@ describe('what a change of hours would affect', () => {
     ]);
 
     const result = await s.preview.execute({
-      websiteId: 'tenant-1',
+      websiteId: TENANT,
       locationId: view.id,
       location: fridayUntil14(),
     });
@@ -483,9 +501,9 @@ describe('what a change of hours would affect', () => {
           ({ bookingId, start, reason }) => `${bookingId} ${start} ${reason}`,
         ),
     ).toEqual([
-      'b-1430 2027-01-15T14:30:00+01:00 outside-opening-hours',
-      'b-1500 2027-01-15T15:00:00+01:00 outside-opening-hours',
-      'b-1530 2027-01-15T15:30:00+01:00 outside-opening-hours',
+      '00000000-0000-4000-8000-000000001430 2027-01-15T14:30:00+01:00 outside-opening-hours',
+      '00000000-0000-4000-8000-000000001500 2027-01-15T15:00:00+01:00 outside-opening-hours',
+      '00000000-0000-4000-8000-000000001530 2027-01-15T15:30:00+01:00 outside-opening-hours',
     ]);
   });
 
@@ -502,7 +520,7 @@ describe('what a change of hours would affect', () => {
     ]);
 
     const result = await s.preview.execute({
-      websiteId: 'tenant-1',
+      websiteId: TENANT,
       locationId: view.id,
       location: fridayUntil14(),
     });
@@ -516,12 +534,12 @@ describe('what a change of hours would affect', () => {
     s.world.setBookings(fridayAfternoon(view.id));
 
     const same = await s.preview.execute({
-      websiteId: 'tenant-1',
+      websiteId: TENANT,
       locationId: view.id,
       location: locationInput(),
     });
     const longer = await s.preview.execute({
-      websiteId: 'tenant-1',
+      websiteId: TENANT,
       locationId: view.id,
       location: locationInput({
         openingHours: { weekly: officeWeek({ 4: officeDay('18:00') }), exceptions: [] },
@@ -546,7 +564,7 @@ describe('what a change of hours would affect', () => {
     ]);
 
     const result = await s.preview.execute({
-      websiteId: 'tenant-1',
+      websiteId: TENANT,
       locationId: view.id,
       location: locationInput({
         openingHours: {
@@ -563,9 +581,9 @@ describe('what a change of hours would affect', () => {
 
     // The break at noon was already there; the closure takes the three bookings of Friday.
     expect(result.isOk() && result.value.affected.map(({ bookingId }) => bookingId)).toEqual([
-      'b-1430',
-      'b-1500',
-      'b-1530',
+      '00000000-0000-4000-8000-000000001430',
+      '00000000-0000-4000-8000-000000001500',
+      '00000000-0000-4000-8000-000000001530',
     ]);
   });
 
@@ -580,7 +598,7 @@ describe('what a change of hours would affect', () => {
     );
 
     const result = await s.preview.execute({
-      websiteId: 'tenant-1',
+      websiteId: TENANT,
       locationId: view.id,
       location: locationInput(),
     });
@@ -676,7 +694,7 @@ describe('changing a location', () => {
     });
 
     it('are saved once the manager lets the bookings stand, and no booking is touched', async () => {
-      const before = await s.get.execute({ websiteId: 'tenant-1', locationId: view.id });
+      const before = await s.get.execute({ websiteId: TENANT, locationId: view.id });
 
       const result = await s.update.execute(change(view, fridayUntil14(), true));
 
@@ -687,7 +705,7 @@ describe('changing a location', () => {
       expect(before.isOk() && before.value.futureBookingCount).toBe(3);
       expect(world.events).toEqual([expect.objectContaining({ sections: ['hours'], leftOpen: 3 })]);
       const preview = await s.preview.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         locationId: view.id,
         location: fridayUntil14(),
       });

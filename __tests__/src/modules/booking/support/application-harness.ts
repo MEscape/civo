@@ -233,12 +233,27 @@ export function createHarness(): Harness {
   let clockAt: number = NOW;
 
   const access: BookingAccess = {
-    authorizeWebsite: (permission, rawWebsiteId) =>
-      current !== null &&
-      rawWebsiteId === current.tenantId &&
-      actorHasPermission(current, permission)
-        ? okAsync({ actor: current, websiteId: toWebsiteId(current.tenantId) })
-        : errAsync(forbiddenError('auth.permission_denied', 'Not allowed.')),
+    authorizeWebsite: (permission, rawWebsiteId) => {
+      if (
+        current !== null &&
+        rawWebsiteId === current.tenantId &&
+        actorHasPermission(current, permission)
+      ) {
+        const websiteId = toWebsiteId(current.tenantId);
+        return okAsync({
+          actor: current,
+          websiteId,
+          scope: { tenantId: current.tenantId, websiteId },
+        });
+      }
+      return errAsync(forbiddenError('auth.permission_denied', 'Not allowed.'));
+    },
+    checkWebsitePermission: (permission, websiteId) =>
+      okAsync(
+        current !== null &&
+          String(websiteId) === String(current.tenantId) &&
+          actorHasPermission(current, permission),
+      ),
   };
 
   const allowance = { limit: 1, remaining: 1, resetAfterSeconds: 1, degraded: false };
@@ -316,6 +331,10 @@ export function createHarness(): Harness {
         access
           .authorizeWebsite('booking.configure', websiteId)
           .map(() => ({ members: [...teamMembers], isTruncated: false })),
+      findEmployee: (websiteId, actorId) =>
+        access
+          .authorizeWebsite('booking.configure', websiteId)
+          .map(() => teamMembers.find((member) => member.id === actorId) ?? null),
     },
     locations: prismaLocationAdminRepository,
     bookings: stores.bookings,

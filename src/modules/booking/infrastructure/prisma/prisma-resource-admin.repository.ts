@@ -25,7 +25,6 @@ import {
 import { readLinks } from './service-location-record-mapper';
 import { resourcesOf, serviceLocationsOf, servicesOf } from './tenant-ownership';
 
-import type { ResourceAdminRecord } from './resource-admin-record-mapper';
 import type { BookableResourceId, BookingLocationId } from '../../domain/models/ids';
 import type { BookingScope } from '../../domain/ports/booking.repository';
 import type {
@@ -45,10 +44,8 @@ const failures = createPersistenceFailures({
   subject: 'Bookable resource',
 });
 
-/** `%` and `_` in what a person typed mean themselves, not "anything". */
 const LIKE_SPECIALS = /[\\%_]/g;
 
-/** The physical resources of a location: a person's calendar is never one of them. */
 function physicalAt(scope: BookingScope, locationId: BookingLocationId) {
   return resourcesOf(scope)
     .where({ locationId })
@@ -66,14 +63,6 @@ function matching(scope: BookingScope, { locationId, search, type }: ResourceAdm
     records = records.where((resource) => resource.name.ilike(pattern));
   }
   return records;
-}
-
-function readAll(
-  records: readonly ResourceAdminRecord[],
-): AppResultAsync<readonly StoredResource[], InfrastructureAppError> {
-  return combine(records.map((record) => toStoredResource(record))).asyncMap((all) =>
-    Promise.resolve(all),
-  );
 }
 
 async function readUsers(
@@ -121,11 +110,6 @@ async function readUsers(
   };
 }
 
-/**
- * The administration's access to physical resources, bound to the tenant and the website in every
- * statement. A change is one `UPDATE … WHERE id AND updatedAt` (the ORM's `update()` reads first and
- * would let a second writer through), and it never names the kind or the location.
- */
 export class PrismaResourceAdminRepository implements ResourceAdminRepository {
   count(
     scope: BookingScope,
@@ -152,7 +136,7 @@ export class PrismaResourceAdminRepository implements ResourceAdminRepository {
           .offset(query.offset)
           .all(),
       failures.infraOnly('listResources'),
-    ).andThen(readAll);
+    ).andThen((records) => combine(records.map(toStoredResource)));
   }
 
   findById(
@@ -210,8 +194,6 @@ export class PrismaResourceAdminRepository implements ResourceAdminRepository {
     scope: BookingScope,
     { stored, expected, now }: ResourceChange,
   ): AppResultAsync<StoredResource, ResourceWriteError> {
-    // The stamp is the version the next writer must name, so it differs from the one it replaces
-    // even when this clock is not past it.
     const stamp = laterOf(now, asInstant(expected + 1));
     return fromThrowableAsync(
       async () =>
@@ -236,5 +218,4 @@ export class PrismaResourceAdminRepository implements ResourceAdminRepository {
   }
 }
 
-/** The one instance the composition root wires (the adapter holds no state). */
 export const prismaResourceAdminRepository = new PrismaResourceAdminRepository();

@@ -31,9 +31,9 @@ import { at, BERLIN } from '../support/time-fixtures';
 
 describe('Service and Resource Admin Queries', () => {
   const actorId = toActorId('actor-admin-1');
-  const locationId = toBookingLocationId('loc-query-1');
-  const serviceId = toBookableServiceId('svc-query-1');
-  const resourceId = toBookableResourceId('res-desk-1');
+  const locationId = toBookingLocationId('00000000-0000-4000-8000-000000000101');
+  const serviceId = toBookableServiceId('00000000-0000-4000-8000-000000000201');
+  const resourceId = toBookableResourceId('00000000-0000-4000-8000-000000000401');
   const nowInstant = at('2027-01-10', '12:00');
 
   const workingSchedule = {
@@ -122,9 +122,11 @@ describe('Service and Resource Admin Queries', () => {
           ? okAsync({
               actor: { id: actorId, tenantId: TENANT, roles: ['admin'] },
               websiteId: TENANT,
+              scope: { tenantId: TENANT, websiteId: TENANT },
             })
           : errAsync(forbiddenError('auth.permission_denied', 'Permission denied')),
       ),
+      checkWebsitePermission: vi.fn().mockReturnValue(okAsync(true)),
     },
     rateLimiter: {
       enforce: vi
@@ -174,9 +176,11 @@ describe('Service and Resource Admin Queries', () => {
             ? okAsync({
                 actor: { id: actorId, tenantId: TENANT, roles: ['admin'] },
                 websiteId: TENANT,
+                scope: { tenantId: TENANT, websiteId: TENANT },
               })
             : errAsync(forbiddenError('auth.permission_denied', 'Permission denied')),
         ),
+        checkWebsitePermission: vi.fn().mockReturnValue(okAsync(true)),
       },
       rateLimiter: {
         enforce: vi
@@ -189,6 +193,12 @@ describe('Service and Resource Admin Queries', () => {
       locations: {
         findById: vi.fn().mockReturnValue(okAsync(location)),
         list: vi.fn().mockReturnValue(okAsync([location])),
+        listNames: vi.fn().mockReturnValue(
+          okAsync({
+            locations: [{ id: location.id, name: location.name, zone: location.zone }],
+            isTruncated: false,
+          }),
+        ),
       },
       services: {
         findById: vi.fn().mockReturnValue(okAsync(storedService)),
@@ -216,7 +226,7 @@ describe('Service and Resource Admin Queries', () => {
           okAsync({
             services: [
               {
-                id: toBookableServiceId('svc-adopt-1'),
+                id: toBookableServiceId('00000000-0000-4000-8000-000000000202'),
                 name: 'Gewerbeanmeldung',
                 category: 'Wirtschaft',
                 durationMinutes: 45 as any,
@@ -241,6 +251,19 @@ describe('Service and Resource Admin Queries', () => {
       resources: {
         findById: vi.fn().mockReturnValue(okAsync(storedRes)),
         list: vi.fn().mockReturnValue(okAsync([storedRes])),
+        listSummaries: vi.fn().mockReturnValue(
+          okAsync({
+            resources: [
+              {
+                id: storedRes.id,
+                name: storedRes.name,
+                type: storedRes.type,
+                isActive: storedRes.isActive,
+              },
+            ],
+            isTruncated: false,
+          }),
+        ),
       } as any,
       bookings: {
         count: vi.fn().mockReturnValue(okAsync(2)),
@@ -259,11 +282,12 @@ describe('Service and Resource Admin Queries', () => {
             .mockReturnValue(
               errAsync(forbiddenError('auth.permission_denied', 'Permission denied')),
             ),
+          checkWebsitePermission: vi.fn().mockReturnValue(okAsync(false)),
         },
       });
       const query = new ListResources(deps);
       const result = await query.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         locationId: String(locationId),
         page: { page: 1, pageSize: 20 },
       });
@@ -275,7 +299,7 @@ describe('Service and Resource Admin Queries', () => {
       const deps = makeResourceDeps();
       const query = new ListResources(deps);
       const result = await query.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         locationId: String(locationId),
         type: 'service-desk',
         page: { page: 1, pageSize: 20 },
@@ -293,7 +317,7 @@ describe('Service and Resource Admin Queries', () => {
     it('returns resource view with usage details', async () => {
       const deps = makeResourceDeps();
       const query = new GetResource(deps);
-      const result = await query.execute({ websiteId: 'tenant-1', resourceId: String(resourceId) });
+      const result = await query.execute({ websiteId: TENANT, resourceId: String(resourceId) });
       expect(result.isOk()).toBe(true);
       const res = result._unsafeUnwrap();
       expect(res.name).toBe('Schalter 1');
@@ -308,7 +332,10 @@ describe('Service and Resource Admin Queries', () => {
         } as any,
       });
       const query = new GetResource(deps);
-      const result = await query.execute({ websiteId: 'tenant-1', resourceId: 'res-non-existent' });
+      const result = await query.execute({
+        websiteId: TENANT,
+        resourceId: '00000000-0000-4000-8000-000000000999',
+      });
       expect(result.isErr()).toBe(true);
       expect(result._unsafeUnwrapErr().code).toBe('booking.resource_not_found');
     });
@@ -319,7 +346,7 @@ describe('Service and Resource Admin Queries', () => {
       const deps = makeServiceDeps();
       const query = new ListServices(deps);
       const result = await query.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         locationId: String(locationId),
         page: { page: 1, pageSize: 10 },
       });
@@ -337,7 +364,7 @@ describe('Service and Resource Admin Queries', () => {
       const deps = makeServiceDeps();
       const query = new GetService(deps);
       const result = await query.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         serviceId: String(serviceId),
         locationId: String(locationId),
       });
@@ -355,7 +382,7 @@ describe('Service and Resource Admin Queries', () => {
       const deps = makeServiceDeps();
       const query = new ListAdoptableServices(deps);
       const result = await query.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         locationId: String(locationId),
         page: { page: 1, pageSize: 10 },
       });
@@ -371,7 +398,7 @@ describe('Service and Resource Admin Queries', () => {
     it('lists what a location that is not made yet could start with, asking for nothing to be excluded', async () => {
       const deps = makeServiceDeps();
       const query = new ListOfferableServices(deps);
-      const result = await query.execute({ websiteId: 'tenant-1' });
+      const result = await query.execute({ websiteId: TENANT });
 
       expect(result.isOk()).toBe(true);
       expect(result._unsafeUnwrap().items.map((item) => item.name)).toEqual(['Gewerbeanmeldung']);
@@ -387,7 +414,7 @@ describe('Service and Resource Admin Queries', () => {
     it('returns categories, qualifications, and serving resources for service creation', async () => {
       const deps = makeServiceDeps();
       const query = new GetServiceFormOptions(deps);
-      const result = await query.execute({ websiteId: 'tenant-1', locationId: String(locationId) });
+      const result = await query.execute({ websiteId: TENANT, locationId: String(locationId) });
       expect(result.isOk()).toBe(true);
       const options = result._unsafeUnwrap();
       expect(options.categories).toContain('Fahrzeuge');

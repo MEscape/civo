@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { toTenantId } from '@modules/auth';
 import type { Booking, Assignment } from '@modules/booking/domain/models/booking';
 import {
@@ -53,17 +55,16 @@ const POLICY = {
 };
 
 export async function createWorld(): Promise<World> {
-  const suffix = Math.random().toString(36).slice(2, 10);
-  const site = `it-booking-${suffix}`;
-  const otherSite = `it-booking-other-${suffix}`;
+  const site = randomUUID();
+  const otherSite = randomUUID();
   const ids = {
-    anna: `${suffix}-anna`,
-    ben: `${suffix}-ben`,
-    room: `${suffix}-room`,
-    foreign: `${suffix}-foreign`,
+    anna: randomUUID(),
+    ben: randomUUID(),
+    room: randomUUID(),
+    foreign: randomUUID(),
   };
-  const locationId = `${suffix}-loc`;
-  const serviceId = `${suffix}-svc`;
+  const locationId = randomUUID();
+  const serviceId = randomUUID();
 
   for (const id of [site, otherSite]) {
     // A tenant is its website: the one id serves as both.
@@ -71,11 +72,11 @@ export async function createWorld(): Promise<World> {
       id,
       tenantId: id,
       name: `Site ${id}`,
-      slug: id,
+      slug: `it-booking-${id}`,
       templateKey: 'civic',
     });
     // Published, as public booking needs: a website that is not online takes no bookings.
-    const releaseId = `${id}-release`;
+    const releaseId = randomUUID();
     await db.orm.public.WebsiteRelease.create({
       id: releaseId,
       websiteId: id,

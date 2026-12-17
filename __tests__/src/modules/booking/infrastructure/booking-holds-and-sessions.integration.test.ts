@@ -9,10 +9,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { BOOKING_ERROR_CODES as CODES } from '@modules/booking/domain/errors/booking-errors';
-import { confirmBooking, expireHold } from '@modules/booking/domain/lifecycle/booking-hold';
+import { confirmBooking } from '@modules/booking/domain/lifecycle/booking-hold';
 
 import { stored } from '../support/persistence-fixtures';
-import { NOW, bookings, hold, shifted, useWorld, version } from '../support/persistence-suite';
+import { NOW, bookings, hold, useWorld, version } from '../support/persistence-suite';
 import { unwrap } from '../support/time-fixtures';
 
 describe('holds and sessions (real Postgres)', () => {
@@ -64,56 +64,7 @@ describe('holds and sessions (real Postgres)', () => {
       expect(taker._unsafeUnwrapErr()).toMatchObject({ code: CODES.resourceTaken });
     });
 
-    it('releases expired holds in bulk, and does to a booking what the domain does', async () => {
-      const { world } = suite;
-      const dead = await suite.store({
-        id: 'sweep-dead',
-        date: '2027-05-05',
-        time: '09:00',
-        units: [world.ids.ben],
-        overrides: hold(-30),
-      });
-      const live = await suite.store({
-        id: 'sweep-live',
-        date: '2027-05-05',
-        time: '10:00',
-        units: [world.ids.ben],
-        overrides: hold(30),
-      });
-      const byTheRules = unwrap(expireHold(dead.booking, NOW));
-      expect(expireHold(live.booking, NOW).isErr()).toBe(true);
-
-      const released = unwrap(await bookings.releaseExpiredHolds(world.scope, NOW, 100));
-
-      expect(released).toBeGreaterThanOrEqual(1);
-      const afterSweep = unwrap(await bookings.findById(world.scope, dead.booking.id));
-      expect(afterSweep?.booking).toEqual(byTheRules);
-      expect(unwrap(await bookings.findById(world.scope, live.booking.id))?.booking.status).toBe(
-        'held',
-      );
-      expect(await suite.unitsOf(dead)).toEqual([
-        { requirementIndex: 0, unitIndex: 0, resourceId: world.ids.ben, isActive: false },
-      ]);
-    });
-
-    it('is not released again: a second sweep finds nothing left of it', async () => {
-      const { world } = suite;
-      await suite.store({
-        id: 'twice-dead',
-        date: '2027-05-06',
-        time: '09:00',
-        units: [world.ids.ben],
-        overrides: hold(-30),
-      });
-
-      const first = unwrap(await bookings.releaseExpiredHolds(world.scope, NOW, 100));
-      const second = unwrap(await bookings.releaseExpiredHolds(world.scope, NOW, 100));
-
-      expect(first).toBeGreaterThanOrEqual(1);
-      expect(second).toBe(0);
-    });
-
-    it('can still be confirmed in time, and is then no longer a hold for the sweep', async () => {
+    it('can still be confirmed in time and stays confirmed afterwards', async () => {
       const { world } = suite;
       const held = await suite.store({
         id: 'confirm',
@@ -138,7 +89,6 @@ describe('holds and sessions (real Postgres)', () => {
           now: NOW,
         }),
       );
-      unwrap(await bookings.releaseExpiredHolds(world.scope, shifted(24 * 60), 100));
 
       expect(saved.booking).toMatchObject({ status: 'confirmed', holdExpiresAt: null });
       expect(unwrap(await bookings.findById(world.scope, held.booking.id))?.booking.status).toBe(

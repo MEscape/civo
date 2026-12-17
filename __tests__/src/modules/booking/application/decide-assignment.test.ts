@@ -41,8 +41,8 @@ describe('decideAssignment application service', () => {
     openingHours: { weekly: {} as any, exceptions: [] },
   };
 
-  const resource1 = toBookableResourceId('res-1');
-  const resource2 = toBookableResourceId('res-2');
+  const resource1 = toBookableResourceId('00000000-0000-4000-8000-000000000301');
+  const resource2 = toBookableResourceId('00000000-0000-4000-8000-000000000302');
   const now = at('2027-01-10', '12:00');
 
   const deps = {
@@ -56,7 +56,7 @@ describe('decideAssignment application service', () => {
 
   it('returns original booking immediately when resource already holds unit and replaces is undefined', async () => {
     const booking = makeBooking({
-      assignments: [unitOf('res-1')],
+      assignments: [unitOf('00000000-0000-4000-8000-000000000301')],
     });
     const service = makeService();
 
@@ -218,7 +218,7 @@ describe('decideAssignment application service', () => {
   });
 
   it('replaces assigned resource when replaces is specified', async () => {
-    const booking = makeBooking({ assignments: [unitOf('res-1')] });
+    const booking = makeBooking({ assignments: [unitOf('00000000-0000-4000-8000-000000000301')] });
     const service = makeService();
 
     const fakeCandidate = {
@@ -238,7 +238,7 @@ describe('decideAssignment application service', () => {
       location,
       resourceId: resource2,
       requirementIndex: undefined,
-      replaces: 'res-1',
+      replaces: '00000000-0000-4000-8000-000000000301',
       now,
     });
 

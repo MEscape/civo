@@ -15,10 +15,6 @@ import type {
 } from '@lib/errors';
 import type { RateLimitFailure } from '@lib/rate-limit';
 
-/**
- * Stable codes. Presentation maps them to translation keys (i18n.md); nothing here is
- * user-facing prose, and callers decide on the code, never on the message.
- */
 export const BOOKING_ERROR_CODES = {
   validationFailed: 'booking.validation_failed',
   invalidStateTransition: 'booking.invalid_state_transition',
@@ -39,44 +35,36 @@ export const BOOKING_ERROR_CODES = {
   reschedulingNotAllowed: 'booking.rescheduling_not_allowed',
   reschedulingDeadlinePassed: 'booking.rescheduling_deadline_passed',
   reschedulingLimitReached: 'booking.rescheduling_limit_reached',
-  // Storage: another write got there first, or the stored data is not what the rules expect.
   resourceTaken: 'booking.resource_taken',
   capacityExceeded: 'booking.capacity_exceeded',
   bookingStale: 'booking.stale',
+  bookingIdTaken: 'booking.id_taken',
   referenceTaken: 'booking.reference_taken',
   bookingNotFound: 'booking.not_found',
   persistenceFailed: 'booking.persistence_failed',
-  // The setup a booking refers to.
   websiteNotFound: 'booking.website_not_found',
   scheduleTooLarge: 'booking.schedule_too_large',
   serviceNotFound: 'booking.service_not_found',
   locationNotFound: 'booking.location_not_found',
   resourceNotFound: 'booking.resource_not_found',
-  // Abuse bounds of the public flow.
   tooManyHolds: 'booking.too_many_holds',
   tooManyBookings: 'booking.too_many_bookings',
   rateLimited: 'booking.rate_limited',
   rateLimiterFailed: 'booking.rate_limiter_failed',
-  // The caller may not act on this booking in this way.
   notYourBooking: 'booking.not_your_booking',
   notClaimable: 'booking.not_claimable',
-  // Changing a location.
   timeZoneLocked: 'booking.time_zone_locked',
   locationImpactUnacknowledged: 'booking.location_impact_unacknowledged',
   locationStale: 'booking.location_stale',
-  // Changing a service.
   serviceStale: 'booking.service_stale',
   serviceSharedUnacknowledged: 'booking.service_shared_unacknowledged',
   serviceImpactUnresolved: 'booking.service_impact_unresolved',
   serviceAlreadyOffered: 'booking.service_already_offered',
-  // Changing a resource.
   resourceStale: 'booking.resource_stale',
   resourceImpactUnacknowledged: 'booking.resource_impact_unacknowledged',
-  // The team (employees' calendars).
   employeeAlreadySetUp: 'booking.employee_already_set_up',
 } as const;
 
-/** Field-level codes, carried in `fieldErrors`. Also stable, also never prose. */
 export const BOOKING_VALIDATION_CODES = {
   dateRangeInvalid: 'booking.validation.date_range_invalid',
   dateRangeTooLong: 'booking.validation.date_range_too_long',
@@ -129,12 +117,10 @@ function bookingValidationFailed(fieldErrors: Record<string, string[]>): Validat
   );
 }
 
-/** One place wires the bag to this module's error factory. */
 export function createBookingErrorBag(): FieldErrorBag {
   return new FieldErrorBag(bookingValidationFailed);
 }
 
-/** A validation failure on a single field. */
 export function fieldValidationFailed(
   field: string,
   code: (typeof BOOKING_VALIDATION_CODES)[keyof typeof BOOKING_VALIDATION_CODES],
@@ -142,7 +128,6 @@ export function fieldValidationFailed(
   return bookingValidationFailed({ [field]: [code] });
 }
 
-/** A rule of the booking domain refused the attempt: the code says which. */
 export function bookingConflict(
   code: (typeof BOOKING_ERROR_CODES)[Exclude<keyof typeof BOOKING_ERROR_CODES, 'validationFailed'>],
   message: string,
@@ -150,16 +135,10 @@ export function bookingConflict(
   return conflictError(code, message);
 }
 
-/** The booking asked for does not exist in this website (another website's booking looks the same). */
 export function bookingNotFound(): NotFoundAppError {
   return notFoundError(BOOKING_ERROR_CODES.bookingNotFound, 'The booking does not exist.');
 }
 
-/**
- * Data on its way to or from storage is not in the shape the rules expect: a corrupt row, a JSON
- * column of an unknown shape, a booking that breaks its own invariants. A bug or damaged data,
- * never a user's mistake, so it is an infrastructure failure; `what` names the part, never a value.
- */
 export function bookingDataInvalid(what: string): InfrastructureAppError {
   return infrastructureError(
     BOOKING_ERROR_CODES.persistenceFailed,
@@ -168,7 +147,6 @@ export function bookingDataInvalid(what: string): InfrastructureAppError {
   );
 }
 
-/** The setup a booking refers to is not in this website (another website's looks the same). */
 export function serviceNotFound(): NotFoundAppError {
   return notFoundError(BOOKING_ERROR_CODES.serviceNotFound, 'The service does not exist.');
 }
@@ -181,7 +159,6 @@ export function resourceNotFound(): NotFoundAppError {
   return notFoundError(BOOKING_ERROR_CODES.resourceNotFound, 'The resource does not exist.');
 }
 
-/** Too many reservations are waiting for their visitor; try again when some have run out. */
 export function tooManyHolds(): ConflictAppError {
   return conflictError(
     BOOKING_ERROR_CODES.tooManyHolds,
@@ -189,7 +166,6 @@ export function tooManyHolds(): ConflictAppError {
   );
 }
 
-/** This e-mail address already has as many bookings as one address may have. */
 export function tooManyBookings(): ConflictAppError {
   return conflictError(
     BOOKING_ERROR_CODES.tooManyBookings,
@@ -197,7 +173,6 @@ export function tooManyBookings(): ConflictAppError {
   );
 }
 
-/** A refusal of the shared limiter, in this module's own codes, so its message table stays complete. */
 export function fromRateLimitFailure(
   failure: RateLimitFailure,
 ): RateLimitedAppError | InfrastructureAppError {
@@ -214,12 +189,10 @@ export function fromRateLimitFailure(
       );
 }
 
-/** The website named by a public request does not exist. */
 export function websiteNotFound(): NotFoundAppError {
   return notFoundError(BOOKING_ERROR_CODES.websiteNotFound, 'The website does not exist.');
 }
 
-/** Too many bookings block the span asked about for one answer: ask for a shorter span. */
 export function scheduleTooLarge(): ConflictAppError {
   return conflictError(
     BOOKING_ERROR_CODES.scheduleTooLarge,
@@ -227,7 +200,6 @@ export function scheduleTooLarge(): ConflictAppError {
   );
 }
 
-/** The time zone of a location with future bookings cannot change: every booking is a moment on that clock. */
 export function timeZoneLocked(): ConflictAppError {
   return conflictError(
     BOOKING_ERROR_CODES.timeZoneLocked,
@@ -235,7 +207,6 @@ export function timeZoneLocked(): ConflictAppError {
   );
 }
 
-/** The change would leave bookings outside the opening hours and the manager has not said they stay. */
 export function locationImpactUnacknowledged(): ConflictAppError {
   return conflictError(
     BOOKING_ERROR_CODES.locationImpactUnacknowledged,
@@ -243,17 +214,14 @@ export function locationImpactUnacknowledged(): ConflictAppError {
   );
 }
 
-/** The location was changed by somebody else since it was read. */
 export function locationStale(): ConflictAppError {
   return conflictError(BOOKING_ERROR_CODES.locationStale, 'The location has changed.');
 }
 
-/** The resource was changed by somebody else since it was read. */
 export function resourceStale(): ConflictAppError {
   return conflictError(BOOKING_ERROR_CODES.resourceStale, 'The resource has changed.');
 }
 
-/** A change of when a resource can be used, or of its places, leaves bookings without it; nobody has looked at them. */
 export function resourceImpactUnacknowledged(): ConflictAppError {
   return conflictError(
     BOOKING_ERROR_CODES.resourceImpactUnacknowledged,
@@ -261,7 +229,6 @@ export function resourceImpactUnacknowledged(): ConflictAppError {
   );
 }
 
-/** The member already has a calendar: one per member (EX-19). */
 export function employeeAlreadySetUp(): ConflictAppError {
   return conflictError(
     BOOKING_ERROR_CODES.employeeAlreadySetUp,
@@ -269,12 +236,10 @@ export function employeeAlreadySetUp(): ConflictAppError {
   );
 }
 
-/** The service was changed by somebody else since it was read. */
 export function serviceStale(): ConflictAppError {
   return conflictError(BOOKING_ERROR_CODES.serviceStale, 'The service has changed.');
 }
 
-/** The change reaches the same service at other locations and the manager has not said that is meant. */
 export function serviceSharedUnacknowledged(): ConflictAppError {
   return conflictError(
     BOOKING_ERROR_CODES.serviceSharedUnacknowledged,
@@ -282,7 +247,6 @@ export function serviceSharedUnacknowledged(): ConflictAppError {
   );
 }
 
-/** Closing the service was to settle its bookings and some have no decision yet. */
 export function serviceImpactUnresolved(): ConflictAppError {
   return conflictError(
     BOOKING_ERROR_CODES.serviceImpactUnresolved,
@@ -290,7 +254,6 @@ export function serviceImpactUnresolved(): ConflictAppError {
   );
 }
 
-/** The service is already switched on at that location. */
 export function serviceAlreadyOffered(): ConflictAppError {
   return conflictError(
     BOOKING_ERROR_CODES.serviceAlreadyOffered,

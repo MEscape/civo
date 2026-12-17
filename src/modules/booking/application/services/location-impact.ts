@@ -1,5 +1,4 @@
 import type { InfrastructureAppError } from '@lib/errors';
-import { okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 import { MS_PER_DAY } from '@lib/utils';
 
@@ -7,83 +6,79 @@ import { findAffectedBookings } from '../../domain/impact/find-affected-bookings
 import { availabilityOnRange } from '../../domain/scheduling/availability-plan';
 import { asInstant } from '../../domain/time/instant';
 import { formatInstantInZone } from '../../domain/time/instant-format';
-import { createLocalDateRange } from '../../domain/time/local-date-range';
-import { createInterval } from '../../domain/time/time-interval';
 import { localDateOf } from '../../domain/time/time-zone';
-import { FUTURE_BOOKINGS_DAYS, IMPACT_HORIZON_DAYS, MAX_IMPACT_BOOKINGS } from '../booking-limits';
+import { FUTURE_BOOKINGS_DAYS, MAX_IMPACT_BOOKINGS } from '../booking-limits';
 
 import type { BookingLocationId } from '../../domain/models/ids';
 import type { BookingRepository, BookingScope } from '../../domain/ports/booking.repository';
 import type { StoredLocation } from '../../domain/ports/location-admin.repository';
 import type { AvailabilityPlan } from '../../domain/scheduling/availability-plan';
 import type { Instant } from '../../domain/time/instant';
+import type { TimeInterval } from '../../domain/time/time-interval';
 import type { TimeZone } from '../../domain/time/time-zone';
 import type { LocationImpactView } from '../contracts/location-views';
 
-/** What the two reads below need of the bookings. */
 export interface LocationBookingReads {
-  readonly bookings: Pick<BookingRepository, 'list' | 'count'>;
+  readonly bookings: Pick<BookingRepository, 'list' | 'count' | 'listBlocking'>;
 }
 
-const span = (from: Instant, days: number) =>
-  createInterval(from, asInstant(from + days * MS_PER_DAY));
+const aheadSpan = (from: Instant, days: number): TimeInterval => ({
+  start: from,
+  end: asInstant(from + days * MS_PER_DAY),
+});
 
-/** Which location, whose website, and from when. */
 export interface FutureBookingsQuery {
   readonly scope: BookingScope;
   readonly locationId: BookingLocationId;
   readonly now: Instant;
 }
 
-/** Confirmed bookings at a location that have not started yet. */
+/** Confirmed bookings at a location that have not started yet (for overview counts). */
 export function countFutureBookings(
-  deps: LocationBookingReads,
+  deps: Pick<LocationBookingReads, 'bookings'>,
   { scope, locationId, now }: FutureBookingsQuery,
 ): AppResultAsync<number, InfrastructureAppError> {
-  const ahead = span(now, FUTURE_BOOKINGS_DAYS);
-  return ahead === null
-    ? okAsync(0)
-    : deps.bookings.count(scope, {
-        span: ahead,
-        statuses: ['confirmed'],
-        locationId,
-        limit: 1,
-        offset: 0,
-      });
+  return deps.bookings.count(scope, {
+    span: aheadSpan(now, FUTURE_BOOKINGS_DAYS),
+    statuses: ['confirmed'],
+    locationId,
+    limit: 1,
+    offset: 0,
+  });
+}
+
+/** True when any confirmed booking or unexpired hold is live at the location from `now` onward. */
+export function hasFutureLiveBookings(
+  deps: LocationBookingReads,
+  { scope, locationId, now }: FutureBookingsQuery,
+): AppResultAsync<boolean, InfrastructureAppError> {
+  return deps.bookings
+    .listBlocking(scope, {
+      span: aheadSpan(now, FUTURE_BOOKINGS_DAYS),
+      now,
+      locationId,
+      limit: 1,
+    })
+    .map(({ bookings }) => bookings.length > 0);
 }
 
 /**
- * The bookings a new set of opening hours would leave outside, that the old one did not: a booking
- * that already sat outside is not this change's doing and is not reported. The calendar work is the
- * engine's (`availabilityOnRange` for both plans) and the question "who is left outside" is the
- * impact analysis's (`findAffectedBookings`); this only asks both for the bookings of one location
- * in the next year. When more bookings exist than one answer carries, `isTruncated` says so and the
- * caller must treat the answer as incomplete.
+ * Future bookings that `nextPlan` / `nextZone` would newly leave outside opening hours.
+ * Computes availability strictly over the local date span covered by the loaded bookings so
+ * bookings beyond 366 days are never silently skipped while avoiding unnecessary calendar work.
  */
 export function findNewlyAffected(
-  deps: LocationBookingReads,
+  deps: Pick<LocationBookingReads, 'bookings'>,
   request: {
     readonly scope: BookingScope;
     readonly location: StoredLocation;
     readonly nextPlan: AvailabilityPlan;
-    /** The zone the new hours are read in: a location that changes zone changes both at once. */
     readonly nextZone: TimeZone;
     readonly now: Instant;
   },
 ): AppResultAsync<LocationImpactView, InfrastructureAppError> {
   const { scope, location, nextPlan, nextZone, now } = request;
-  const ahead = span(now, IMPACT_HORIZON_DAYS);
-  const dates =
-    ahead === null
-      ? null
-      : createLocalDateRange(
-          localDateOf(now, location.zone),
-          localDateOf(ahead.end, location.zone),
-          IMPACT_HORIZON_DAYS + 2,
-        );
-  if (ahead === null || dates === null) {
-    return okAsync({ affected: [], isTruncated: false });
-  }
+  const ahead = aheadSpan(now, FUTURE_BOOKINGS_DAYS);
 
   return deps.bookings
     .list(scope, {
@@ -96,16 +91,27 @@ export function findNewlyAffected(
     .map((found) => {
       const stored = found.slice(0, MAX_IMPACT_BOOKINGS);
       const bookings = stored.map(({ booking }) => booking);
+      if (bookings.length === 0) {
+        return { affected: [], isTruncated: found.length > MAX_IMPACT_BOOKINGS };
+      }
+
+      const earliest = asInstant(Math.min(...bookings.map((b) => b.start)));
+      const latest = asInstant(Math.max(...bookings.map((b) => b.end)));
       const outsideWith = (plan: AvailabilityPlan, zone: TimeZone) =>
         findAffectedBookings({
           bookings,
           loss: {
             kind: 'opening-hours',
             locationId: location.id,
-            remaining: availabilityOnRange(plan, dates, zone),
+            remaining: availabilityOnRange(
+              plan,
+              { from: localDateOf(earliest, zone), to: localDateOf(latest, zone) },
+              zone,
+            ),
           },
           now,
         });
+
       const alreadyOutside = new Set(
         outsideWith(location.openingHours, location.zone).map((a) => a.bookingId),
       );

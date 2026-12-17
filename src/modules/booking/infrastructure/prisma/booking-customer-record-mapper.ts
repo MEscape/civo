@@ -12,7 +12,6 @@ import type { BookingCustomer } from '../../domain/models/booking';
 
 const isChangeActor = literalGuard(CHANGE_ACTORS);
 
-/** A member the first version stored as `null` is simply absent. */
 const isStoredCustomer = objectOf<Partial<Record<InformationField, string | null>>>({
   firstName: optional(nullable(isString)),
   lastName: optional(nullable(isString)),
@@ -41,21 +40,15 @@ export function readCustomer(
   return ok(customer);
 }
 
-/**
- * `staff` is what the first version stored for "an employee or a manager" (BD-10). As the one who
- * cancelled, the stricter reading is a manager.
- */
 export function readCanceller(
   raw: string | null,
 ): AppResult<ChangeActor | null, InfrastructureAppError> {
   if (raw === null) {
     return ok(null);
   }
-  const name = raw === 'staff' ? 'manager' : raw;
-  return isChangeActor(name) ? ok(name) : err(bookingDataInvalid('cancelledBy'));
+  return isChangeActor(raw) ? ok(raw) : err(bookingDataInvalid('cancelledBy'));
 }
 
-/** The e-mail a visitor can be found by, as the rules compare it. */
 export function customerEmailOf(customer: BookingCustomer | null): string | null {
   return normalizeEmail(customer?.email);
 }

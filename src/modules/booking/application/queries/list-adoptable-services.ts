@@ -1,11 +1,12 @@
 import type { InfrastructureAppError, NotFoundAppError, ValidationAppError } from '@lib/errors';
 import { clampToLastPage, offsetOf, pageCountOf, resolvePageRequest } from '@lib/pagination';
+import { ResultAsync, ok } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
+import { parseBookingLocationId } from '../../domain/models/ids';
 import { ADOPTABLE_PAGE_LIMITS } from '../booking-limits';
 import { SERVICE_LIMITS } from '../contracts/booking-constraints';
 import { toAdoptableView } from '../services/adoptable-view';
-import { scopeOfActor } from '../services/booking-scope';
 import { loadLocation } from '../services/load-service-at-location';
 import { loadLocationNames, nameView } from '../services/service-names';
 
@@ -17,11 +18,6 @@ import type { AdoptablePageView } from '../contracts/service-views';
 export type ListAdoptableServicesError =
   BookingAccessError | ValidationAppError | NotFoundAppError | InfrastructureAppError;
 
-/**
- * The services another location offers and this one does not yet, a page at a time, by name,
- * narrowed by a name or by the location they come from. A service already on here, or switched off as
- * a whole, is not offered for adoption. Needs `booking.configure`.
- */
 export class ListAdoptableServices {
   constructor(private readonly deps: ServiceAdminDependencies) {}
 
@@ -29,20 +25,25 @@ export class ListAdoptableServices {
     input: ListAdoptableServicesInput,
   ): AppResultAsync<AdoptablePageView, ListAdoptableServicesError> {
     const { access, services } = this.deps;
+    const rawSource = input.sourceLocationId;
+    const parsedSource =
+      rawSource === undefined || rawSource === ''
+        ? ok(undefined)
+        : parseBookingLocationId(rawSource);
 
-    return access.authorizeWebsite('booking.configure', input.websiteId).andThen(({ actor }) => {
-      const scope = scopeOfActor(actor);
-      return loadLocation(this.deps, scope, input.locationId).andThen((location) =>
-        services.listAdoptable(scope, location.id, SERVICE_LIMITS.listMax).andThen((found) =>
-          loadLocationNames(this.deps, scope).map((names): AdoptablePageView => {
+    return access.authorizeWebsite('booking.configure', input.websiteId).andThen(({ scope }) =>
+      parsedSource.asyncAndThen((sourceId) =>
+        loadLocation(this.deps, scope, input.locationId).andThen((location) =>
+          ResultAsync.combine([
+            services.listAdoptable(scope, location.id, SERVICE_LIMITS.listMax),
+            loadLocationNames(this.deps, scope),
+          ] as const).map(([found, names]): AdoptablePageView => {
             const search = input.search?.trim().toLowerCase() ?? '';
             const matching = found.services
               .filter(
                 (service) =>
                   (search === '' || service.name.toLowerCase().includes(search)) &&
-                  (input.sourceLocationId === undefined ||
-                    input.sourceLocationId === '' ||
-                    service.offeredAt.some((id) => id === input.sourceLocationId)),
+                  (sourceId === undefined || service.offeredAt.includes(sourceId)),
               )
               .map((service) => toAdoptableView(service, names))
               .sort((a, b) => a.name.localeCompare(b.name));
@@ -64,7 +65,7 @@ export class ListAdoptableServices {
             };
           }),
         ),
-      );
-    });
+      ),
+    );
   }
 }

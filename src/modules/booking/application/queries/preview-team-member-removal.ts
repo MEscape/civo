@@ -12,10 +12,6 @@ import type { CalendarChangeError } from '../services/employee-calendar-change';
 
 export type PreviewTeamMemberRemovalError = BookingAccessError | CalendarChangeError;
 
-/**
- * The bookings that are open again when a member leaves their team, or moves to another: every booking of
- * their calendar that has not begun. Reads only. Needs `booking.configure`.
- */
 export class PreviewTeamMemberRemoval {
   constructor(private readonly deps: TeamDependencies) {}
 
@@ -25,7 +21,7 @@ export class PreviewTeamMemberRemoval {
     const now = currentInstant(this.deps.clock);
     return this.deps.access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen(({ actor }) => loadManagedEmployee(this.deps, actor, input.employeeId))
+      .andThen(({ scope }) => loadManagedEmployee(this.deps, scope, input.employeeId))
       .andThen(({ scope, employee, location }) =>
         previewLeavingTeam(this.deps, { scope, employee, location, now }),
       );

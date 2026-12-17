@@ -6,14 +6,15 @@ import type { AppResult, AppResultAsync } from '@lib/result';
 import {
   BOOKING_ERROR_CODES as CODES,
   serviceAlreadyOffered,
-  serviceNotFound,
 } from '../../domain/errors/booking-errors';
 import { readAdoptable, readListing } from '../transactions/service-listing-queries';
 import {
   readCategories,
-  readServiceNames,
+  readOfferedServices,
   readResourceUse,
   readService,
+  readServiceNames,
+  readServicesByIds,
 } from '../transactions/service-lookup-queries';
 import {
   writeEnablement,
@@ -34,6 +35,7 @@ import type {
   ServiceChange,
   ServiceListing,
   ServiceNameListing,
+  ServiceNameSummary,
   ServiceWriteError,
 } from '../../domain/ports/service-admin.repository';
 import type { Instant } from '../../domain/time/instant';
@@ -44,7 +46,6 @@ const failures = createPersistenceFailures({
   subject: 'Bookable service',
 });
 
-/** A read of one service, unwrapped from the mapper's result into the repository's own. */
 function found(
   read: AppResult<StoredService, InfrastructureAppError> | null,
 ): AppResultAsync<StoredService | null, InfrastructureAppError> {
@@ -54,11 +55,6 @@ function found(
   return read.isOk() ? okAsync(read.value) : errAsync(read.error);
 }
 
-/**
- * The administration's access to services and to where each is switched on, bound to the tenant and
- * the website in every statement. The reads are two statements at most per list; the writes are one
- * transaction each, and a change is a compare-and-swap on the version it was read at.
- */
 export class PrismaServiceAdminRepository implements ServiceAdminRepository {
   listAtLocation(
     scope: BookingScope,
@@ -90,6 +86,26 @@ export class PrismaServiceAdminRepository implements ServiceAdminRepository {
       () => readService(scope, id),
       failures.infraOnly('findService'),
     ).andThen(found);
+  }
+
+  findByIds(
+    scope: BookingScope,
+    ids: readonly BookableServiceId[],
+  ): AppResultAsync<ReadonlyMap<BookableServiceId, StoredService>, InfrastructureAppError> {
+    return fromThrowableAsync(
+      () => readServicesByIds(scope, ids),
+      failures.infraOnly('findServicesByIds'),
+    ).andThen((result) => (result.isOk() ? okAsync(result.value) : errAsync(result.error)));
+  }
+
+  listOfferedServices(
+    scope: BookingScope,
+    limit: number,
+  ): AppResultAsync<readonly ServiceNameSummary[], InfrastructureAppError> {
+    return fromThrowableAsync(
+      () => readOfferedServices(scope, limit),
+      failures.infraOnly('listOfferedServices'),
+    );
   }
 
   listNames(
@@ -140,34 +156,22 @@ export class PrismaServiceAdminRepository implements ServiceAdminRepository {
     return fromThrowableAsync(
       () => writeEnablement({ scope, ...request }),
       failures.orConflict('enableService', () => serviceAlreadyOffered()),
-    ).andThen(() => this.reread(scope, request.serviceId));
+    ).andThen((outcome) =>
+      outcome.kind === 'done' ? okAsync(outcome.value) : errAsync(outcome.refusal),
+    );
   }
 
   save(
     scope: BookingScope,
     change: ServiceChange,
   ): AppResultAsync<StoredService, ServiceWriteError> {
-    const id = change.service?.stored.id ?? change.setting?.serviceId;
     return fromThrowableAsync(
       () => writeServiceChange(scope, change),
       failures.infraOnly('saveService'),
-    ).andThen((refusal) => {
-      if (refusal !== null) {
-        return errAsync(refusal);
-      }
-      return id === undefined ? errAsync(serviceNotFound()) : this.reread(scope, id);
-    });
-  }
-
-  private reread(
-    scope: BookingScope,
-    id: BookableServiceId,
-  ): AppResultAsync<StoredService, ServiceWriteError> {
-    return this.findById(scope, id).andThen((service) =>
-      service === null ? errAsync(serviceNotFound()) : okAsync(service),
+    ).andThen((outcome) =>
+      outcome.kind === 'done' ? okAsync(outcome.value) : errAsync(outcome.refusal),
     );
   }
 }
 
-/** The one instance the composition root wires (the adapter holds no state). */
 export const prismaServiceAdminRepository = new PrismaServiceAdminRepository();

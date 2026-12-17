@@ -4,7 +4,7 @@ import type {
   NotFoundAppError,
   ValidationAppError,
 } from '@lib/errors';
-import { err, errAsync, ok, okAsync } from '@lib/result';
+import { err, ok, okAsync } from '@lib/result';
 import type { AppResult, AppResultAsync } from '@lib/result';
 
 import { assessEligibility } from '../../domain/assignment/assignment-eligibility';
@@ -48,9 +48,7 @@ export interface AssignmentRequest {
   readonly service: BookableService;
   readonly location: BookingLocationFacts;
   readonly resourceId: BookableResourceId;
-  /** Which requirement the resource fills; the first with an open unit when absent. */
   readonly requirementIndex: number | undefined;
-  /** A resource already on the booking that this one replaces. */
   readonly replaces: string | undefined;
   readonly now: Instant;
 }
@@ -60,11 +58,6 @@ interface Target {
   readonly requirement: ServiceRequirement;
 }
 
-/**
- * Which requirement an assignment is for: the one asked for, else the first with an open unit. A
- * booking with no open unit has nothing left to give, which is a conflict (someone got there first),
- * not a mistake in the request; a requirement the service does not have is the request's mistake.
- */
 function targetOf(
   booking: Booking,
   requirements: readonly ServiceRequirement[],
@@ -81,22 +74,12 @@ function targetOf(
     : err(fieldValidationFailed('requirementIndex', BOOKING_VALIDATION_CODES.idInvalid));
 }
 
-/** The resource to be replaced, or `null` when the request fills an open place. */
 function replacedOf(
   replaces: string | undefined,
 ): AppResult<BookableResourceId | null, ValidationAppError> {
   return replaces === undefined ? ok(null) : parseBookableResourceId(replaces);
 }
 
-/**
- * What the booking becomes when `resourceId` is given a place on it, decided by the domain on the
- * current calendars: the resource must be active, qualified, at the location, free and working for
- * the whole booking (`assessEligibility`; `assignResource` and `replaceAssignment` accept nothing
- * else). A replacement swaps the replaced resource's unit in one step, whatever the service's
- * assignment mode (`replaceAssignment`). Nothing is written here. A resource that already holds the
- * booking changes nothing (the same booking object comes back), so repeating a request is harmless;
- * a booking with no open place is `booking.already_assigned`.
- */
 export function decideAssignment(
   deps: Pick<BookingDependencies, 'bookings' | 'resources'>,
   request: AssignmentRequest,
@@ -108,7 +91,6 @@ export function decideAssignment(
   }
   return replacedOf(request.replaces)
     .andThen((replaced) => {
-      // A replacement fills the place the replaced resource holds.
       const asked =
         request.requirementIndex ??
         booking.assignments.find((unit) => replaced !== null && unit.resourceId === replaced)
@@ -119,30 +101,24 @@ export function decideAssignment(
       }));
     })
     .asyncAndThen(({ requirementIndex, requirement, replaced }) =>
-      loadCandidates(deps, { scope, booking, requirement, location, now }).andThen(
-        (candidates): AppResultAsync<Booking, DecideAssignmentError> => {
-          const candidate = candidates.find((found) => found.resource.id === resourceId);
-          if (candidate === undefined) {
-            return errAsync(resourceNotFound());
-          }
-          const assessment = assessEligibility({
-            now,
-            booking,
-            requirement,
-            requirementIndex,
-            candidate,
-          });
-          if (assessment.kind === 'ineligible') {
-            return errAsync(
-              bookingConflict(CODES.notEligible, 'The employee cannot serve this booking.'),
-            );
-          }
-          const decided =
-            replaced === null
-              ? assignResource({ booking, candidate: assessment.candidate, now })
-              : replaceAssignment({ booking, replaced, candidate: assessment.candidate, now });
-          return decided.asyncAndThen((assigned) => okAsync(assigned));
-        },
-      ),
+      loadCandidates(deps, { scope, booking, requirement, location, now }).andThen((candidates) => {
+        const candidate = candidates.find((found) => found.resource.id === resourceId);
+        if (candidate === undefined) {
+          return err(resourceNotFound());
+        }
+        const assessment = assessEligibility({
+          now,
+          booking,
+          requirement,
+          requirementIndex,
+          candidate,
+        });
+        if (assessment.kind === 'ineligible') {
+          return err(bookingConflict(CODES.notEligible, 'The employee cannot serve this booking.'));
+        }
+        return replaced === null
+          ? assignResource({ booking, candidate: assessment.candidate, now })
+          : replaceAssignment({ booking, replaced, candidate: assessment.candidate, now });
+      }),
     );
 }

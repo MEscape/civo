@@ -5,7 +5,6 @@ import type { AppResultAsync } from '@lib/result';
 import { BOOKING_ERROR_CODES as CODES, bookingConflict } from '../../domain/errors/booking-errors';
 import { rescheduleBooking } from '../../domain/lifecycle/booking-lifecycle';
 import { assessSlot } from '../../domain/scheduling/slot-engine';
-import { createLocalDateRange } from '../../domain/time/local-date-range';
 import { localDateOf } from '../../domain/time/time-zone';
 import { toBookingView } from '../booking-view-mappers';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
@@ -37,13 +36,6 @@ export type RescheduleBookingError =
   | BookingWriteError
   | InfrastructureAppError;
 
-/**
- * A manager moves a booking to another start. The new start is judged by the scheduling engine on
- * the current hours and bookings, the booking itself not blocking its new time, and without the
- * notice and horizon a customer is bound by. The domain's `rescheduleBooking` applies the service's
- * policy and decides who serves the new time: the engine's choice for a service assigned at booking
- * time, an open unit for one assigned later (the old assignee was approved for the old time).
- */
 export class RescheduleBooking {
   constructor(private readonly deps: BookingDependencies) {}
 
@@ -52,24 +44,20 @@ export class RescheduleBooking {
 
     return this.deps.access
       .authorizeWebsite('booking.manage', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) =>
+      .andThen((access) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, access.actor).map(() => access),
+      )
+      .andThen((access) =>
         parseStart(input.start).asyncAndThen((start) =>
           retryOnLostRace(() =>
-            findBooking(this.deps, actor, input.bookingId).andThen(
-              ({ scope, stored, service, location }) => {
+            findBooking(this.deps, access, input.bookingId).andThen(
+              ({ actor, scope, stored, service, location }) => {
                 const day = localDateOf(start, location.zone);
-                const range = createLocalDateRange(day, day, 1);
-                if (range === null) {
-                  return errAsync(
-                    bookingConflict(CODES.slotUnavailable, 'The time is not available.'),
-                  );
-                }
                 return loadScheduling(this.deps, {
                   scope,
                   service,
                   location,
-                  range,
+                  range: { from: day, to: day },
                   now,
                   startRules: 'staff',
                   ignoreBookingId: stored.booking.id,

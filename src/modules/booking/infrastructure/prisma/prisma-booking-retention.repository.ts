@@ -20,23 +20,22 @@ const failures = createPersistenceFailures({
   subject: 'Booking retention',
 });
 
-/** The booking module's retention on its tables: the bookings that ended, and the messages. */
 export class PrismaBookingRetentionRepository implements BookingRetentionRepository {
-  /** @owner-scope platform Retention is a job of the platform: it removes what is past its time in every website. */
+  /** @owner-scope platform Retention removes expired data across every website. */
   deleteEndedBefore(cutoff: Instant): AppResultAsync<RetentionOutcome, InfrastructureAppError> {
     return fromThrowableAsync(async () => {
       const stamp = toRecordInstant(cutoff);
-      // Units and the messages about a booking go with it (cascade); what is left are the messages about a calendar.
-      const bookings = await db.orm.public.Booking.where((booking) =>
-        booking.end.lt(stamp),
-      ).deleteAndCount();
-      const messages = await db.orm.public.ActorMessage.where((message) =>
-        message.createdAt.lt(stamp),
-      ).deleteAndCount();
-      return toRetentionOutcome(bookings, messages);
+      return db.transaction(async (tx) => {
+        const bookings = await tx.orm.public.Booking.where((booking) =>
+          booking.end.lt(stamp),
+        ).deleteAndCount();
+        const messages = await tx.orm.public.ActorMessage.where((message) =>
+          message.createdAt.lt(stamp),
+        ).deleteAndCount();
+        return toRetentionOutcome(bookings, messages);
+      });
     }, failures.infraOnly('deleteEndedBefore'));
   }
 }
 
-/** The one instance the retention job is wired with (the adapter holds no state). */
 export const prismaBookingRetentionRepository = new PrismaBookingRetentionRepository();

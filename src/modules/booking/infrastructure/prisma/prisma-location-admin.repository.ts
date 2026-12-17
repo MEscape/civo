@@ -2,16 +2,19 @@ import { randomUUID } from 'node:crypto';
 
 import { createPersistenceFailures, db } from '@lib/db';
 import type { InfrastructureAppError } from '@lib/errors';
-import { combine, errAsync, fromThrowableAsync, okAsync } from '@lib/result';
+import { combine, err, errAsync, fromThrowableAsync, ok, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
+import { keyBy, unique } from '@lib/utils';
 
 import {
   BOOKING_ERROR_CODES as CODES,
+  bookingDataInvalid,
   locationNotFound,
   locationStale,
 } from '../../domain/errors/booking-errors';
 import { toBookingLocationId } from '../../domain/models/ids';
 import { asInstant, laterOf } from '../../domain/time/instant';
+import { parseTimeZone } from '../../domain/time/time-zone';
 
 import { toRecordInstant, versionWindow } from './instant-record-mapper';
 import {
@@ -21,13 +24,13 @@ import {
 } from './location-admin-record-mapper';
 import { locationsOf } from './tenant-ownership';
 
-import type { LocationAdminRecord } from './location-admin-record-mapper';
 import type { BookingLocationId } from '../../domain/models/ids';
 import type { BookingScope } from '../../domain/ports/booking.repository';
 import type {
   LocationAdminRepository,
   LocationChange,
   LocationListQuery,
+  LocationSummaryRecord,
   LocationWriteError,
   NewLocation,
   StoredLocation,
@@ -40,7 +43,6 @@ const failures = createPersistenceFailures({
   subject: 'Booking location',
 });
 
-/** `%` and `_` in what a person typed mean themselves, not "anything". */
 const LIKE_SPECIALS = /[\\%_]/g;
 
 function matching(scope: BookingScope, { search, isActive }: LocationListQuery) {
@@ -56,19 +58,6 @@ function matching(scope: BookingScope, { search, isActive }: LocationListQuery) 
   return records;
 }
 
-function readAll(
-  records: readonly LocationAdminRecord[],
-): AppResultAsync<readonly StoredLocation[], InfrastructureAppError> {
-  return combine(records.map((record) => toStoredLocation(record))).asyncMap((all) =>
-    Promise.resolve(all),
-  );
-}
-
-/**
- * The administration's access to locations, bound to the tenant and the website in every statement.
- * A change is one `UPDATE … WHERE id AND updatedAt`, the same compare-and-swap the bookings use: the
- * ORM's `update()` reads the row first and would let a second writer through.
- */
 export class PrismaLocationAdminRepository implements LocationAdminRepository {
   count(
     scope: BookingScope,
@@ -95,7 +84,35 @@ export class PrismaLocationAdminRepository implements LocationAdminRepository {
           .offset(query.offset)
           .all(),
       failures.infraOnly('listLocations'),
-    ).andThen(readAll);
+    ).andThen((records) => combine(records.map(toStoredLocation)));
+  }
+
+  listNames(
+    scope: BookingScope,
+    limit: number,
+  ): AppResultAsync<
+    { readonly locations: readonly LocationSummaryRecord[]; readonly isTruncated: boolean },
+    InfrastructureAppError
+  > {
+    return fromThrowableAsync(
+      async () =>
+        locationsOf(scope)
+          .select('id', 'name', 'timeZone')
+          .orderBy([(location) => location.name.asc(), (location) => location.id.asc()])
+          .limit(limit + 1)
+          .all(),
+      failures.infraOnly('listLocationNames'),
+    ).andThen((rows) => {
+      const locations: LocationSummaryRecord[] = [];
+      for (const row of rows.slice(0, limit)) {
+        const zone = parseTimeZone(row.timeZone);
+        if (zone === null) {
+          return err(bookingDataInvalid('time zone'));
+        }
+        locations.push({ id: toBookingLocationId(row.id), name: row.name, zone });
+      }
+      return ok({ locations, isTruncated: rows.length > limit });
+    });
   }
 
   findById(
@@ -110,6 +127,27 @@ export class PrismaLocationAdminRepository implements LocationAdminRepository {
           .first(),
       failures.infraOnly('findLocation'),
     ).andThen((record) => (record === null ? okAsync(null) : toStoredLocation(record)));
+  }
+
+  findByIds(
+    scope: BookingScope,
+    ids: readonly BookingLocationId[],
+  ): AppResultAsync<ReadonlyMap<BookingLocationId, StoredLocation>, InfrastructureAppError> {
+    const distinct = unique(ids);
+    if (distinct.length === 0) {
+      return okAsync(new Map());
+    }
+    return fromThrowableAsync(
+      async () =>
+        locationsOf(scope)
+          .where((location) => location.id.in(distinct))
+          .select(...LOCATION_ADMIN_SELECT)
+          .limit(distinct.length)
+          .all(),
+      failures.infraOnly('findLocationsByIds'),
+    ).andThen((records) =>
+      combine(records.map(toStoredLocation)).map((locations) => keyBy(locations, (l) => l.id)),
+    );
   }
 
   create(
@@ -136,8 +174,6 @@ export class PrismaLocationAdminRepository implements LocationAdminRepository {
     scope: BookingScope,
     { stored, expected, now }: LocationChange,
   ): AppResultAsync<StoredLocation, LocationWriteError> {
-    // The stamp is the version the next writer must name, so it differs from the one it replaces
-    // even when this clock is not past it.
     const stamp = laterOf(now, asInstant(expected + 1));
     return fromThrowableAsync(
       async () =>
@@ -158,5 +194,4 @@ export class PrismaLocationAdminRepository implements LocationAdminRepository {
   }
 }
 
-/** The one instance the composition root wires (the adapter holds no state). */
 export const prismaLocationAdminRepository = new PrismaLocationAdminRepository();

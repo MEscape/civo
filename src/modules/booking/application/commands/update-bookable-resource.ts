@@ -6,7 +6,7 @@ import type {
   NotFoundAppError,
   ValidationAppError,
 } from '@lib/errors';
-import { errAsync, okAsync } from '@lib/result';
+import { Result, errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 import { deepEqual } from '@lib/utils';
 
@@ -17,7 +17,6 @@ import {
 } from '../../domain/errors/booking-errors';
 import { parseBookableResourceId } from '../../domain/models/ids';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
-import { scopeOfActor } from '../services/booking-scope';
 import { currentInstant } from '../services/clock-instant';
 import { withinActorLimit } from '../services/limit-actor';
 import { parseResourceInput } from '../services/parse-resource-input';
@@ -46,15 +45,6 @@ export type UpdateBookableResourceError =
 
 const NO_IMPACT: ResourceImpactView = { affected: [], isTruncated: false };
 
-/**
- * A manager changes a physical resource: its details, when it can be used, its blocks or its places.
- * The change names the version it was made from and is refused if the resource moved on
- * (`booking.resource_stale`). A change that would leave existing bookings without the resource
- * (less time, a block, fewer places) is refused unless the manager has seen which ones and lets them
- * stand (`booking.resource_impact_unacknowledged`). Nothing is ever cancelled or moved by it and no
- * citizen is told; the booking stays, and the impact analysis finds it again. Its kind and location
- * never change. Needs `booking.configure`.
- */
 export class UpdateBookableResource {
   constructor(private readonly deps: ResourceAdminDependencies) {}
 
@@ -64,29 +54,26 @@ export class UpdateBookableResource {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) => {
-        const scope = scopeOfActor(actor);
-        return parseBookableResourceId(input.resourceId)
-          .andThen((id) =>
-            parseResourceInput(input).andThen((next) =>
-              parseVersion('expectedVersion', input.expectedVersion).map((expected) => ({
-                id,
-                next,
-                expected,
-              })),
+      .andThen((authorized) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
+          () => authorized,
+        ),
+      )
+      .andThen(({ actor, scope }) =>
+        Result.combine([
+          parseBookableResourceId(input.resourceId),
+          parseResourceInput(input),
+          parseVersion('expectedVersion', input.expectedVersion),
+        ]).asyncAndThen(([id, next, expected]) =>
+          resources
+            .findById(scope, id)
+            .andThen((current) =>
+              current === null
+                ? errAsync(resourceNotFound())
+                : this.change({ actor, scope, current, next, expected, now, input }),
             ),
-          )
-          .asyncAndThen(({ id, next, expected }) =>
-            resources
-              .findById(scope, id)
-              .andThen((current) =>
-                current === null
-                  ? errAsync(resourceNotFound())
-                  : this.change({ actor, scope, current, next, expected, now, input }),
-              ),
-          );
-      });
+        ),
+      );
   }
 
   private change(request: {

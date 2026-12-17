@@ -1,5 +1,5 @@
 import type { ValidationAppError } from '@lib/errors';
-import { err, ok } from '@lib/result';
+import { Result, err, ok } from '@lib/result';
 import type { AppResult } from '@lib/result';
 
 import {
@@ -21,7 +21,6 @@ import type {
 } from '../contracts/booking-constraints';
 import type { DeactivateServiceInput } from '../contracts/service-inputs';
 
-/** What a closing was asked to do, read and validated. */
 export interface Closing {
   readonly scope: DeactivationScope;
   readonly mode: DeactivationMode;
@@ -35,19 +34,20 @@ function parseMode(raw: string): AppResult<DeactivationMode, ValidationAppError>
   return mode === undefined ? err(fieldValidationFailed('mode', CODES.idInvalid)) : ok(mode);
 }
 
-/** Reads the scope, the mode, the decisions and both versions of a closing, the first fault first. */
 export function parseClosing(
   input: DeactivateServiceInput,
 ): AppResult<Closing, ValidationAppError> {
-  return parseScope(input.scope).andThen((scope) =>
-    parseMode(input.mode).andThen((mode) =>
-      parseResolutions(input.resolutions).andThen((decided) =>
-        parseVersion('expectedVersion', input.expectedVersion).andThen((version) =>
-          parseVersion('expectedSettingVersion', input.expectedSettingVersion).map(
-            (settingVersion): Closing => ({ scope, mode, decided, version, settingVersion }),
-          ),
-        ),
-      ),
-    ),
-  );
+  return Result.combine([
+    parseScope(input.scope),
+    parseMode(input.mode),
+    parseResolutions(input.resolutions),
+    parseVersion('expectedVersion', input.expectedVersion),
+    parseVersion('expectedSettingVersion', input.expectedSettingVersion),
+  ]).map(([scope, mode, decided, version, settingVersion]) => ({
+    scope,
+    mode,
+    decided,
+    version,
+    settingVersion,
+  }));
 }

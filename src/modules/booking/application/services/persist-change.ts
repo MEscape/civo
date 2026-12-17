@@ -19,49 +19,43 @@ import type { BookingDependencies, BookingFlowDependencies } from '../booking-de
 
 type Stores = Pick<BookingDependencies | BookingFlowDependencies, 'bookings' | 'audit'>;
 
-/**
- * Writes the booking a rule produced, against the version it was read at. The repository does it in
- * one transaction and refuses it if the booking moved on meanwhile (`booking.stale`) or the
- * resources are taken (`booking.resource_taken`); nothing is reported as done before it returns.
- * The employees whose part in the booking changes are told in the same transaction (BD-11).
- */
 export function saveChange(
   deps: { readonly bookings: Pick<BookingRepository, 'save'> },
   change: {
     readonly scope: BookingScope;
-    /** The booking as it was read: its version is what the write is compared with. */
     readonly before: StoredBooking;
     readonly next: Booking;
     readonly now: Instant;
-    /** An employee acting on their own booking: their own message is a record, not news. */
     readonly actorId?: ActorId;
   },
 ): AppResultAsync<StoredBooking, BookingWriteError> {
   const { scope, before, next, now, actorId } = change;
+  const reservesNewTime =
+    before.booking.start !== next.start ||
+    before.booking.end !== next.end ||
+    before.booking.occupied.start !== next.occupied.start ||
+    before.booking.occupied.end !== next.occupied.end;
+
   return deps.bookings.save(scope, {
     stored: { ...before, booking: next },
     expected: { status: before.booking.status, updatedAt: before.booking.updatedAt },
     now,
     notices: assignmentNoticesOf(before.booking, next),
+    reservesNewTime,
     ...(actorId === undefined ? {} : { actorId }),
   });
 }
 
-/** The codes of a write that lost to another write: worth a line in the log and the trail. */
 const LOST_RACE: readonly string[] = [
   CODES.resourceTaken,
   CODES.capacityExceeded,
   CODES.bookingStale,
   CODES.referenceTaken,
+  CODES.bookingIdTaken,
 ];
 
 type ConflictStage = Extract<BookingEvent, { type: 'booking.conflict_detected' }>['stage'];
 
-/**
- * Records that a request lost to another one, then passes the error on unchanged. Used as a
- * `mapErr` step at the end of a write: the loser still gets its precise error, and operations gets
- * to see how often it happens.
- */
 export function recordLostRace<E extends { readonly code: string }>(
   deps: Pick<Stores, 'audit'>,
   lost: {

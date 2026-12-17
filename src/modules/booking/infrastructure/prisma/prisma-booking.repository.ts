@@ -12,7 +12,6 @@ import {
 import { compareIds } from '../../domain/models/ids';
 import { normalizeEmail } from '../../domain/policies/customer-access';
 import { storeUnits, writeBookingChange } from '../transactions/booking-change-write';
-import { expireHolds } from '../transactions/expired-holds';
 import { conflictOf, reserve, settle } from '../transactions/write-outcome';
 
 import { ASSIGNMENT_SELECT } from './assignment-record-mapper';
@@ -63,27 +62,9 @@ const readStored = (record: BookingRecord | null) =>
 const readAll = (records: readonly BookingRecord[]) =>
   combine(records.map((record) => toStoredBooking(record)));
 
-/** The earliest first, then by id: the order every list of this repository has. */
 const byOccupiedStart = (a: StoredBooking, b: StoredBooking) =>
   a.booking.occupied.start - b.booking.occupied.start || compareIds(a.booking.id, b.booking.id);
 
-/**
- * Prisma 8 repository for bookings, and the place where double booking is made impossible.
- *
- * Every unit is a `BookingAssignment` row repeating the occupied span, session key and liveness.
- * All writers take transaction-scoped resource locks before checking committed occupancy,
- * including employees with one place; a full resource returns `booking.resource_taken` and keeps
- * none of the write. Shared sessions have a separate capacity lock, and expired holds are released.
- * The current DB contract has no exclusion constraint: direct SQL writers must obey this protocol
- * until a reviewed constraint migration provides that additional database guarantee.
- * A change to an existing booking is a compare-and-swap
- * on its status and `updatedAt`, so it never overwrites what moved on after the read
- * (`booking.stale`).
- *
- * A write is retried as a whole when the database aborts it as a deadlock or a serialization
- * failure; the retry runs the transaction from its first statement, so it reads again. A conflict is
- * permanent and is not retried.
- */
 export class PrismaBookingRepository implements BookingRepository {
   findById(
     scope: BookingScope,
@@ -107,24 +88,28 @@ export class PrismaBookingRepository implements BookingRepository {
 
   listBlocking(
     scope: BookingScope,
-    { span, now, resourceIds, limit }: BlockingQuery,
+    { span, now, locationId, resourceIds, limit }: BlockingQuery,
   ): AppResultAsync<BlockingBookings, InfrastructureAppError> {
     if (resourceIds?.length === 0) {
       return okAsync({ bookings: [], isComplete: true });
     }
-    const overlapping = () =>
-      bookingsOverlapping(scope, span, resourceIds)
+    const overlapping = () => {
+      let query = bookingsOverlapping(scope, span, resourceIds);
+      if (locationId !== undefined) {
+        query = query.where({ locationId });
+      }
+      return query
         .orderBy([(booking) => booking.occupiedStart.asc(), (booking) => booking.id.asc()])
-        // One more than asked for: it tells a full answer from a cut one.
         .limit(limit + 1);
+    };
     return fromThrowableAsync(async () => {
-      // A hold that ran out blocks nothing, so the clock is part of the statement and not of the
-      // caller's filter: the limit must not be spent on rows that do not count.
-      const confirmed = await overlapping().where({ status: 'CONFIRMED' }).all();
-      const holds = await overlapping()
-        .where({ status: 'HELD' })
-        .where((booking) => booking.holdExpiresAt.gt(toRecordInstant(now)))
-        .all();
+      const [confirmed, holds] = await Promise.all([
+        overlapping().where({ status: 'CONFIRMED' }).all(),
+        overlapping()
+          .where({ status: 'HELD' })
+          .where((booking) => booking.holdExpiresAt.gt(toRecordInstant(now)))
+          .all(),
+      ]);
       return [...confirmed, ...holds];
     }, failures.infraOnly('listBlocking')).andThen((records) =>
       readAll(records).map((all) => {
@@ -141,15 +126,17 @@ export class PrismaBookingRepository implements BookingRepository {
     if (query.statuses.length === 0) {
       return okAsync([]);
     }
-    return fromThrowableAsync(async () => {
-      return bookingsMatching(scope, query)
-        .select(...BOOKING_SELECT)
-        .include('assignments', (units) => units.select(...ASSIGNMENT_SELECT))
-        .orderBy([(booking) => booking.start.asc(), (booking) => booking.id.asc()])
-        .limit(query.limit)
-        .offset(query.offset ?? 0)
-        .all();
-    }, failures.infraOnly('list')).andThen(readAll);
+    return fromThrowableAsync(
+      async () =>
+        bookingsMatching(scope, query)
+          .select(...BOOKING_SELECT)
+          .include('assignments', (units) => units.select(...ASSIGNMENT_SELECT))
+          .orderBy([(booking) => booking.start.asc(), (booking) => booking.id.asc()])
+          .limit(query.limit)
+          .offset(query.offset ?? 0)
+          .all(),
+      failures.infraOnly('list'),
+    ).andThen(readAll);
   }
 
   count(
@@ -185,15 +172,17 @@ export class PrismaBookingRepository implements BookingRepository {
     const customerEmail = normalizeEmail(email) ?? '';
     const stamp = toRecordInstant(now);
     return fromThrowableAsync(async () => {
-      const own = bookingsOf(scope).where({ customerEmail });
-      const confirmed = await own
-        .where({ status: 'CONFIRMED' })
-        .where((booking) => booking.end.gt(stamp))
-        .aggregate((aggregate) => ({ total: aggregate.count() }));
-      const held = await own
-        .where({ status: 'HELD' })
-        .where((booking) => booking.holdExpiresAt.gt(stamp))
-        .aggregate((aggregate) => ({ total: aggregate.count() }));
+      const own = () => bookingsOf(scope).where({ customerEmail });
+      const [confirmed, held] = await Promise.all([
+        own()
+          .where({ status: 'CONFIRMED' })
+          .where((booking) => booking.end.gt(stamp))
+          .aggregate((aggregate) => ({ total: aggregate.count() })),
+        own()
+          .where({ status: 'HELD' })
+          .where((booking) => booking.holdExpiresAt.gt(stamp))
+          .aggregate((aggregate) => ({ total: aggregate.count() })),
+      ]);
       return confirmed.total + held.total;
     }, failures.infraOnly('countLiveByEmail'));
   }
@@ -293,33 +282,6 @@ export class PrismaBookingRepository implements BookingRepository {
     );
   }
 
-  releaseExpiredHolds(
-    scope: BookingScope,
-    now: Instant,
-    limit: number,
-  ): AppResultAsync<number, InfrastructureAppError> {
-    return fromThrowableAsync(
-      () =>
-        retryTransient(() =>
-          db.transaction(async (tx) => {
-            const due = await bookingsOf(scope, tx)
-              .where({ status: 'HELD' })
-              .where((booking) => booking.holdExpiresAt.lte(toRecordInstant(now)))
-              .orderBy([(booking) => booking.holdExpiresAt.asc(), (booking) => booking.id.asc()])
-              .select('id')
-              .limit(limit)
-              .all();
-            return expireHolds(
-              { tx, scope, now },
-              due.map((row) => row.id),
-            );
-          }),
-        ),
-      failures.infraOnly('releaseExpiredHolds'),
-    );
-  }
-
-  /** The swap matched nothing: either the booking is gone (or another website's) or it changed. */
   private explainStale(
     scope: BookingScope,
     id: BookingId,
@@ -337,5 +299,4 @@ export class PrismaBookingRepository implements BookingRepository {
   }
 }
 
-/** The one instance the composition root wires (the adapter holds no state). */
 export const prismaBookingRepository = new PrismaBookingRepository();

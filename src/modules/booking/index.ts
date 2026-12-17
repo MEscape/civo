@@ -1,14 +1,9 @@
 /**
  * Server-side public API of the booking module. Other modules and framework entry points import
- * from here and nowhere deeper. Components that run in the browser import from `./client` instead:
- * this file reaches server-only code through `composition.ts` and must never end up in a client
- * bundle.
- *
- * The administration screens are placed by `src/app`; the visitor's journey and "my booking" are what
- * the `booking` component of the Component Platform places (`BookingSection`).
+ * from here and nowhere deeper. Browser components import from `./client` instead.
  */
 
-/** Server-only helpers for Server Components. Mutations are reachable through Server Actions only. */
+/** Server-only composition entry points for Server Components, Server Actions, and startup jobs. */
 export { getBookingCommands, getBookingQueries, startBookingRetention } from './composition';
 
 export { LocationEntryAdministration } from './presentation/components/shared/location-entry-administration';

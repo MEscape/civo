@@ -4,7 +4,6 @@ import type { AppResultAsync } from '@lib/result';
 
 import { BOOKING_ERROR_CODES as CODES, bookingConflict } from '../../domain/errors/booking-errors';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
-import { scopeOfActor } from '../services/booking-scope';
 import { withinActorLimit } from '../services/limit-actor';
 import { parsePreferences } from '../services/parse-preferences';
 import { loadPreferenceOptions } from '../services/preference-choices';
@@ -22,12 +21,6 @@ export type SaveEmployeePreferencesError =
   | ConflictAppError
   | InfrastructureAppError;
 
-/**
- * The signed-in employee says where, what and when they would like to work. It only sorts what
- * they and the managers are offered (BD-07); nothing becomes ineligible. It is theirs alone: the
- * calendar is the signed-in person's, never an id from the request. No message is written for it
- * (BD-11: it is not news to the person who did it).
- */
 export class SaveEmployeePreferences {
   constructor(private readonly deps: EmployeeAreaDependencies) {}
 
@@ -38,10 +31,13 @@ export class SaveEmployeePreferences {
 
     return access
       .authorizeWebsite('booking.claim.own', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.employeeActor, actor))
-      .andThen((actor) => {
-        const scope = scopeOfActor(actor);
-        return resources.findEmployeeOf(scope, actor.id).andThen((own) =>
+      .andThen((authorized) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.employeeActor, authorized.actor).map(
+          () => authorized,
+        ),
+      )
+      .andThen(({ actor, scope }) =>
+        resources.findEmployeeOf(scope, actor.id).andThen((own) =>
           own === null
             ? errAsync(bookingConflict(CODES.notEligible, 'You have no calendar to prefer for.'))
             : loadPreferenceOptions(this.deps, scope).andThen((options) =>
@@ -60,7 +56,7 @@ export class SaveEmployeePreferences {
                     return { websiteId: scope.websiteId, ...saved };
                   }),
               ),
-        );
-      });
+        ),
+      );
   }
 }

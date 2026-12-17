@@ -23,9 +23,9 @@ import { at, BERLIN } from '../support/time-fixtures';
 
 describe('Adopt, Reactivate, and Create Bookable Service', () => {
   const actorId = toActorId('actor-admin-1');
-  const location1Id = toBookingLocationId('loc-1');
-  const location2Id = toBookingLocationId('loc-2');
-  const serviceId = toBookableServiceId('svc-1');
+  const location1Id = toBookingLocationId('00000000-0000-4000-8000-000000000101');
+  const location2Id = toBookingLocationId('00000000-0000-4000-8000-000000000102');
+  const serviceId = toBookableServiceId('00000000-0000-4000-8000-000000000201');
   const nowInstant = at('2027-01-10', '12:00');
   const version1 = at('2027-01-01', '10:00');
   const settingVersion1 = at('2027-01-01', '11:00');
@@ -98,9 +98,11 @@ describe('Adopt, Reactivate, and Create Bookable Service', () => {
           ? okAsync({
               actor: { id: actorId, tenantId: TENANT, roles: ['admin'] },
               websiteId: TENANT,
+              scope: { tenantId: TENANT, websiteId: TENANT },
             })
           : errAsync(forbiddenError('auth.permission_denied', 'Permission denied')),
       ),
+      checkWebsitePermission: vi.fn().mockReturnValue(okAsync(true)),
     },
     locations: {
       findById: vi.fn().mockImplementation((_scope, id) => {
@@ -113,6 +115,12 @@ describe('Adopt, Reactivate, and Create Bookable Service', () => {
         return okAsync(null);
       }),
       list: vi.fn().mockReturnValue(okAsync([location1, location2])),
+      listNames: vi.fn().mockReturnValue(
+        okAsync({
+          locations: [location1, location2].map(({ id, name, zone }) => ({ id, name, zone })),
+          isTruncated: false,
+        }),
+      ),
     },
     services: {
       findById: vi.fn().mockReturnValue(okAsync(storedService)),
@@ -127,7 +135,7 @@ describe('Adopt, Reactivate, and Create Bookable Service', () => {
       create: vi.fn().mockImplementation((_scope, req, now) => {
         const created: StoredService = {
           ...req.service,
-          id: toBookableServiceId('svc-created-new'),
+          id: toBookableServiceId('00000000-0000-4000-8000-000000000202'),
           locations: [{ locationId: req.locationId, ...req.setting, updatedAt: now }],
           updatedAt: now,
         };
@@ -153,6 +161,7 @@ describe('Adopt, Reactivate, and Create Bookable Service', () => {
     } as any,
     resources: {
       list: vi.fn().mockReturnValue(okAsync([])),
+      listSummaries: vi.fn().mockReturnValue(okAsync({ resources: [], isTruncated: false })),
     },
     bookings: {
       count: vi.fn().mockReturnValue(okAsync(0)),
@@ -173,7 +182,7 @@ describe('Adopt, Reactivate, and Create Bookable Service', () => {
 
   describe('CreateBookableService', () => {
     const createInput: CreateServiceInput = {
-      websiteId: 'tenant-1',
+      websiteId: TENANT,
       locationId: String(location1Id),
       name: 'Reisepass',
       description: 'Neuer Reisepass',
@@ -215,7 +224,10 @@ describe('Adopt, Reactivate, and Create Bookable Service', () => {
     it('fails if location does not exist', async () => {
       const deps = makeDeps();
       const cmd = new CreateBookableService(deps);
-      const result = await cmd.execute({ ...createInput, locationId: 'non-existent' });
+      const result = await cmd.execute({
+        ...createInput,
+        locationId: '00000000-0000-4000-8000-000000000999',
+      });
       expect(result.isErr()).toBe(true);
       expect(result._unsafeUnwrapErr().code).toBe('booking.location_not_found');
     });
@@ -223,7 +235,7 @@ describe('Adopt, Reactivate, and Create Bookable Service', () => {
 
   describe('AdoptService', () => {
     const adoptInput: AdoptServiceInput = {
-      websiteId: 'tenant-1',
+      websiteId: TENANT,
       serviceId: String(serviceId),
       sourceLocationId: String(location1Id),
       locationId: String(location2Id),
@@ -286,7 +298,7 @@ describe('Adopt, Reactivate, and Create Bookable Service', () => {
 
   describe('ReactivateService', () => {
     const reactivateInput: ReactivateServiceInput = {
-      websiteId: 'tenant-1',
+      websiteId: TENANT,
       serviceId: String(serviceId),
       locationId: String(location1Id),
       scope: 'location',

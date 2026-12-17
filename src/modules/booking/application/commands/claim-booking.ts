@@ -1,11 +1,10 @@
 import type { ConflictAppError, InfrastructureAppError, ValidationAppError } from '@lib/errors';
-import { errAsync, okAsync } from '@lib/result';
+import { err, errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
-import { assessEligibility } from '../../domain/assignment/assignment-eligibility';
-import { assignResource } from '../../domain/assignment/booking-assignment';
+import { assignResource, findClaimableCandidate } from '../../domain/assignment/booking-assignment';
 import { BOOKING_ERROR_CODES as CODES, bookingConflict } from '../../domain/errors/booking-errors';
-import { heldResourceIds, hasOpenUnits } from '../../domain/models/booking';
+import { hasOpenUnits, heldResourceIds } from '../../domain/models/booking';
 import { mayEmployeeClaim } from '../../domain/policies/service-policy';
 import { toEmployeeBookingView } from '../booking-view-mappers';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
@@ -18,7 +17,6 @@ import { recordLostRace, saveChange } from '../services/persist-change';
 import { retryOnStale } from '../services/retry-on-stale';
 import { scheduleOf, windowAround } from '../services/scheduling-context';
 
-import type { Booking } from '../../domain/models/booking';
 import type { BookingAccessError } from '../../domain/ports/booking-access.port';
 import type { BookingWriteError } from '../../domain/ports/booking.repository';
 import type { BookingDependencies } from '../booking-dependencies';
@@ -38,18 +36,6 @@ export type ClaimBookingError =
   | BookingWriteError
   | InfrastructureAppError;
 
-/**
- * An employee takes an open booking. Who is claiming comes from the session, never from the request:
- * the calendar that takes the booking is the one that belongs to the signed-in person. The booking
- * must be of a service whose bookings are claimed, and the employee must be able to serve it by the
- * domain's rules (qualified, at the location, free and working for the whole of it). If someone else
- * took it first the answer is `booking.already_assigned`, never a silent success; if two claims
- * arrive together exactly one is written (the other finds the booking changed, reads it again and
- * gets that answer).
- *
- * Safe to repeat: an employee who already holds the booking gets it back unchanged, with no second
- * write.
- */
 export class ClaimBooking {
   constructor(private readonly deps: BookingDependencies) {}
 
@@ -58,11 +44,13 @@ export class ClaimBooking {
 
     return this.deps.access
       .authorizeWebsite('booking.claim.own', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.claimActor, actor))
-      .andThen((actor) =>
+      .andThen((access) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.claimActor, access.actor).map(() => access),
+      )
+      .andThen((access) =>
         retryOnStale(() =>
-          findBooking(this.deps, actor, input.bookingId).andThen(
-            ({ scope, stored, service, location }) =>
+          findBooking(this.deps, access, input.bookingId).andThen(
+            ({ actor, scope, stored, service, location }) =>
               this.deps.resources.findEmployeeOf(scope, actor.id).andThen((own) => {
                 const { booking } = stored;
                 const view = (next: typeof stored) =>
@@ -94,31 +82,15 @@ export class ClaimBooking {
                   resourceIds: [own.id],
                   except: [booking.id],
                 })
-                  .andThen((blocking): AppResultAsync<Booking, ClaimBookingError> => {
+                  .andThen((blocking) => {
                     const candidate = {
                       resource: own,
                       schedule: scheduleOf(own, { location, window, blocking }),
                     };
-                    const eligible = service.requirements
-                      .map((requirement, requirementIndex) =>
-                        assessEligibility({
-                          now,
-                          booking,
-                          requirement,
-                          requirementIndex,
-                          candidate,
-                        }),
-                      )
-                      .find((assessment) => assessment.kind === 'eligible');
-                    return eligible?.kind === 'eligible'
-                      ? assignResource({
-                          booking,
-                          candidate: eligible.candidate,
-                          now,
-                        }).asyncAndThen((claimed) => okAsync(claimed))
-                      : errAsync(
-                          bookingConflict(CODES.notEligible, 'You cannot serve this booking.'),
-                        );
+                    const claimable = findClaimableCandidate({ booking, service, candidate, now });
+                    return claimable === null
+                      ? err(bookingConflict(CODES.notEligible, 'You cannot serve this booking.'))
+                      : assignResource({ booking, candidate: claimable, now });
                   })
                   .andThen((claimed) =>
                     saveChange(this.deps, {

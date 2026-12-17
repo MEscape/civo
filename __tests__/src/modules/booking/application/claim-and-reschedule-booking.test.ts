@@ -25,9 +25,9 @@ import { at, BERLIN } from '../support/time-fixtures';
 
 describe('Claim, Cancel, and Reschedule Booking', () => {
   const actorId = toActorId('actor-staff-1');
-  const locationId = toBookingLocationId('loc-1');
-  const serviceId = toBookableServiceId('svc-1');
-  const bookingId = toBookingId('b-claim-1');
+  const locationId = toBookingLocationId('00000000-0000-4000-8000-000000000101');
+  const serviceId = toBookableServiceId('00000000-0000-4000-8000-000000000201');
+  const bookingId = toBookingId('00000000-0000-4000-8000-000000000301');
   const nowInstant = at('2027-01-10', '12:00');
   const slotStart = at(MONDAY, '10:00');
   const slotEnd = at(MONDAY, '10:30');
@@ -117,8 +117,10 @@ describe('Claim, Cancel, and Reschedule Booking', () => {
         okAsync({
           actor: { id: actorId, tenantId: TENANT, roles: ['employee', 'manager'] },
           websiteId: TENANT,
+          scope: { tenantId: TENANT, websiteId: TENANT },
         }),
       ),
+      checkWebsitePermission: vi.fn().mockReturnValue(okAsync(true)),
     },
     rateLimiter: {
       enforce: vi
@@ -130,14 +132,30 @@ describe('Claim, Cancel, and Reschedule Booking', () => {
     clock: { now: () => new Date(nowInstant) },
     services: {
       findById: vi.fn().mockReturnValue(okAsync(service)),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[service.id, service]]))),
     },
     locations: {
       findById: vi.fn().mockReturnValue(okAsync(locationFacts)),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[locationFacts.id, locationFacts]]))),
     },
     resources: {
       findEmployeeOf: vi.fn().mockReturnValue(okAsync(empResource)),
       findById: vi.fn().mockReturnValue(okAsync(empResource)),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[empResource.id, empResource]]))),
       list: vi.fn().mockReturnValue(okAsync([empResource])),
+      listSummaries: vi.fn().mockReturnValue(
+        okAsync({
+          resources: [
+            {
+              id: empResource.id,
+              name: empResource.name,
+              type: empResource.type,
+              isActive: empResource.isActive,
+            },
+          ],
+          isTruncated: false,
+        }),
+      ),
     },
     bookings: {
       findById: vi.fn().mockReturnValue(okAsync(makeStoredBooking())),
@@ -161,7 +179,7 @@ describe('Claim, Cancel, and Reschedule Booking', () => {
     it('claims an open booking, updates units, audits, and returns view', async () => {
       const deps = makeDeps();
       const cmd = new ClaimBooking(deps);
-      const result = await cmd.execute({ websiteId: 'tenant-1', bookingId: String(bookingId) });
+      const result = await cmd.execute({ websiteId: TENANT, bookingId: String(bookingId) });
       expect(result.isOk()).toBe(true);
       const view = result._unsafeUnwrap();
       expect(view.id).toBe(bookingId);
@@ -194,7 +212,7 @@ describe('Claim, Cancel, and Reschedule Booking', () => {
         },
       });
       const cmd = new ClaimBooking(deps);
-      const result = await cmd.execute({ websiteId: 'tenant-1', bookingId: String(bookingId) });
+      const result = await cmd.execute({ websiteId: TENANT, bookingId: String(bookingId) });
       expect(result.isOk()).toBe(true);
       expect(deps.bookings.save).not.toHaveBeenCalled();
     });
@@ -204,10 +222,11 @@ describe('Claim, Cancel, and Reschedule Booking', () => {
       const deps = makeDeps({
         services: {
           findById: vi.fn().mockReturnValue(okAsync(manualService)),
+          findByIds: vi.fn().mockReturnValue(okAsync(new Map([[manualService.id, manualService]]))),
         },
       });
       const cmd = new ClaimBooking(deps);
-      const result = await cmd.execute({ websiteId: 'tenant-1', bookingId: String(bookingId) });
+      const result = await cmd.execute({ websiteId: TENANT, bookingId: String(bookingId) });
       expect(result.isErr()).toBe(true);
       expect(result._unsafeUnwrapErr().code).toBe('booking.not_claimable');
     });
@@ -217,7 +236,7 @@ describe('Claim, Cancel, and Reschedule Booking', () => {
     it('cancels booking, records audit, announces notice, and returns view', async () => {
       const deps = makeDeps();
       const cmd = new CancelBooking(deps);
-      const result = await cmd.execute({ websiteId: 'tenant-1', bookingId: String(bookingId) });
+      const result = await cmd.execute({ websiteId: TENANT, bookingId: String(bookingId) });
       expect(result.isOk()).toBe(true);
       const view = result._unsafeUnwrap();
       expect(view.status).toBe('cancelled');
@@ -239,10 +258,11 @@ describe('Claim, Cancel, and Reschedule Booking', () => {
             .mockReturnValue(
               errAsync(forbiddenError('auth.permission_denied', 'Permission denied')),
             ),
+          checkWebsitePermission: vi.fn().mockReturnValue(okAsync(false)),
         },
       });
       const cmd = new CancelBooking(deps);
-      const result = await cmd.execute({ websiteId: 'tenant-1', bookingId: String(bookingId) });
+      const result = await cmd.execute({ websiteId: TENANT, bookingId: String(bookingId) });
       expect(result.isErr()).toBe(true);
       expect(result._unsafeUnwrapErr().code).toBe('auth.permission_denied');
     });
@@ -253,7 +273,7 @@ describe('Claim, Cancel, and Reschedule Booking', () => {
       const deps = makeDeps();
       const cmd = new RescheduleBooking(deps);
       const result = await cmd.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         bookingId: String(bookingId),
         start: new Date(newStart).toISOString(),
       });

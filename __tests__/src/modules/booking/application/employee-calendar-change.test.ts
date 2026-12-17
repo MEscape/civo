@@ -10,6 +10,7 @@ import { checkInsideLocation } from '@modules/booking/application/services/parse
 import { findResourceImpact } from '@modules/booking/application/services/resource-impact';
 import {
   toBookableResourceId,
+  toBookableServiceId,
   toBookingId,
   toBookingLocationId,
   toWebsiteId,
@@ -20,7 +21,6 @@ import type { StoredEmployee } from '@modules/booking/domain/ports/team.reposito
 
 import { err, ok, okAsync } from '@lib/result';
 
-import { makeBooking, unitOf } from '../support/booking-fixtures';
 import { BERLIN, at, day } from '../support/time-fixtures';
 
 vi.mock('@modules/booking/application/services/resource-impact', () => ({
@@ -107,7 +107,10 @@ describe('employee-calendar-change service', () => {
         err({ kind: 'validation', code: 'booking.outside_opening_hours' } as any),
       );
 
-      const deps = { bookings: {} as any, locations: { findById: vi.fn() } };
+      const deps = {
+        bookings: {} as any,
+        locations: { findById: vi.fn(), findByIds: vi.fn().mockReturnValue(okAsync(new Map())) },
+      };
       const result = await previewCalendar(deps, {
         scope,
         employee,
@@ -124,7 +127,10 @@ describe('employee-calendar-change service', () => {
       vi.mocked(checkInsideLocation).mockReturnValue(ok({} as never));
       vi.mocked(findResourceImpact).mockReturnValue(okAsync({ affected: [], isTruncated: false }));
 
-      const deps = { bookings: {} as any, locations: { findById: vi.fn() } };
+      const deps = {
+        bookings: {} as any,
+        locations: { findById: vi.fn(), findByIds: vi.fn().mockReturnValue(okAsync(new Map())) },
+      };
       const result = await previewCalendar(deps, {
         scope,
         employee,
@@ -144,7 +150,10 @@ describe('employee-calendar-change service', () => {
       const other = { ...location, id: toBookingLocationId('loc-2') };
       const deps = {
         bookings: {} as any,
-        locations: { findById: vi.fn().mockReturnValue(okAsync(other)) },
+        locations: {
+          findById: vi.fn(),
+          findByIds: vi.fn().mockReturnValue(okAsync(new Map([[other.id, other]]))),
+        },
       };
 
       const result = await previewCalendar(deps, {
@@ -181,6 +190,7 @@ describe('employee-calendar-change service', () => {
       const result = await changeCalendar(deps, {
         scope,
         employee,
+        location,
         next: nextCalendar,
         expected: at('2020-01-01', '00:00'), // stale
         now,
@@ -197,13 +207,13 @@ describe('employee-calendar-change service', () => {
       vi.mocked(checkInsideLocation).mockReturnValue(ok({} as never));
       vi.mocked(findResourceImpact).mockReturnValue(
         okAsync({
-          affected: [{ bookingId: 'b-1' } as any],
+          affected: [{ bookingId: 'b-1', start: '2027-01-11T09:00:00+01:00' } as any],
           isTruncated: false,
         }),
       );
 
       const deps = {
-        locations: { findById: vi.fn().mockReturnValue(okAsync(location)) },
+        locations: { findById: vi.fn(), findByIds: vi.fn().mockReturnValue(okAsync(new Map())) },
         bookings: {} as any,
         team: {} as any,
         audit: { record: vi.fn() },
@@ -212,6 +222,7 @@ describe('employee-calendar-change service', () => {
       const result = await changeCalendar(deps, {
         scope,
         employee,
+        location,
         next: {
           weekly: { 1: [] } as any, // changed hours
           absences: [],
@@ -233,16 +244,18 @@ describe('employee-calendar-change service', () => {
 
       const savedEmployee = { ...employee, updatedAt: now };
       const deps = {
-        locations: { findById: vi.fn().mockReturnValue(okAsync(location)) },
+        locations: { findByIds: vi.fn().mockReturnValue(okAsync(new Map())) },
         bookings: {} as any,
         team: {
-          save: vi.fn().mockReturnValue(okAsync(savedEmployee)),
+          save: vi.fn().mockReturnValue(okAsync({ saved: savedEmployee, withdrawnBookingIds: [] })),
         },
+        audit: { record: vi.fn() },
       };
 
       const result = await changeCalendar(deps as any, {
         scope,
         employee,
+        location,
         next: nextCalendar,
         expected: expectedVersion,
         now,
@@ -261,36 +274,34 @@ describe('employee-calendar-change service', () => {
       vi.mocked(checkInsideLocation).mockReturnValue(ok({} as never));
       vi.mocked(findResourceImpact).mockReturnValue(
         okAsync({
-          affected: [{ bookingId: 'b-1' } as any, { bookingId: 'b-2' } as any],
+          affected: [
+            { bookingId: 'b-1', start: '2027-01-11T09:00:00+01:00' } as any,
+            { bookingId: 'b-2', start: '2027-01-11T10:00:00+01:00' } as any,
+          ],
           isTruncated: false,
         }),
       );
       const savedEmployee = { ...employee, updatedAt: now };
-      const held = (id: string) => ({
-        tenantId: scope.tenantId,
-        placement: {},
-        booking: makeBooking({
-          id: toBookingId(id),
-          status: 'confirmed',
-          start: at('2027-02-01', '10:00'),
-          end: at('2027-02-01', '10:30'),
-          assignments: [unitOf(String(employee.id))],
+      const save = vi.fn().mockReturnValue(
+        okAsync({
+          saved: savedEmployee,
+          withdrawnBookingIds: [
+            { bookingId: toBookingId('b-1'), serviceId: toBookableServiceId('svc-1') },
+            { bookingId: toBookingId('b-2'), serviceId: toBookableServiceId('svc-1') },
+          ],
         }),
-      });
-      const save = vi.fn().mockImplementation((_scope, change) => okAsync(change.stored));
+      );
       const deps = {
-        locations: { findById: vi.fn().mockReturnValue(okAsync(location)) },
-        bookings: {
-          findById: vi.fn().mockImplementation((_scope, id) => okAsync(held(String(id)))),
-          save,
-        },
-        team: { save: vi.fn().mockReturnValue(okAsync(savedEmployee)) },
+        locations: { findByIds: vi.fn().mockReturnValue(okAsync(new Map())) },
+        bookings: {} as any,
+        team: { save },
         audit: { record: vi.fn() },
       };
 
       const result = await changeCalendar(deps as any, {
         scope,
         employee,
+        location,
         next: { weekly: { 1: [] } as any, absences: [] }, // changed hours
         expected: expectedVersion,
         now,
@@ -300,22 +311,28 @@ describe('employee-calendar-change service', () => {
       });
 
       expect(result._unsafeUnwrap().leftOpen).toBe(2);
-      expect(save).toHaveBeenCalledTimes(2);
-      expect(save.mock.calls[0]?.[1].stored.booking.assignments[0].resourceId).toBeNull();
-      expect(save.mock.calls[0]?.[1].stored.booking.status).toBe('confirmed');
-      // Employee told in the same write as for any change to their part.
-      expect(save.mock.calls[0]?.[1].notices).toEqual([
-        { resourceId: employee.id, type: 'unassigned' },
-      ]);
+      expect(save).toHaveBeenCalledWith(
+        scope,
+        expect.objectContaining({
+          withdraw: {
+            bookingIds: [toBookingId('b-1'), toBookingId('b-2')],
+            actorId: employee.actorId,
+          },
+        }),
+      );
       expect(deps.audit.record).toHaveBeenCalledTimes(2);
     });
 
     it('tells the employee what a manager changed, and tells nobody about their own change', async () => {
       vi.mocked(checkInsideLocation).mockReturnValue(ok({} as never));
       vi.mocked(findResourceImpact).mockReturnValue(okAsync({ affected: [], isTruncated: false }));
-      const save = vi.fn().mockReturnValue(okAsync({ ...employee, updatedAt: now }));
+      const save = vi
+        .fn()
+        .mockReturnValue(
+          okAsync({ saved: { ...employee, updatedAt: now }, withdrawnBookingIds: [] }),
+        );
       const deps = {
-        locations: { findById: vi.fn().mockReturnValue(okAsync(location)) },
+        locations: { findByIds: vi.fn().mockReturnValue(okAsync(new Map())) },
         bookings: {} as any,
         team: { save },
         audit: { record: vi.fn() },
@@ -324,6 +341,7 @@ describe('employee-calendar-change service', () => {
         changeCalendar(deps as any, {
           scope,
           employee,
+          location,
           next: nextCalendar,
           expected: expectedVersion,
           now,

@@ -6,28 +6,29 @@ import type {
   NotFoundAppError,
   ValidationAppError,
 } from '@lib/errors';
-import { err, errAsync, ok, okAsync } from '@lib/result';
-import type { AppResult, AppResultAsync } from '@lib/result';
+import { Result, errAsync, okAsync } from '@lib/result';
+import type { AppResultAsync } from '@lib/result';
 import { deepEqual } from '@lib/utils';
 
 import {
-  BOOKING_VALIDATION_CODES as CODES,
-  fieldValidationFailed,
   locationImpactUnacknowledged,
   locationNotFound,
   locationStale,
   timeZoneLocked,
 } from '../../domain/errors/booking-errors';
 import { parseBookingLocationId } from '../../domain/models/ids';
-import { parseInstant } from '../../domain/time/instant';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
-import { scopeOfActor } from '../services/booking-scope';
 import { currentInstant } from '../services/clock-instant';
 import { withinActorLimit } from '../services/limit-actor';
 import { changedSections } from '../services/location-changes';
-import { countFutureBookings, findNewlyAffected } from '../services/location-impact';
+import {
+  countFutureBookings,
+  findNewlyAffected,
+  hasFutureLiveBookings,
+} from '../services/location-impact';
 import { toLocationView } from '../services/location-views';
 import { parseLocationInput } from '../services/parse-location-input';
+import { parseVersion } from '../services/parse-version';
 
 import type { BookingAccessError } from '../../domain/ports/booking-access.port';
 import type { BookingScope } from '../../domain/ports/booking.repository';
@@ -47,23 +48,8 @@ export type UpdateBookingLocationError =
   | ConflictAppError
   | InfrastructureAppError;
 
-function parseVersion(text: string): AppResult<Instant, ValidationAppError> {
-  const version = parseInstant(text);
-  return version === null
-    ? err(fieldValidationFailed('expectedVersion', CODES.idInvalid))
-    : ok(version);
-}
+const NO_IMPACT: LocationImpactView = { affected: [], isTruncated: false };
 
-/**
- * A manager changes a location. The change names the version it was made from, and is refused if the
- * location moved on (`booking.location_stale`); the time zone of a location with confirmed bookings
- * ahead cannot change (`booking.time_zone_locked`: each of them is a moment on that clock); and a
- * change of the hours that would leave existing bookings outside them is refused unless the manager
- * has seen which ones and lets them stand (`booking.location_impact_unacknowledged`). Nothing is ever
- * cancelled or moved by it, and no citizen is told: a booking left outside the hours simply stays,
- * and `findAffectedBookings` finds it again. Switching a location off touches no booking either.
- * Needs `booking.configure`.
- */
 export class UpdateBookingLocation {
   constructor(private readonly deps: LocationAdminDependencies) {}
 
@@ -73,25 +59,26 @@ export class UpdateBookingLocation {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) => {
-        const scope = scopeOfActor(actor);
-        return parseBookingLocationId(input.locationId)
-          .andThen((id) =>
-            parseLocationInput(input).andThen((next) =>
-              parseVersion(input.expectedVersion).map((expected) => ({ id, next, expected })),
+      .andThen((authorized) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
+          () => authorized,
+        ),
+      )
+      .andThen(({ actor, scope }) =>
+        Result.combine([
+          parseBookingLocationId(input.locationId),
+          parseLocationInput(input),
+          parseVersion('expectedVersion', input.expectedVersion),
+        ]).asyncAndThen(([id, next, expected]) =>
+          locations
+            .findById(scope, id)
+            .andThen((current) =>
+              current === null
+                ? errAsync(locationNotFound())
+                : this.change({ actor, scope, current, next, expected, now, input }),
             ),
-          )
-          .asyncAndThen(({ id, next, expected }) =>
-            locations
-              .findById(scope, id)
-              .andThen((current) =>
-                current === null
-                  ? errAsync(locationNotFound())
-                  : this.change({ actor, scope, current, next, expected, now, input }),
-              ),
-          );
-      });
+        ),
+      );
   }
 
   private change(request: {
@@ -113,22 +100,23 @@ export class UpdateBookingLocation {
     const isHoursChanged = !deepEqual(next.openingHours, current.openingHours);
 
     const zoneGuard: AppResultAsync<void, ConflictAppError | InfrastructureAppError> = isZoneChanged
-      ? countFutureBookings(this.deps, { scope, locationId: current.id, now }).andThen((count) =>
-          count > 0 ? errAsync(timeZoneLocked()) : okAsync(undefined),
+      ? hasFutureLiveBookings(this.deps, { scope, locationId: current.id, now }).andThen(
+          (hasLive) => (hasLive ? errAsync(timeZoneLocked()) : okAsync(undefined)),
         )
       : okAsync(undefined);
-    const impact: AppResultAsync<LocationImpactView, InfrastructureAppError> = isHoursChanged
-      ? findNewlyAffected(this.deps, {
-          scope,
-          location: current,
-          nextPlan: next.openingHours,
-          nextZone: next.zone,
-          now,
-        })
-      : okAsync({ affected: [], isTruncated: false });
 
     return zoneGuard
-      .andThen(() => impact)
+      .andThen(() =>
+        isHoursChanged
+          ? findNewlyAffected(this.deps, {
+              scope,
+              location: current,
+              nextPlan: next.openingHours,
+              nextZone: next.zone,
+              now,
+            })
+          : okAsync(NO_IMPACT),
+      )
       .andThen((found) =>
         (found.affected.length > 0 || found.isTruncated) && !input.acknowledgeImpact
           ? errAsync(locationImpactUnacknowledged())

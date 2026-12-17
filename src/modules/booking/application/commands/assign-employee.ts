@@ -37,18 +37,6 @@ export type AssignEmployeeError =
   | BookingWriteError
   | InfrastructureAppError;
 
-/**
- * A manager gives a unit of a booking to a resource (an employee), or moves it from one employee to
- * another (`replaces`). Who may serve is decided by the domain on the current calendars
- * (`decideAssignment`). The change and the booking's new version are written in one transaction, and
- * if the employee was taken at the same moment by another booking the database refuses it
- * (`booking.resource_taken`) and nothing is written. Replacing works for every assignment mode, an
- * `automatic` one included, because the unit changes hands in one step; it ends when the booking
- * begins (`booking.started`).
- *
- * Safe to repeat: giving a booking to the employee who already has it changes nothing and records
- * nothing.
- */
 export class AssignEmployee {
   constructor(private readonly deps: BookingDependencies) {}
 
@@ -57,12 +45,14 @@ export class AssignEmployee {
 
     return this.deps.access
       .authorizeWebsite('booking.manage', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) =>
+      .andThen((access) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, access.actor).map(() => access),
+      )
+      .andThen((access) =>
         parseBookableResourceId(input.resourceId).asyncAndThen((resourceId) =>
           retryOnStale(() =>
-            findBooking(this.deps, actor, input.bookingId).andThen(
-              ({ scope, stored, service, location }) =>
+            findBooking(this.deps, access, input.bookingId).andThen(
+              ({ actor, scope, stored, service, location }) =>
                 decideAssignment(this.deps, {
                   scope,
                   booking: stored.booking,
@@ -77,10 +67,7 @@ export class AssignEmployee {
                     assigned === stored.booking
                       ? okAsync({ saved: stored, isChange: false })
                       : saveChange(this.deps, { scope, before: stored, next: assigned, now }).map(
-                          (saved) => ({
-                            saved,
-                            isChange: true,
-                          }),
+                          (saved) => ({ saved, isChange: true }),
                         ),
                   )
                   .mapErr(

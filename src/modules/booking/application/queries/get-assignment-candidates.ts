@@ -30,7 +30,6 @@ export type GetAssignmentCandidatesError =
   | SchedulingError
   | InfrastructureAppError;
 
-/** The requirement asked for, else the first with an open unit, else the first. */
 function requirementOf(
   booking: Booking,
   requirements: readonly ServiceRequirement[],
@@ -47,12 +46,6 @@ function requirementOf(
     : ok({ index, requirement });
 }
 
-/**
- * Who can fill a requirement of a booking, for the manager's assignment dialog: the resources that
- * pass the domain's eligibility rules on the current calendars, best fit first, and the ones that
- * do not with every reason (overlaps another booking, lacks a qualification, ...). Preferences only
- * order the list (each employee's saved ones); they never add or remove anyone.
- */
 export class GetAssignmentCandidates {
   constructor(private readonly deps: BookingDependencies) {}
 
@@ -63,7 +56,7 @@ export class GetAssignmentCandidates {
 
     return this.deps.access
       .authorizeWebsite('booking.manage', input.websiteId)
-      .andThen(({ actor }) => findBooking(this.deps, actor, input.bookingId))
+      .andThen((access) => findBooking(this.deps, access, input.bookingId))
       .andThen(({ scope, stored, service, location }) =>
         requirementOf(stored.booking, service.requirements, input.requirementIndex).asyncAndThen(
           ({ index, requirement }) =>

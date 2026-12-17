@@ -6,7 +6,7 @@ import type {
   NotFoundAppError,
   ValidationAppError,
 } from '@lib/errors';
-import { errAsync } from '@lib/result';
+import { Result, errAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 import { deepEqual } from '@lib/utils';
 
@@ -18,14 +18,18 @@ import {
 } from '../../domain/errors/booking-errors';
 import { isSharedElsewhere } from '../../domain/models/service-origin';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
-import { scopeOfActor } from '../services/booking-scope';
 import { currentInstant } from '../services/clock-instant';
 import { withinActorLimit } from '../services/limit-actor';
 import { loadServiceAtLocation } from '../services/load-service-at-location';
-import { loadServiceView } from '../services/load-service-view';
+import { loadSavedServiceView, loadServiceView } from '../services/load-service-view';
 import { parseServiceInput } from '../services/parse-service-input';
 import { parseVersion } from '../services/parse-version';
-import { baseOf, changesSharedPart, definitionOf } from '../services/service-definition';
+import {
+  baseOf,
+  changesSharedPart,
+  definitionOf,
+  withoutSettingVersion,
+} from '../services/service-definition';
 import { linksFor, loadResourcesServing } from '../services/service-resources';
 
 import type { ServiceLocationSetting } from '../../domain/models/service-location';
@@ -47,16 +51,6 @@ export type UpdateBookableServiceError =
   | ConflictAppError
   | InfrastructureAppError;
 
-/**
- * A manager changes a service at a location. The service has two parts, and the change names the
- * version of each it was made from: the shared definition (everywhere the service is on) and this
- * location's part (whether it runs here, takes online bookings, and which resources it uses). Either
- * is refused if it moved on (`booking.service_stale`). A change to the shared definition of a service
- * that other locations have on reaches them too, so it is refused unless the manager has said they
- * know (`booking.service_shared_unacknowledged`). Bookings that exist keep what they were made with:
- * their length, buffers and requirements are stored with them, so nothing here moves or cancels one.
- * Needs `booking.configure`.
- */
 export class UpdateBookableService {
   constructor(private readonly deps: ServiceAdminDependencies) {}
 
@@ -66,23 +60,22 @@ export class UpdateBookableService {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) => {
-        const scope = scopeOfActor(actor);
-        return parseServiceInput(input)
-          .andThen((parsed) =>
-            parseVersion('expectedVersion', input.expectedVersion).andThen((version) =>
-              parseVersion('expectedSettingVersion', input.expectedSettingVersion).map(
-                (settingVersion) => ({ parsed, version, settingVersion }),
-              ),
-            ),
-          )
-          .asyncAndThen((request) =>
-            loadServiceAtLocation(this.deps, scope, input).andThen((found) =>
-              this.change({ actor, scope, found, now, input, ...request }),
-            ),
-          );
-      });
+      .andThen((authorized) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
+          () => authorized,
+        ),
+      )
+      .andThen(({ actor, scope }) =>
+        Result.combine([
+          parseServiceInput(input),
+          parseVersion('expectedVersion', input.expectedVersion),
+          parseVersion('expectedSettingVersion', input.expectedSettingVersion),
+        ]).asyncAndThen(([parsed, version, settingVersion]) =>
+          loadServiceAtLocation(this.deps, scope, input).andThen((found) =>
+            this.change({ actor, scope, found, now, input, parsed, version, settingVersion }),
+          ),
+        ),
+      );
   }
 
   private change(request: {
@@ -111,15 +104,16 @@ export class UpdateBookableService {
       return errAsync(serviceSharedUnacknowledged());
     }
 
-    return loadResourcesServing(this.deps, scope, location.id).andThen((serving) =>
-      linksFor(parsed.local.resources, serving).asyncAndThen((links) => {
+    return loadResourcesServing(this.deps, scope, location.id)
+      .andThen((serving) => linksFor(parsed.local.resources, serving))
+      .andThen((links) => {
         const next: ServiceLocationSetting = {
           locationId: location.id,
           isActive: parsed.local.isActive,
           isOnlineBookable: parsed.local.isOnlineBookable,
           resources: links,
         };
-        const isLocalChanged = !deepEqual(withoutVersion(setting), next);
+        const isLocalChanged = !deepEqual(withoutSettingVersion(setting), next);
         if (!isSharedChanged && !isLocalChanged) {
           return loadServiceView(this.deps, { scope, found, now });
         }
@@ -147,26 +141,8 @@ export class UpdateBookableService {
                 ...(isLocalChanged ? (['local'] as const) : []),
               ],
             });
-            const savedSetting = saved.locations.find((part) => part.locationId === location.id);
-            return savedSetting === undefined
-              ? errAsync(serviceStale())
-              : loadServiceView(this.deps, {
-                  scope,
-                  found: { service: saved, location, setting: savedSetting },
-                  now,
-                });
+            return loadSavedServiceView(this.deps, { scope, service: saved, location, now });
           });
-      }),
-    );
+      });
   }
-}
-
-/** A location's part without its version, to compare with what the form describes. */
-function withoutVersion(setting: ServiceAtLocation['setting']): ServiceLocationSetting {
-  return {
-    locationId: setting.locationId,
-    isActive: setting.isActive,
-    isOnlineBookable: setting.isOnlineBookable,
-    resources: setting.resources,
-  };
 }

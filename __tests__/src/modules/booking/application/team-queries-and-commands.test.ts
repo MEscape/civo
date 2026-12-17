@@ -11,7 +11,12 @@ import { UpdateTeamMember } from '@modules/booking/application/commands/update-t
 import { GetTeam } from '@modules/booking/application/queries/get-team';
 import { GetTeamMember } from '@modules/booking/application/queries/get-team-member';
 import { employeeAlreadySetUp } from '@modules/booking/domain/errors/booking-errors';
-import { toBookableResourceId, toBookingLocationId } from '@modules/booking/domain/models/ids';
+import {
+  toBookableResourceId,
+  toBookableServiceId,
+  toBookingLocationId,
+  toWebsiteId,
+} from '@modules/booking/domain/models/ids';
 import type { StoredLocation } from '@modules/booking/domain/ports/location-admin.repository';
 import type { StoredEmployee } from '@modules/booking/domain/ports/team.repository';
 
@@ -26,8 +31,8 @@ describe('Team Queries and Commands Application Use Cases', () => {
   const managerActorId = toActorId('actor-manager-1');
   const employeeActorId = toActorId('actor-employee-1');
   const candidateActorId = toActorId('actor-candidate-2');
-  const locationId = toBookingLocationId('loc-team-1');
-  const employeeResourceId = toBookableResourceId('res-emp-1');
+  const locationId = toBookingLocationId('00000000-0000-4000-8000-000000000101');
+  const employeeResourceId = toBookableResourceId('00000000-0000-4000-8000-000000000401');
   const nowInstant = at('2027-01-10', '12:00');
   const version1 = at('2027-01-01', '09:00');
 
@@ -76,20 +81,25 @@ describe('Team Queries and Commands Application Use Cases', () => {
   const makeTeamDeps = (overrides: Partial<TeamDependencies> = {}): TeamDependencies => ({
     access: {
       authorizeWebsite: vi.fn().mockImplementation((perm) => {
+        const websiteId = toWebsiteId(TENANT);
+        const scope = { tenantId: TENANT, websiteId };
         if (perm === 'booking.configure') {
           return okAsync({
             actor: { id: managerActorId, tenantId: TENANT, roles: ['manager'] },
-            websiteId: TENANT,
+            websiteId,
+            scope,
           });
         }
         if (perm === 'booking.profile.own') {
           return okAsync({
             actor: { id: employeeActorId, tenantId: TENANT, roles: ['employee'] },
-            websiteId: TENANT,
+            websiteId,
+            scope,
           });
         }
         return errAsync(forbiddenError('auth.permission_denied', 'Permission denied'));
       }),
+      checkWebsitePermission: vi.fn().mockReturnValue(okAsync(true)),
     },
     rateLimiter: {
       enforce: vi
@@ -101,22 +111,50 @@ describe('Team Queries and Commands Application Use Cases', () => {
     clock: { now: () => new Date(nowInstant) },
     locations: {
       findById: vi.fn().mockReturnValue(okAsync(location)),
-      list: vi.fn().mockReturnValue(okAsync([location])),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[locationId, location]]))),
+      listNames: vi.fn().mockReturnValue(
+        okAsync({
+          locations: [{ id: location.id, name: location.name, zone: location.zone }],
+          isTruncated: false,
+        }),
+      ),
     },
     team: {
       listAt: vi.fn().mockReturnValue(okAsync({ members: [storedEmployee], isTruncated: false })),
       listVisiting: vi.fn().mockReturnValue(okAsync({ members: [], isTruncated: false })),
-      listActorIds: vi
-        .fn()
-        .mockReturnValue(okAsync({ actorIds: [employeeActorId], isTruncated: false })),
+      findActorIdsIn: vi.fn().mockReturnValue(okAsync(new Set([employeeActorId]))),
       findById: vi.fn().mockReturnValue(okAsync(storedEmployee)),
       findOfActor: vi.fn().mockReturnValue(okAsync(storedEmployee)),
-      create: vi
-        .fn()
-        .mockImplementation((_scope, newEmp, now) =>
-          okAsync({ ...newEmp, id: toBookableResourceId('res-new-emp'), updatedAt: now }),
-        ),
-      save: vi.fn().mockImplementation((_scope, change) => okAsync(change.stored)),
+      create: vi.fn().mockImplementation((_scope, newEmp, now) =>
+        okAsync({
+          ...newEmp,
+          id: toBookableResourceId('00000000-0000-4000-8000-000000000402'),
+          updatedAt: now,
+        }),
+      ),
+      save: vi.fn().mockImplementation((_scope, change) =>
+        okAsync({
+          saved: change.stored,
+          withdrawnBookingIds: (change.withdraw?.bookingIds ?? []).map((bookingId: unknown) => ({
+            bookingId,
+            serviceId: toBookableServiceId('00000000-0000-4000-8000-000000000201'),
+          })),
+        }),
+      ),
+      move: vi.fn().mockImplementation((_scope, move) =>
+        okAsync({
+          left: move.leave.stored,
+          created: {
+            ...move.create,
+            id: toBookableResourceId('00000000-0000-4000-8000-000000000403'),
+            updatedAt: move.now,
+          },
+          withdrawnBookingIds: move.leave.withdraw.bookingIds.map((bookingId: unknown) => ({
+            bookingId,
+            serviceId: toBookableServiceId('00000000-0000-4000-8000-000000000201'),
+          })),
+        }),
+      ),
     },
     directory: {
       listEmployees: vi.fn().mockReturnValue(
@@ -128,11 +166,16 @@ describe('Team Queries and Commands Application Use Cases', () => {
           isTruncated: false,
         }),
       ),
+      findEmployee: vi.fn().mockImplementation((_websiteId, actorId) => {
+        const all = [
+          { id: employeeActorId, name: 'Sabine Schmitt' },
+          { id: candidateActorId, name: 'Michael Meyer' },
+        ];
+        return okAsync(all.find((member) => member.id === actorId) ?? null);
+      }),
     },
     bookings: {
       list: vi.fn().mockReturnValue(okAsync([])),
-      findById: vi.fn().mockReturnValue(okAsync(null)),
-      save: vi.fn(),
     },
     audit: { record: vi.fn() },
     ...overrides,
@@ -142,7 +185,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
     it('returns team members and candidate employees without a calendar', async () => {
       const deps = makeTeamDeps();
       const query = new GetTeam(deps);
-      const result = await query.execute({ websiteId: 'tenant-1', locationId: String(locationId) });
+      const result = await query.execute({ websiteId: TENANT, locationId: String(locationId) });
       expect(result.isOk()).toBe(true);
       const view = result._unsafeUnwrap();
       expect(view.members.length).toBe(1);
@@ -155,7 +198,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
       const deps = makeTeamDeps();
       const query = new GetTeamMember(deps);
       const result = await query.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         employeeId: String(employeeResourceId),
       });
       expect(result.isOk()).toBe(true);
@@ -170,7 +213,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
       const deps = makeTeamDeps();
       const cmd = new SetUpTeamMember(deps);
       const result = await cmd.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         locationId: String(locationId),
         actorId: String(candidateActorId),
       });
@@ -193,7 +236,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
       });
       const cmd = new SetUpTeamMember(deps);
       const result = await cmd.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         locationId: String(locationId),
         actorId: String(employeeActorId),
       });
@@ -207,7 +250,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
       const deps = makeTeamDeps();
       const cmd = new UpdateTeamMember(deps);
       const result = await cmd.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         employeeId: String(employeeResourceId),
         expectedVersion: new Date(version1).toISOString(),
         qualifications: ['ausweise', 'fuehrerschein'],
@@ -235,7 +278,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
       const deps = makeTeamDeps();
       const cmd = new UpdateTeamMember(deps);
       const result = await cmd.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         employeeId: String(employeeResourceId),
         expectedVersion: new Date(version1 + 50000).toISOString(),
         qualifications: ['ausweise'],
@@ -256,7 +299,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
       const deps = makeTeamDeps();
       const cmd = new SaveOwnProfile(deps);
       const result = await cmd.execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         expectedVersion: new Date(version1).toISOString(),
         acknowledgeImpact: false,
         openingHours: {
@@ -275,7 +318,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
 
   describe('RemoveTeamMember and MoveTeamMember', () => {
     const version = () => new Date(version1).toISOString();
-    const otherId = toBookingLocationId('loc-team-2');
+    const otherId = toBookingLocationId('00000000-0000-4000-8000-000000000102');
     const other: StoredLocation = { ...location, id: otherId, name: 'Bürgeramt Ost' };
     /** A confirmed booking of the employee that has not begun, at their location. */
     const held = () => ({
@@ -290,8 +333,6 @@ describe('Team Queries and Commands Application Use Cases', () => {
       makeTeamDeps({
         bookings: {
           list: vi.fn().mockReturnValue(okAsync([held()])),
-          findById: vi.fn().mockReturnValue(okAsync(held())),
-          save: vi.fn().mockImplementation((_scope, change) => okAsync(change.stored)),
         },
       });
 
@@ -299,7 +340,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
       const deps = makeTeamDeps();
 
       const result = await new RemoveTeamMember(deps).execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         employeeId: String(employeeResourceId),
         expectedVersion: version(),
         acknowledgeImpact: false,
@@ -319,7 +360,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
 
     it('is refused when somebody saved the calendar since it was read', async () => {
       const result = await new RemoveTeamMember(makeTeamDeps()).execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         employeeId: String(employeeResourceId),
         expectedVersion: new Date(version1 + 100_000).toISOString(),
         acknowledgeImpact: false,
@@ -331,7 +372,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
     it('asks to see the bookings first, then makes them open again and cancels none', async () => {
       const deps = withBooking();
       const input = {
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         employeeId: String(employeeResourceId),
         expectedVersion: version(),
       };
@@ -347,9 +388,12 @@ describe('Team Queries and Commands Application Use Cases', () => {
 
       expect(refused._unsafeUnwrapErr().code).toBe('booking.resource_impact_unacknowledged');
       expect(removed._unsafeUnwrap().releasedBookings).toBe(1);
-      const saved = vi.mocked(deps.bookings.save).mock.calls[0]?.[1].stored.booking;
-      expect(saved?.status).toBe('confirmed');
-      expect(saved?.assignments[0]?.resourceId).toBeNull();
+      expect(deps.team.save).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          withdraw: expect.objectContaining({ bookingIds: [held().booking.id] }),
+        }),
+      );
     });
 
     it('moves the member: the old calendar is off, a new one starts in the other team with the same qualifications', async () => {
@@ -358,13 +402,29 @@ describe('Team Queries and Commands Application Use Cases', () => {
           findById: vi
             .fn()
             .mockImplementation((_scope, id) => okAsync(id === otherId ? other : location)),
-          list: vi.fn().mockReturnValue(okAsync([location, other])),
+          findByIds: vi.fn().mockReturnValue(
+            okAsync(
+              new Map([
+                [locationId, location],
+                [otherId, other],
+              ]),
+            ),
+          ),
+          listNames: vi.fn().mockReturnValue(
+            okAsync({
+              locations: [
+                { id: location.id, name: location.name, zone: location.zone },
+                { id: other.id, name: other.name, zone: other.zone },
+              ],
+              isTruncated: false,
+            }),
+          ),
         },
       });
 
       const moved = (
         await new MoveTeamMember(deps).execute({
-          websiteId: 'tenant-1',
+          websiteId: TENANT,
           employeeId: String(employeeResourceId),
           expectedVersion: version(),
           acknowledgeImpact: false,
@@ -374,15 +434,16 @@ describe('Team Queries and Commands Application Use Cases', () => {
 
       expect(moved.location).toEqual({ id: otherId, name: 'Bürgeramt Ost' });
       expect(moved.qualifications).toEqual(['ausweise']);
-      expect(deps.team.create).toHaveBeenCalledWith(
+      expect(deps.team.move).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({
-          actorId: employeeActorId,
-          locationId: otherId,
-          isActive: true,
-          notice: ['setup'],
+          create: expect.objectContaining({
+            actorId: employeeActorId,
+            locationId: otherId,
+            isActive: true,
+            notice: ['setup'],
+          }),
         }),
-        expect.anything(),
       );
       expect(deps.audit.record).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'booking.team_member_moved', locationId: otherId }),
@@ -391,7 +452,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
 
     it('does not move a member to the location they are already in', async () => {
       const result = await new MoveTeamMember(makeTeamDeps()).execute({
-        websiteId: 'tenant-1',
+        websiteId: TENANT,
         employeeId: String(employeeResourceId),
         expectedVersion: version(),
         acknowledgeImpact: false,

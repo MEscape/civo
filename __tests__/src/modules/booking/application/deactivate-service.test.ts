@@ -21,8 +21,8 @@ import { at, BERLIN } from '../support/time-fixtures';
 
 describe('DeactivateService', () => {
   const actorId = toActorId('actor-admin-1');
-  const locationId = toBookingLocationId('loc-1');
-  const serviceId = toBookableServiceId('svc-1');
+  const locationId = toBookingLocationId('00000000-0000-4000-8000-000000000101');
+  const serviceId = toBookableServiceId('00000000-0000-4000-8000-000000000201');
   const nowInstant = at('2027-01-10', '12:00');
   const version1 = at('2027-01-01', '10:00');
   const settingVersion1 = at('2027-01-01', '11:00');
@@ -77,7 +77,7 @@ describe('DeactivateService', () => {
   };
 
   const defaultInput: DeactivateServiceInput = {
-    websiteId: 'tenant-1',
+    websiteId: TENANT,
     serviceId: String(serviceId),
     locationId: String(locationId),
     scope: 'location',
@@ -96,13 +96,21 @@ describe('DeactivateService', () => {
           ? okAsync({
               actor: { id: actorId, tenantId: TENANT, roles: ['admin'] },
               websiteId: TENANT,
+              scope: { tenantId: TENANT, websiteId: TENANT },
             })
           : errAsync(forbiddenError('auth.permission_denied', 'Permission denied')),
       ),
+      checkWebsitePermission: vi.fn().mockReturnValue(okAsync(true)),
     },
     locations: {
       findById: vi.fn().mockReturnValue(okAsync(location)),
       list: vi.fn().mockReturnValue(okAsync([location])),
+      listNames: vi.fn().mockReturnValue(
+        okAsync({
+          locations: [{ id: location.id, name: location.name, zone: location.zone }],
+          isTruncated: false,
+        }),
+      ),
     },
     services: {
       findById: vi.fn().mockReturnValue(okAsync(storedService)),
@@ -127,6 +135,7 @@ describe('DeactivateService', () => {
     } as any,
     resources: {
       list: vi.fn().mockReturnValue(okAsync([])),
+      listSummaries: vi.fn().mockReturnValue(okAsync({ resources: [], isTruncated: false })),
     },
     bookings: {
       count: vi.fn().mockReturnValue(okAsync(0)),
@@ -151,6 +160,7 @@ describe('DeactivateService', () => {
         authorizeWebsite: vi
           .fn()
           .mockReturnValue(errAsync(forbiddenError('auth.permission_denied', 'Permission denied'))),
+        checkWebsitePermission: vi.fn().mockReturnValue(okAsync(false)),
       },
     });
     const cmd = new DeactivateService(deps);
@@ -211,7 +221,7 @@ describe('DeactivateService', () => {
   });
 
   it('reviews and cancels decided bookings in review mode', async () => {
-    const bId = toBookingId('b-impact-1');
+    const bId = toBookingId('00000000-0000-4000-8000-000000000301');
     const stored = storedBooking(
       bId,
       locationId,

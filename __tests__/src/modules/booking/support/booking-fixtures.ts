@@ -39,10 +39,10 @@ export const MONDAY = '2027-01-11';
 /** The evening before: a customer has plenty of notice for a Monday booking. */
 export const NOW = at('2027-01-10', '12:00');
 
-export const LOCATION = toBookingLocationId('loc-west');
-export const OTHER_LOCATION = toBookingLocationId('loc-mitte');
-export const SERVICE_ID = toBookableServiceId('svc-passport');
-export const BOOKING_ID = toBookingId('booking-1');
+export const LOCATION = toBookingLocationId('00000000-0000-4000-8000-000000000101');
+export const OTHER_LOCATION = toBookingLocationId('00000000-0000-4000-8000-000000000102');
+export const SERVICE_ID = toBookableServiceId('00000000-0000-4000-8000-000000000201');
+export const BOOKING_ID = toBookingId('00000000-0000-4000-8000-000000000301');
 
 export function minutes(value: number) {
   const parsed = parseMinutes(value);

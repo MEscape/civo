@@ -124,25 +124,12 @@ import type {
 } from './application/booking-dependencies';
 import type { BookingNotice, BookingNotifier } from './domain/ports/booking-notifier.port';
 
-/**
- * The module's composition root: the one file that knows both the use cases and their adapters.
- * Presentation and framework entry points reach use cases only through here, so they never import
- * infrastructure. `server-only` turns an accidental import from a Client Component into a build
- * error.
- *
- * Two dependency sets, on purpose. The protected use cases (managers, employees) get the
- * authorization service and nothing of the visitor's side. The public flow gets the website
- * directory and the client address instead, and no authorization service: a visitor has no actor, the
- * tenant comes from the website's own record, and the booking is reached by its reference and
- * address. Both share the stores, the audit sink, the notifier and the limiter.
- */
 const auditLog = withAuditTrail(loggerBookingAuditLog, {
   source: 'booking',
   levels: LEVEL_BY_EVENT,
   policy: TRAIL_BY_EVENT,
 });
 
-/** The link of a booking message: the website opens "my booking" with the reference filled in. */
 const manageLink = (locale: Locale, slug: string, reference: string) => {
   const link = new URL(
     toLocalizedPath(locale, bookingRoutes.publicSite(slug)),
@@ -153,10 +140,6 @@ const manageLink = (locale: Locale, slug: string, reference: string) => {
   return link.toString();
 };
 
-/**
- * E-mail through the shared transport, or a logged skip while `MAIL_PROVIDER=none`. Decided on first
- * use, so importing this needs no mail settings at build time.
- */
 const bookingNotifier = once((): BookingNotifier => {
   const transport = getMailTransport();
   return transport === null
@@ -168,10 +151,6 @@ const bookingNotifier = once((): BookingNotifier => {
       });
 });
 
-/**
- * The stores every use case shares. Built when first requested, like auth and media: building the
- * app needs neither the rate limiter's store nor the mail settings.
- */
 const getStores = once(() => ({
   bookings: prismaBookingRepository,
   services: prismaBookableServiceRepository,
@@ -192,7 +171,6 @@ const getDependencies = once((): BookingDependencies => ({
   preferences: prismaEmployeePreferenceRepository,
 }));
 
-/** The employee's own area: the inbox, and the names and instructions a booking is shown with. */
 const getEmployeeDependencies = once((): EmployeeAreaDependencies => ({
   ...getDependencies(),
   messages: prismaActorMessageRepository,
@@ -200,7 +178,6 @@ const getEmployeeDependencies = once((): EmployeeAreaDependencies => ({
   serviceAdmin: prismaServiceAdminRepository,
 }));
 
-/** What the administration use cases (locations, resources, the team) share, besides their own stores. */
 const getAdminBase = once(() => {
   const { clock, rateLimiter, audit, bookings } = getStores();
   return { access: getAccess(), clock, rateLimiter, audit, bookings };
@@ -251,10 +228,6 @@ const getDependencySets = once(() => ({
   team: getTeamDependencies(),
 }));
 
-/**
- * Commands authorize the named website themselves (the protected ones) or work from the website's
- * own record (the public flow), and record their outcome in the audit trail.
- */
 export const getBookingCommands = once(() => {
   const { flow, staff, employee, location, service, resource, team } = getDependencySets();
   return {
@@ -336,7 +309,6 @@ export const getBookingQueries = once(() => {
   } as const;
 });
 
-/** Keeps the bookings to their retention: at server start, then daily, as the audit trail does (see `startAuditRetention`). */
 export const startBookingRetention = once((): void => {
   const retentionDays = serverEnv.BOOKING_RETENTION_DAYS;
   startDailyRetention(

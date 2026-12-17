@@ -23,14 +23,6 @@ import type { PlannedSlot } from '../scheduling/scheduling-types';
 import type { Instant } from '../time/instant';
 import type { Minutes } from '../time/minutes';
 
-/**
- * The first part of a booking's life, from the reservation to the confirmation: pure functions that
- * take the booking and the time and return the changed booking or the reason it cannot change, as a
- * typed error with a stable code. They touch no storage; the application layer persists the result,
- * and the database refuses a stale write, so two concurrent transitions cannot both succeed.
- */
-
-/** Whether a hold has run out. Judged on the clock, so it holds even before anything marks it `expired`. */
 export function isHoldExpired(booking: Booking, now: Instant): boolean {
   return (
     booking.status === 'held' && (booking.holdExpiresAt === null || booking.holdExpiresAt <= now)
@@ -41,16 +33,12 @@ export interface HoldInput {
   readonly id: BookingId;
   readonly service: BookableService;
   readonly locationId: BookingLocationId;
-  /** Who is booking: a visitor online, or a manager. */
   readonly channel: BookingChannel;
-  /** A slot of the scheduling engine for this service. */
   readonly slot: PlannedSlot;
   readonly now: Instant;
-  /** How long the slot stays reserved while the visitor fills in the form. */
   readonly holdMinutes: Minutes;
 }
 
-/** Reserves a slot for a visitor who has not entered their details yet. */
 export function createHold(input: HoldInput): AppResult<Booking, ConflictAppError> {
   const { id, service, locationId, channel, slot, now, holdMinutes } = input;
   const denial = evaluateBookable(service, locationId, channel);
@@ -89,11 +77,6 @@ export interface ConfirmInput {
   readonly now: Instant;
 }
 
-/**
- * Turns a hold into a booking once the visitor's details are in. Refused for a hold that ran out,
- * for required details that are blank (one field error each), and, for a service whose employees are
- * assigned at booking time, while a unit is still open.
- */
 export function confirmBooking(
   input: ConfirmInput,
 ): AppResult<Booking, ConflictAppError | ValidationAppError> {
@@ -116,16 +99,4 @@ export function confirmBooking(
     return err(bookingConflict(CODES.assignmentIncomplete, 'An employee is still to be assigned.'));
   }
   return ok(updatedBooking(booking, now, { status: 'confirmed', customer, holdExpiresAt: null }));
-}
-
-/** Marks a hold that ran out. Refused while the hold is still running. */
-export function expireHold(booking: Booking, now: Instant): AppResult<Booking, ConflictAppError> {
-  const allowed = requireAction(booking, 'expire');
-  if (allowed.isErr()) {
-    return err(allowed.error);
-  }
-  if (!isHoldExpired(booking, now)) {
-    return err(bookingConflict(CODES.holdNotExpired, 'The reservation is still running.'));
-  }
-  return ok(updatedBooking(booking, now, { status: 'expired', holdExpiresAt: null }));
 }

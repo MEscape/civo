@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { toTenantId } from '@modules/auth';
 import {
-  isQualification,
   linksFor,
   loadResourcesServing,
   qualificationsOf,
@@ -26,11 +25,10 @@ describe('service-resources application service', () => {
     websiteId: toWebsiteId('web-1'),
   };
 
-  const locationId = toBookingLocationId('loc-1');
-  const otherLocationId = toBookingLocationId('loc-other');
+  const locationId = toBookingLocationId('00000000-0000-4000-8000-000000000101');
 
   const employeeResource: BookableResource = {
-    id: toBookableResourceId('emp-1'),
+    id: toBookableResourceId('00000000-0000-4000-8000-000000000301'),
     name: 'Anna Schmidt',
     type: 'employee',
     capacity: null,
@@ -44,7 +42,7 @@ describe('service-resources application service', () => {
   };
 
   const roomResource: BookableResource = {
-    id: toBookableResourceId('room-1'),
+    id: toBookableResourceId('00000000-0000-4000-8000-000000000302'),
     name: 'Room A',
     type: 'room',
     capacity: 4,
@@ -57,40 +55,22 @@ describe('service-resources application service', () => {
     coverage: [],
   };
 
-  const otherLocationResource: BookableResource = {
-    id: toBookableResourceId('desk-2'),
-    name: 'Desk East',
-    type: 'workstation',
-    capacity: 1,
-    locationId: otherLocationId,
-    skills: [],
-    isActive: true,
-    setupMinutes: parseMinutes(0)!,
-    teardownMinutes: parseMinutes(0)!,
-    availability: null,
-    coverage: [],
-  };
-
-  describe('isQualification', () => {
-    it('returns false for legacy svc- prefixed offers, true otherwise', () => {
-      expect(isQualification('svc-passport')).toBe(false);
-      expect(isQualification('passport')).toBe(true);
-      expect(isQualification('drivers-license')).toBe(true);
-    });
-  });
-
   describe('loadResourcesServing', () => {
-    it('loads and filters resources that serve the given location', async () => {
+    it('loads resources that serve the given location via repository filter', async () => {
+      const list = vi.fn().mockReturnValue(okAsync([employeeResource, roomResource]));
       const deps = {
         resources: {
-          list: vi
-            .fn()
-            .mockReturnValue(okAsync([employeeResource, roomResource, otherLocationResource])),
+          list,
+          listSummaries: vi.fn(),
         },
       };
 
       const result = await loadResourcesServing(deps, scope, locationId);
       expect(result.isOk()).toBe(true);
+      expect(list).toHaveBeenCalledWith(
+        scope,
+        expect.objectContaining({ servingLocationId: locationId }),
+      );
       const serving = result._unsafeUnwrap();
       expect(serving).toHaveLength(2);
       expect(serving.map((r) => r.id)).toEqual([employeeResource.id, roomResource.id]);
@@ -98,15 +78,15 @@ describe('service-resources application service', () => {
   });
 
   describe('qualificationsOf', () => {
-    it('extracts unique, sorted qualifications from employee resources ignoring legacy offers', () => {
+    it('extracts unique, sorted qualifications from employee resources', () => {
       const anotherEmployee: BookableResource = {
         ...employeeResource,
-        id: toBookableResourceId('emp-2'),
+        id: toBookableResourceId('00000000-0000-4000-8000-000000000304'),
         skills: ['passport', 'marriage'],
       };
 
       const quals = qualificationsOf([employeeResource, roomResource, anotherEmployee]);
-      expect(quals).toEqual(['id-cards', 'marriage', 'passport']);
+      expect(quals).toEqual(['id-cards', 'marriage', 'passport', 'svc-old-offer']);
     });
   });
 
@@ -147,7 +127,7 @@ describe('service-resources application service', () => {
 
   describe('linksFor', () => {
     it('validates and creates links for non-employee serving resources', () => {
-      const wanted = [{ resourceId: 'room-1', isRequired: true }];
+      const wanted = [{ resourceId: roomResource.id, isRequired: true }];
       const result = linksFor(wanted, [roomResource, employeeResource]);
       expect(result.isOk()).toBe(true);
       expect(result._unsafeUnwrap()).toEqual([
@@ -157,8 +137,8 @@ describe('service-resources application service', () => {
 
     it('reports error when an employee resource or unknown resource is linked', () => {
       const wanted = [
-        { resourceId: 'emp-1', isRequired: true }, // employee cannot be linked
-        { resourceId: 'unknown', isRequired: false }, // missing
+        { resourceId: employeeResource.id, isRequired: true }, // employee cannot be linked
+        { resourceId: '00000000-0000-4000-8000-000000000999', isRequired: false }, // missing
       ];
       const result = linksFor(wanted, [roomResource, employeeResource]);
       expect(result.isErr()).toBe(true);

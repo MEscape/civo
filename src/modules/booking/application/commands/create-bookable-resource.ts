@@ -8,11 +8,10 @@ import {
 } from '../../domain/errors/booking-errors';
 import { parseBookingLocationId } from '../../domain/models/ids';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
-import { scopeOfActor } from '../services/booking-scope';
 import { currentInstant } from '../services/clock-instant';
 import { withinActorLimit } from '../services/limit-actor';
 import { parsePhysicalKind, parseResourceInput } from '../services/parse-resource-input';
-import { loadResourceContext } from '../services/resource-context';
+import { loadNewResourceContext } from '../services/resource-context';
 import { toResourceView } from '../services/resource-views';
 
 import type { BookingLocationId } from '../../domain/models/ids';
@@ -30,7 +29,6 @@ export type CreateBookableResourceError =
   | NotFoundAppError
   | InfrastructureAppError;
 
-/** The location and the kind, read beside the fields every change carries; all problems at once. */
 function parseNew(
   input: CreateResourceInput,
 ): AppResult<
@@ -56,12 +54,6 @@ function parseNew(
   return ok({ locationId: location.value, resource: { ...parsed.value, type, isActive: true } });
 }
 
-/**
- * A manager adds a room, a desk or a device to a location. Never a person: an employee's calendar is
- * set up with the team. The location must be one of this website's (the session decides which
- * website); a new resource holds no booking, so there is nothing for it to affect. It is not used by
- * any service until a service names it. Needs `booking.configure`.
- */
 export class CreateBookableResource {
   constructor(private readonly deps: ResourceAdminDependencies) {}
 
@@ -71,11 +63,14 @@ export class CreateBookableResource {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) => {
-        const scope = scopeOfActor(actor);
-        return parseNew(input).asyncAndThen(({ locationId, resource }) =>
-          loadResourceContext(this.deps, { scope, locationId, now }).andThen((context) =>
+      .andThen((authorized) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
+          () => authorized,
+        ),
+      )
+      .andThen(({ actor, scope }) =>
+        parseNew(input).asyncAndThen(({ locationId, resource }) =>
+          loadNewResourceContext(this.deps, { scope, locationId, now }).andThen((context) =>
             resources.create(scope, { ...resource, locationId }, now).map((created) => {
               audit.record({
                 type: 'booking.resource_created',
@@ -88,7 +83,7 @@ export class CreateBookableResource {
               return toResourceView(created, { ...context, websiteId: scope.websiteId });
             }),
           ),
-        );
-      });
+        ),
+      );
   }
 }

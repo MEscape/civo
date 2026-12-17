@@ -5,10 +5,8 @@ import { markNoShow } from '../../domain/lifecycle/booking-lifecycle';
 import { toBookingView } from '../booking-view-mappers';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
 import { currentInstant } from '../services/clock-instant';
-import { findBooking } from '../services/find-booking';
 import { withinActorLimit } from '../services/limit-actor';
-import { recordLostRace, saveChange } from '../services/persist-change';
-import { retryOnStale } from '../services/retry-on-stale';
+import { recordStaffOutcome } from '../services/own-booking-outcome';
 
 import type { BookingAccessError } from '../../domain/ports/booking-access.port';
 import type { BookingWriteError } from '../../domain/ports/booking.repository';
@@ -26,10 +24,6 @@ export type MarkBookingNoShowError =
   | BookingWriteError
   | InfrastructureAppError;
 
-/**
- * A manager records that the customer did not come. The domain's rule applies: only after the start.
- * The booking stops occupying its resources in the same write.
- */
 export class MarkBookingNoShow {
   constructor(private readonly deps: BookingDependencies) {}
 
@@ -38,31 +32,26 @@ export class MarkBookingNoShow {
 
     return this.deps.access
       .authorizeWebsite('booking.manage', input.websiteId)
-      .andThen(({ actor }) => withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, actor))
-      .andThen((actor) =>
-        retryOnStale(() =>
-          findBooking(this.deps, actor, input.bookingId).andThen(
-            ({ scope, stored, service, location }) =>
-              markNoShow(stored.booking, now)
-                .asyncAndThen((missed) =>
-                  saveChange(this.deps, { scope, before: stored, next: missed, now }),
-                )
-                .mapErr(
-                  recordLostRace(this.deps, { scope, serviceId: service.id, stage: 'complete' }),
-                )
-                .map((saved) => {
-                  this.deps.audit.record({
-                    type: 'booking.no_show',
-                    tenantId: scope.tenantId,
-                    websiteId: scope.websiteId,
-                    actorId: actor.id,
-                    bookingId: saved.booking.id,
-                    serviceId: service.id,
-                  });
-                  return toBookingView(saved, location.zone, scope.websiteId);
-                }),
-          ),
-        ),
+      .andThen((access) =>
+        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, access.actor).map(() => access),
+      )
+      .andThen((access) =>
+        recordStaffOutcome(this.deps, {
+          access,
+          bookingId: input.bookingId,
+          decide: markNoShow,
+          now,
+        }).map(({ scope, saved, service, location }) => {
+          this.deps.audit.record({
+            type: 'booking.no_show',
+            tenantId: scope.tenantId,
+            websiteId: scope.websiteId,
+            actorId: access.actor.id,
+            bookingId: saved.booking.id,
+            serviceId: service.id,
+          });
+          return toBookingView(saved, location.zone, scope.websiteId);
+        }),
       );
   }
 }
