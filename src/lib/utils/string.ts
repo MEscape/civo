@@ -258,6 +258,34 @@ export function isUuid(text: string): boolean {
   return UUID_PATTERN.test(text);
 }
 
+/**
+ * Returns the canonical lowercase UUID when `text` is a valid UUID, otherwise `null`.
+ * Prevents case mismatches against case-sensitive PostgreSQL `text` ID columns.
+ */
+export function normalizeUuid(text: string): string | null {
+  return UUID_PATTERN.test(text) ? text.toLowerCase() : null;
+}
+
+const ASCII_SPACE_CODE = 0x20;
+const ASCII_DEL_CODE = 0x7f;
+
+/**
+ * True for a non-empty opaque identifier up to `maxLength` characters with no ASCII
+ * whitespace or control characters (e.g. Better Auth user IDs).
+ */
+export function isOpaqueId(text: string, maxLength: number): boolean {
+  if (text.length === 0 || text.length > maxLength) {
+    return false;
+  }
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code <= ASCII_SPACE_CODE || code === ASCII_DEL_CODE) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** True for `null`, `undefined`, the empty string and a string of whitespace only. */
 export function isBlank(text: string | null | undefined): boolean {
   return text === null || text === undefined || text.trim().length === 0;

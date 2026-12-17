@@ -111,7 +111,9 @@ export {
 export {
   escapeHtml,
   isBlank,
+  isOpaqueId,
   isUuid,
+  normalizeUuid,
   slugify,
   stripHtml,
   trimToNull,
