@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { composeLocalizedLegalDocument, getPlatformLegalDocument } from '@modules/legal';
 
-import { createAppFormatters } from '@i18n/formatters/app-formatters';
+import { createAppFormatters } from '@i18n';
 
 import AccessibilityPage, {
   generateMetadata as generateAccessibilityMetadata,
@@ -13,9 +13,6 @@ import AccessibilityPage, {
 import CookiePolicyPage, {
   generateMetadata as generateCookiePolicyMetadata,
 } from '@/app/[locale]/(public)/cookie-policy/page';
-import CookiesPage, {
-  generateMetadata as generateCookiesMetadata,
-} from '@/app/[locale]/(public)/cookies/page';
 import LegalNoticePage, {
   generateMetadata as generateLegalNoticeMetadata,
 } from '@/app/[locale]/(public)/legal-notice/page';
@@ -25,7 +22,6 @@ import PrivacyPage, {
 import TermsPage, {
   generateMetadata as generateTermsMetadata,
 } from '@/app/[locale]/(public)/terms/page';
-import { LegalPageFrame } from '@/app/_lib/legal-page-frame';
 
 import { resolveServerComponents } from '../../../support/server-components';
 
@@ -124,7 +120,7 @@ describe('public legal and accessibility routes', () => {
     );
   });
 
-  it('renders CookiePolicyPage and CookiesPage with preferences manager and localized metadata', async () => {
+  it('renders CookiePolicyPage with preferences manager and localized metadata', async () => {
     const title = await expectedTitle('cookie-policy');
     const policyMeta = await generateCookiePolicyMetadata({ params });
     expect(policyMeta).toMatchObject({
@@ -132,21 +128,13 @@ describe('public legal and accessibility routes', () => {
       alternates: { canonical: expect.stringContaining('/de/cookie-policy') },
     });
 
-    render(await resolveServerComponents(await CookiePolicyPage({ params })));
+    const { container } = render(await resolveServerComponents(await CookiePolicyPage({ params })));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(title);
     expect(screen.getByTestId('cookie-prefs')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'legal.nav.cookiePolicy' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-
-    const cookiesMeta = await generateCookiesMetadata({ params });
-    expect(cookiesMeta).toMatchObject({
-      title,
-      alternates: { canonical: expect.stringContaining('/de/cookie-policy') },
-    });
-    const { container } = render(await resolveServerComponents(await CookiesPage({ params })));
-    expect(container.querySelector('[aria-current="page"]')).toHaveAttribute('href', '/cookies');
     expect(container.querySelector('#cookie-settings')).not.toBeNull();
   });
 
@@ -164,20 +152,5 @@ describe('public legal and accessibility routes', () => {
       'aria-current',
       'page',
     );
-  });
-
-  it('renders CookieConsentBanner in LegalPageFrame only when showConsentBanner is enabled', async () => {
-    render(
-      await LegalPageFrame({
-        locale: 'de',
-        currentPathname: '/privacy',
-        title: 'Test Privacy',
-        description: 'Summary',
-        showConsentBanner: true,
-        consentConfig: { policyHash: 'hash-1', enabledCategories: { analytics: true } },
-        sections: [],
-      }),
-    );
-    expect(screen.getByTestId('cookie-banner')).toBeInTheDocument();
   });
 });

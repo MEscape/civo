@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 
 import type { Metadata } from 'next';
 
+import { notFound } from 'next/navigation';
+
 import { MapsAdministration } from '@modules/map';
 
 import { MapsPageSkeleton } from '@components/skeletons/maps-page-skeleton';
@@ -12,7 +14,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 import { mapScreen } from './map-screen';
 
@@ -31,15 +33,19 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 
 async function MapsContent({ params, searchParams }: RouteProps) {
   const { locale, websiteId } = await params;
-  const [access, query] = await Promise.all([getWebsiteAccess(), searchParams]);
-  const { builderHref, usage, deleteMap, canPublish } = mapScreen(access, websiteId);
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
+  if (!access.maySection('maps')) {
+    notFound();
+  }
+  const { builderHref, usage, deleteMap, canEdit, canPublish } = mapScreen(access, websiteId);
+
   return (
     <MapsAdministration
       builderHref={builderHref}
       websiteId={websiteId}
       locale={requireLocale(locale)}
       searchParams={query}
-      canEdit={access.may('page.update')}
+      canEdit={canEdit}
       canPublish={canPublish}
       usage={usage}
       deleteMap={deleteMap}

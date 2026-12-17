@@ -29,17 +29,18 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('pages.create.title'));
 }
 
-async function CreateContent({ params, searchParams }: RouteProps) {
+async function CreateWebsiteContent({ params, searchParams }: RouteProps) {
   const locale = requireLocale((await params).locale);
-  const [t, access] = await Promise.all([
+  const [t, access, query] = await Promise.all([
     getTranslations({ locale, namespace: 'website' }),
     getWebsiteAccess(),
+    searchParams,
   ]);
   // Display only: the create command authorizes again.
   if (!access.may('website.create')) {
     notFound();
   }
-  const step = parseNewWebsiteStep((await searchParams)['step']);
+
   return (
     <AdminPage>
       <AdminPageHeader
@@ -51,7 +52,7 @@ async function CreateContent({ params, searchParams }: RouteProps) {
           { label: t('pages.create.title') },
         ]}
       />
-      <CreateWebsiteWizard locale={locale} step={step} />
+      <CreateWebsiteWizard locale={locale} step={parseNewWebsiteStep(query['step'])} />
     </AdminPage>
   );
 }
@@ -59,7 +60,7 @@ async function CreateContent({ params, searchParams }: RouteProps) {
 export default function CreateWebsitePage(props: RouteProps) {
   return (
     <Suspense fallback={<CreateWebsiteSkeleton />}>
-      <CreateContent {...props} />
+      <CreateWebsiteContent {...props} />
     </Suspense>
   );
 }

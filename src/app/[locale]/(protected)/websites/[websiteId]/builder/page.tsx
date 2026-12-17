@@ -17,7 +17,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
@@ -33,11 +33,11 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 async function BuilderPagesContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId } = await params;
   const locale = requireLocale(rawLocale);
-  const [t, access] = await Promise.all([
+  const [t, access, query] = await Promise.all([
     getTranslations({ locale, namespace: 'builder' }),
-    getWebsiteAccess(),
+    requireWebsiteAccess(websiteId),
+    searchParams,
   ]);
-  // Every page here opens in the editor.
   if (!access.maySection('builder')) {
     notFound();
   }
@@ -61,7 +61,7 @@ async function BuilderPagesContent({ params, searchParams }: RouteProps) {
         locale={locale}
         websiteId={websiteId}
         pathname={builderRoutes.pages(websiteId)}
-        searchParams={await searchParams}
+        searchParams={query}
         canCreate={canCreate}
       />
     </AdminPage>

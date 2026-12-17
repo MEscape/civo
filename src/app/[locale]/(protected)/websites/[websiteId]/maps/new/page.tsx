@@ -14,7 +14,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 import { mapScreen } from '../map-screen';
 
@@ -31,13 +31,14 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('management.create'));
 }
 
-async function CreateContent({ params, searchParams }: RouteProps) {
+async function CreateMapContent({ params, searchParams }: RouteProps) {
   const { locale, websiteId } = await params;
-  const [access, query] = await Promise.all([getWebsiteAccess(), searchParams]);
-  if (!access.may('page.update')) {
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
+  const { builderHref, usage, canEdit, canPublish } = mapScreen(access, websiteId);
+  if (!canEdit) {
     notFound();
   }
-  const { builderHref, usage } = mapScreen(access, websiteId);
+
   return (
     <MapEditor
       builderHref={builderHref}
@@ -45,7 +46,7 @@ async function CreateContent({ params, searchParams }: RouteProps) {
       locale={requireLocale(locale)}
       searchParams={query}
       canEdit
-      canPublish={access.may('release.publish')}
+      canPublish={canPublish}
       usage={usage}
     />
   );
@@ -54,7 +55,7 @@ async function CreateContent({ params, searchParams }: RouteProps) {
 export default function CreateMapPage(props: RouteProps) {
   return (
     <Suspense fallback={<MapEditorSkeleton />}>
-      <CreateContent {...props} />
+      <CreateMapContent {...props} />
     </Suspense>
   );
 }

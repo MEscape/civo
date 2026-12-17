@@ -12,7 +12,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
@@ -25,24 +25,25 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('team.title'));
 }
 
-async function LocationEntryContent({ params, searchParams }: RouteProps) {
+async function TeamLocationEntryContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId } = await params;
-  const access = await getWebsiteAccess();
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
+
   return (
     <LocationEntryAdministration
       area="team"
       locale={requireLocale(rawLocale)}
       websiteId={websiteId}
-      searchParams={await searchParams}
+      searchParams={query}
       may={access.may}
     />
   );
 }
 
-export default function LocationEntryPage(props: RouteProps) {
+export default function TeamLocationEntryPage(props: RouteProps) {
   return (
     <Suspense fallback={<BookingAreaSkeleton />}>
-      <LocationEntryContent {...props} />
+      <TeamLocationEntryContent {...props} />
     </Suspense>
   );
 }

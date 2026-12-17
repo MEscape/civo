@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 
 import type { Metadata } from 'next';
 
+import { notFound } from 'next/navigation';
+
 import { MapEditor } from '@modules/map';
 
 import { MapEditorSkeleton } from '@components/skeletons/map-editor-skeleton';
@@ -12,7 +14,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 import { mapScreen } from '../map-screen';
 
@@ -29,10 +31,14 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('management.editorTitle'));
 }
 
-async function EditorContent({ params, searchParams }: RouteProps) {
+async function MapEditorContent({ params, searchParams }: RouteProps) {
   const { locale, websiteId, mapId } = await params;
-  const [access, query] = await Promise.all([getWebsiteAccess(), searchParams]);
-  const { builderHref, usage, deleteMap } = mapScreen(access, websiteId);
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
+  if (!access.maySection('maps')) {
+    notFound();
+  }
+  const { builderHref, usage, deleteMap, canEdit, canPublish } = mapScreen(access, websiteId);
+
   return (
     <MapEditor
       builderHref={builderHref}
@@ -40,8 +46,8 @@ async function EditorContent({ params, searchParams }: RouteProps) {
       mapId={mapId}
       locale={requireLocale(locale)}
       searchParams={query}
-      canEdit={access.may('page.update')}
-      canPublish={access.may('release.publish')}
+      canEdit={canEdit}
+      canPublish={canPublish}
       usage={usage}
       deleteMap={deleteMap}
     />
@@ -51,7 +57,7 @@ async function EditorContent({ params, searchParams }: RouteProps) {
 export default function MapEditorPage(props: RouteProps) {
   return (
     <Suspense fallback={<MapEditorSkeleton hasAction />}>
-      <EditorContent {...props} />
+      <MapEditorContent {...props} />
     </Suspense>
   );
 }

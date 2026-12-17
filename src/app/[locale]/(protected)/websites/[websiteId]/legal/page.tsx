@@ -14,10 +14,10 @@ import { requireLocale } from '@i18n';
 
 import { getTranslations } from '@i18n/server';
 
-import { orNotFound } from '@lib/errors/or-not-found';
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { orFail } from '@/app/_lib/or-fail';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
@@ -34,12 +34,13 @@ async function LegalContent({ params }: RouteProps) {
   const locale = requireLocale(rawLocale);
   const [t, access, website] = await Promise.all([
     getTranslations({ locale, namespace: 'legal' }),
-    getWebsiteAccess(),
-    orNotFound(loadWebsite(websiteId)),
+    requireWebsiteAccess(websiteId),
+    orFail(loadWebsite(websiteId)),
   ]);
   if (!access.may('website.read')) {
     notFound();
   }
+
   return (
     <AdminPage>
       <AdminPageHeader title={t('admin.title')} description={t('admin.description')} />

@@ -12,6 +12,8 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
+
 interface RouteProps {
   readonly params: Promise<{
     locale: string;
@@ -28,23 +30,25 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('services.form.editTitle'));
 }
 
-async function ServiceFormContent({ params, searchParams }: RouteProps) {
+async function EditServiceContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId, locationId, serviceId } = await params;
+  const [, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
+
   return (
     <ServiceFormAdministration
       locale={requireLocale(rawLocale)}
       websiteId={websiteId}
       locationId={locationId}
       serviceId={serviceId}
-      searchParams={await searchParams}
+      searchParams={query}
     />
   );
 }
 
-export default function ServiceFormPage(props: RouteProps) {
+export default function EditServicePage(props: RouteProps) {
   return (
     <Suspense fallback={<BookingFormPageSkeleton steps={0} />}>
-      <ServiceFormContent {...props} />
+      <EditServiceContent {...props} />
     </Suspense>
   );
 }

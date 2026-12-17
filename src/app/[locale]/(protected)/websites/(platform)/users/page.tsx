@@ -27,24 +27,22 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 }
 
 async function GlobalUsersContent({ params, searchParams }: RouteProps) {
-  const locale = requireLocale((await params).locale);
-
-  // Accounts live in the authentication store; the shared queries authorize the viewer and constrain every listed website.
-  if (!isAuthEnabled) {
-    notFound();
-  }
+  const [{ locale }, query] = await Promise.all([params, searchParams]);
 
   return (
     <UsersAdministration
-      locale={locale}
+      locale={requireLocale(locale)}
       pathname={websiteRoutes.platformUsers()}
       scope={{ kind: 'global', websiteUsersHref: websiteRoutes.users }}
-      searchParams={await searchParams}
+      searchParams={query}
     />
   );
 }
 
 export default function GlobalUsersPage(props: RouteProps) {
+  if (!isAuthEnabled) {
+    notFound();
+  }
   return (
     <Suspense fallback={<UsersPageSkeleton />}>
       <GlobalUsersContent {...props} />

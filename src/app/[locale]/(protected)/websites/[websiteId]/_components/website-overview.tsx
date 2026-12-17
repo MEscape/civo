@@ -23,7 +23,7 @@ import type { Locale } from '@i18n';
 import { orNull } from '@lib/errors/or-null';
 
 import { orFail } from '@/app/_lib/or-fail';
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 import { OverviewOnboarding } from './overview-onboarding';
 
@@ -32,8 +32,7 @@ interface OverviewProps {
   readonly locale: Locale;
 }
 
-/** The people tile: reads the member summary, which the auth module alone knows how to count. */
-async function People({ websiteId, locale }: OverviewProps) {
+async function MemberMetricTile({ websiteId, locale }: OverviewProps) {
   const summary = await orNull(getAuthQueries().getMemberSummary.execute());
   return summary === null ? null : (
     <MemberOverviewTile
@@ -44,7 +43,7 @@ async function People({ websiteId, locale }: OverviewProps) {
   );
 }
 
-async function Activity({
+async function ReleaseActivitySection({
   websiteId,
   locale,
   status,
@@ -62,15 +61,33 @@ async function Activity({
   );
 }
 
-/** Only cross-module composition stays in app; each capability owns its data, wording and presentation. */
+function buildMetricTiles(
+  access: Awaited<ReturnType<typeof requireWebsiteAccess>>,
+  props: OverviewProps,
+) {
+  const tiles = [
+    access.maySection('builder') && <PagesOverviewTile key="pages" {...props} />,
+    access.maySection('media') && <MediaOverviewTile key="media" {...props} />,
+    access.maySection('maps') && <MapsOverviewTile key="maps" {...props} />,
+    access.maySection('data') && <DataSourcesOverviewTile key="data" {...props} />,
+    access.maySection('bookings') && <BookingOverviewTile key="bookings" {...props} />,
+    access.maySection('legal') && <LegalOverviewTile key="legal" {...props} />,
+    access.maySection('users') && <MemberMetricTile key="people" {...props} />,
+  ];
+  return tiles.filter((tile) => tile !== false);
+}
+
+/** Composes cross-module overview tiles; each capability owns its own query and presentation. */
 export async function WebsiteOverview({ websiteId, locale }: OverviewProps) {
-  const access = await getWebsiteAccess();
+  const access = await requireWebsiteAccess(websiteId);
   if (!access.maySection('overview')) {
     const landing = access.sections(websiteId)[0];
     return landing === undefined ? notFound() : redirect({ href: landing.href, locale });
   }
+
   const status = access.may('release.read') ? await orFail(loadPublicationStatus(websiteId)) : null;
   const props = { websiteId, locale };
+
   return (
     <WebsiteOverviewScreen
       {...props}
@@ -90,41 +107,17 @@ export async function WebsiteOverview({ websiteId, locale }: OverviewProps) {
             </I18nProvider>
           ),
         onboarding: <OverviewOnboarding {...props} />,
-        metrics: [
-          {
-            visible: access.maySection('builder'),
-            tile: <PagesOverviewTile key="pages" {...props} />,
-          },
-          {
-            visible: access.maySection('media'),
-            tile: <MediaOverviewTile key="media" {...props} />,
-          },
-          {
-            visible: access.maySection('maps'),
-            tile: <MapsOverviewTile key="maps" {...props} />,
-          },
-          {
-            visible: access.maySection('data'),
-            tile: <DataSourcesOverviewTile key="data" {...props} />,
-          },
-          {
-            visible: access.maySection('bookings'),
-            tile: <BookingOverviewTile key="bookings" {...props} />,
-          },
-          {
-            visible: access.maySection('legal'),
-            tile: <LegalOverviewTile key="legal" {...props} />,
-          },
-          { visible: access.maySection('users'), tile: <People key="people" {...props} /> },
-        ]
-          .filter(({ visible }) => visible)
-          .map(({ tile }) => tile),
+        metrics: buildMetricTiles(access, props),
         activity: access.maySection('audit') ? (
           <AuditOverview {...props} auditHref={websiteRoutes.audit(websiteId)} />
         ) : null,
         releases:
           status === null ? null : (
-            <Activity {...props} status={status} linkToReleases={access.maySection('releases')} />
+            <ReleaseActivitySection
+              {...props}
+              status={status}
+              linkToReleases={access.maySection('releases')}
+            />
           ),
       }}
     />

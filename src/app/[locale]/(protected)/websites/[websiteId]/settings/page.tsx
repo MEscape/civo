@@ -15,7 +15,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
@@ -32,11 +32,12 @@ async function SettingsContent({ params }: RouteProps) {
   const locale = requireLocale(rawLocale);
   const [t, access] = await Promise.all([
     getTranslations({ locale, namespace: 'website' }),
-    getWebsiteAccess(),
+    requireWebsiteAccess(websiteId),
   ]);
-  if (!access.may('website.update') && !access.may('theme.update')) {
+  if (!access.maySection('settings')) {
     notFound();
   }
+
   return (
     <AdminPage>
       <AdminPageHeader

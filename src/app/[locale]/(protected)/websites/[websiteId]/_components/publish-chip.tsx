@@ -9,10 +9,9 @@ import { orNull } from '@lib/errors/or-null';
 import { getWebsiteAccess } from '@/app/_lib/website-access';
 
 /**
- * Whether what the editor shows is what visitors see, on every page of the website. It streams
- * in beside the sections, so it never holds a page back, and it shares the page's own read of the
- * same status within a request. Whoever may not read releases, or when the status cannot be
- * read, sees nothing.
+ * Streams live publication state beside the section tabs without blocking the page,
+ * sharing the request-cached publication status read. Renders nothing when the actor
+ * lacks access to this tenant or `release.read`, or when the status cannot be read.
  */
 export async function PublishChip({
   params,
@@ -25,9 +24,13 @@ export async function PublishChip({
   if (access.tenantId !== websiteId || !access.may('release.read')) {
     return null;
   }
-  const status = await orNull(loadPublicationStatus(websiteId));
 
-  return status === null ? null : (
+  const status = await orNull(loadPublicationStatus(websiteId));
+  if (status === null) {
+    return null;
+  }
+
+  return (
     <I18nProvider locale={locale} namespaces={['release']}>
       <PublishStatus
         locale={locale}

@@ -14,7 +14,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string; sourceId: string }>;
@@ -27,26 +27,27 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('sourceForm.editTitle'));
 }
 
-async function FormContent({ params, searchParams }: RouteProps) {
+async function EditDataSourceContent({ params, searchParams }: RouteProps) {
   const { locale, websiteId, sourceId } = await params;
-  const access = await getWebsiteAccess();
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
   if (!access.may('datasource.update')) {
     notFound();
   }
+
   return (
     <DataSourceFormAdministration
       locale={requireLocale(locale)}
       websiteId={websiteId}
       sourceId={sourceId}
-      step={(await searchParams)['step']}
+      step={query['step']}
     />
   );
 }
 
-export default function FormPage(props: RouteProps) {
+export default function EditDataSourcePage(props: RouteProps) {
   return (
     <Suspense fallback={<DataSourceFormSkeleton />}>
-      <FormContent {...props} />
+      <EditDataSourceContent {...props} />
     </Suspense>
   );
 }

@@ -25,9 +25,9 @@ export const toPublishedPath = (segments: readonly string[] | undefined): string
   (segments ?? []).join('/');
 
 /**
- * One published page or statutory legal disclosure: slug → website → LIVE release.
+ * Resolves one published page or statutory legal disclosure: slug -> website -> LIVE release.
  * Statutory legal subpaths resolve from the release's frozen `SnapshotLegal` before custom
- * builder pages so draft/manual pages never shadow frozen statutory disclosures.
+ * builder pages so draft or manual pages never shadow frozen statutory disclosures.
  */
 export const loadPublishedPage = cache(async (siteSlug: string, path: string) => {
   await connection();
@@ -46,7 +46,7 @@ export const loadPublishedPage = cache(async (siteSlug: string, path: string) =>
   }
 
   // The builder is the only module that knows what a valid tree is. A snapshot it
-  // cannot read is a fault of ours (corrupted storage), never of the visitor.
+  // cannot read is an internal storage fault, never a visitor error.
   const config = await orFail(restoreStoredPageConfig(page.config));
   return { kind: 'page' as const, snapshot, page, config, legal };
 });
@@ -58,9 +58,8 @@ export const loadPublishedLegalDocument = cache(
 );
 
 /**
- * A link from a booking e-mail names the website, not a page: the editor put
- * the booking wherever they liked. This page, or the one that holds the
- * booking, answers it; the booking then opens on its own (`manage`).
+ * A link from a booking e-mail names the website, not a specific page. Redirects to the
+ * page hosting the booking component when it differs from the current path.
  */
 export function redirectToBooking(
   snapshot: Awaited<ReturnType<typeof loadPublishedPage>>['snapshot'],

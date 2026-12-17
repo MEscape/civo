@@ -49,10 +49,11 @@ describe('sign in route', () => {
     expect(() => SignInPage({ params, searchParams: Promise.resolve({}) })).toThrow('not-found');
   });
 
-  it('builds metadata for the request locale', async () => {
+  it('builds private metadata for the request locale', async () => {
     expect(await generateMetadata({ params, searchParams: Promise.resolve({}) })).toMatchObject({
       title: expect.any(String),
-      alternates: { canonical: expect.stringContaining('/de/sign-in') },
+      description: expect.any(String),
+      robots: { index: false, follow: false },
     });
   });
 });

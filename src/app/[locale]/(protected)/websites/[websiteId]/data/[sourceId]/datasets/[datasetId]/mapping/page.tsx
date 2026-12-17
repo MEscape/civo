@@ -14,7 +14,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{
@@ -32,27 +32,28 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('mapping.title'));
 }
 
-async function FormContent({ params, searchParams }: RouteProps) {
+async function DatasetMappingContent({ params, searchParams }: RouteProps) {
   const { locale, websiteId, sourceId, datasetId } = await params;
-  const access = await getWebsiteAccess();
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
   if (!access.may('dataset.map')) {
     notFound();
   }
+
   return (
     <DatasetMappingAdministration
       locale={requireLocale(locale)}
       websiteId={websiteId}
       sourceId={sourceId}
       datasetId={datasetId}
-      step={(await searchParams)['step']}
+      step={query['step']}
     />
   );
 }
 
-export default function FormPage(props: RouteProps) {
+export default function DatasetMappingPage(props: RouteProps) {
   return (
     <Suspense fallback={<DataSourceFormSkeleton steps={2} />}>
-      <FormContent {...props} />
+      <DatasetMappingContent {...props} />
     </Suspense>
   );
 }

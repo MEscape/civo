@@ -14,10 +14,13 @@ vi.mock('next/navigation', async (importOriginal) => ({
     throw new Error('not-found');
   },
 }));
+const mockSettingsAccess = () => ({
+  may: (permission: string) => (permission === 'website.update' ? state.general : state.theme),
+  maySection: () => state.general || state.theme,
+});
 vi.mock('@/app/_lib/website-access', () => ({
-  getWebsiteAccess: async () => ({
-    may: (permission: string) => (permission === 'website.update' ? state.general : state.theme),
-  }),
+  getWebsiteAccess: async () => mockSettingsAccess(),
+  requireWebsiteAccess: async () => mockSettingsAccess(),
 }));
 vi.mock('@modules/website', () => ({
   WebsiteSettings: ({

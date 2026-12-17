@@ -15,7 +15,7 @@ import { getTranslations } from '@i18n/server';
 import { buildPrivateMetadata } from '@lib/seo';
 
 import { auditSubjectResolver } from '@/app/_lib/audit-subjects';
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
@@ -31,9 +31,10 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 async function AuditContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId } = await params;
   const locale = requireLocale(rawLocale);
-  const [t, access] = await Promise.all([
+  const [t, access, query] = await Promise.all([
     getTranslations({ locale, namespace: 'audit' }),
-    getWebsiteAccess(),
+    requireWebsiteAccess(websiteId),
+    searchParams,
   ]);
 
   return (
@@ -43,7 +44,7 @@ async function AuditContent({ params, searchParams }: RouteProps) {
         locale={locale}
         pathname={websiteRoutes.audit(websiteId)}
         scope={{ kind: 'website', websiteId }}
-        searchParams={await searchParams}
+        searchParams={query}
         resolveSubjects={auditSubjectResolver(websiteId, access)}
       />
     </AdminPage>

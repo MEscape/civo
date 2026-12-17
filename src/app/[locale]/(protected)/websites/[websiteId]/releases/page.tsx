@@ -13,7 +13,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
@@ -29,9 +29,10 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 async function ReleasesContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId } = await params;
   const locale = requireLocale(rawLocale);
-  const [t, access] = await Promise.all([
+  const [t, access, query] = await Promise.all([
     getTranslations({ locale, namespace: 'release' }),
-    getWebsiteAccess(),
+    requireWebsiteAccess(websiteId),
+    searchParams,
   ]);
 
   return (
@@ -43,7 +44,7 @@ async function ReleasesContent({ params, searchParams }: RouteProps) {
       <ReleaseAdministration
         locale={locale}
         websiteId={websiteId}
-        searchParams={await searchParams}
+        searchParams={query}
         mayRollback={access.may('release.rollback')}
         mayRun={access.may('release.publish')}
         mayEditPages={access.maySection('builder')}

@@ -41,9 +41,9 @@ describe('global users route', () => {
     expect(screen.getByText('/websites/users global /websites/site-1/users')).toBeInTheDocument();
   });
 
-  it('hides account administration while auth is disabled', async () => {
+  it('hides account administration while auth is disabled', () => {
     state.enabled = false;
-    await expect(resolveServerComponents(UsersPage(props))).rejects.toThrow('not-found');
+    expect(() => UsersPage(props)).toThrow('not-found');
   });
 
   it('keeps user administration metadata private', async () => {

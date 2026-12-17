@@ -1,20 +1,33 @@
 import { Suspense } from 'react';
 
+import type { Metadata } from 'next';
+
 import { BookingWorkspaces, loadBookingWorkspaces } from '@modules/booking';
 
 import { BookingCardsSkeleton } from '@components/skeletons/booking-page-skeleton';
 
 import { requireLocale } from '@i18n';
 
-export const metadata = { robots: { index: false, follow: false } };
+import { getTranslations } from '@i18n/server';
+
+import { buildPrivateMetadata } from '@lib/seo';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string }>;
 }
 
-async function WorkspacesContent({ params }: RouteProps) {
-  const { locale } = await params;
-  const { websites, isTruncated } = await loadBookingWorkspaces();
+export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
+  const locale = requireLocale((await params).locale);
+  const t = await getTranslations({ locale, namespace: 'booking' });
+  return buildPrivateMetadata(t('bookings.title'));
+}
+
+async function BookingWorkspacesContent({ params }: RouteProps) {
+  const [{ locale }, { websites, isTruncated }] = await Promise.all([
+    params,
+    loadBookingWorkspaces(),
+  ]);
+
   return (
     <BookingWorkspaces
       locale={requireLocale(locale)}
@@ -27,7 +40,7 @@ async function WorkspacesContent({ params }: RouteProps) {
 export default function BookingWorkspacesPage(props: RouteProps) {
   return (
     <Suspense fallback={<BookingCardsSkeleton />}>
-      <WorkspacesContent {...props} />
+      <BookingWorkspacesContent {...props} />
     </Suspense>
   );
 }

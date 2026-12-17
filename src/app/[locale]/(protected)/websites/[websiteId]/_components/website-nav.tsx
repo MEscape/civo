@@ -1,7 +1,5 @@
-import { notFound } from 'next/navigation';
-
 import { getAuthQueries } from '@modules/auth';
-import { getWebsiteQueries, WebsiteSwitcher } from '@modules/website';
+import { loadWebsite, WebsiteSwitcher } from '@modules/website';
 
 import { AppNav } from '@components/layout/app-nav';
 import { I18nProvider } from '@components/providers/i18n-provider';
@@ -11,12 +9,12 @@ import { requireLocale } from '@i18n';
 import { getTranslations } from '@i18n/server';
 
 import { orFail } from '@/app/_lib/or-fail';
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 /**
- * The website's name and the way between its sections, as one line. A reader who may not open
- * the website gets no name (the page itself answers with not found), and a section appears only
- * for people who may use it.
+ * Displays the active website switcher and section tabs. Sections are shown only
+ * when the actor holds permission to use them, and tenant scope is enforced before
+ * rendering navigation.
  */
 export async function WebsiteNav({
   params,
@@ -25,18 +23,12 @@ export async function WebsiteNav({
 }) {
   const { locale: rawLocale, websiteId } = await params;
   const locale = requireLocale(rawLocale);
-  const [t, website, access] = await Promise.all([
+  const [t, access, website, switchable] = await Promise.all([
     getTranslations({ locale, namespace: 'website' }),
-    orFail(getWebsiteQueries().getWebsiteById.execute(websiteId)),
-    getWebsiteAccess(),
+    requireWebsiteAccess(websiteId),
+    orFail(loadWebsite(websiteId)),
+    orFail(getAuthQueries().listAccessibleWebsites.execute('website.read')),
   ]);
-
-  // A tenant is its website: whoever is not working in this one has nothing here.
-  if (access.tenantId !== websiteId) {
-    notFound();
-  }
-
-  const switchable = await orFail(getAuthQueries().listAccessibleWebsites.execute('website.read'));
 
   return (
     <>
@@ -54,14 +46,12 @@ export async function WebsiteNav({
         label={t('nav.label')}
         compactLabel={t('nav.sections')}
         moreLabel={t('nav.more')}
-        links={[
-          ...access.sections(websiteId).map(({ key, href, label, isAdministration }) => ({
-            href,
-            label: t(label),
-            isExact: key === 'overview',
-            ...(isAdministration ? { group: t('nav.administration') } : {}),
-          })),
-        ]}
+        links={access.sections(websiteId).map(({ key, href, label, isAdministration }) => ({
+          href,
+          label: t(label),
+          isExact: key === 'overview',
+          ...(isAdministration ? { group: t('nav.administration') } : {}),
+        }))}
       />
     </>
   );

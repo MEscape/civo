@@ -31,12 +31,14 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 
 async function WebsitesContent({ params, searchParams }: RouteProps) {
   const locale = requireLocale((await params).locale);
-  const [t, access, bookings] = await Promise.all([
+  const [t, access, bookings, query] = await Promise.all([
     getTranslations({ locale, namespace: 'website' }),
     getWebsiteAccess(),
     loadWebsiteListLinks(locale),
+    searchParams,
   ]);
-  // Nothing to open here, only bookings (an employee): the list would be empty, so go where the work is.
+
+  // Nothing to open here, only bookings (an employee): redirect directly where the work is.
   if (bookings.landing !== undefined) {
     return redirect({ href: bookings.landing, locale });
   }
@@ -58,7 +60,7 @@ async function WebsitesContent({ params, searchParams }: RouteProps) {
       <WebsitesAdministration
         locale={locale}
         pathname={websiteRoutes.list()}
-        searchParams={await searchParams}
+        searchParams={query}
         canCreate={canCreate}
         alsoOpen={bookings.alsoOpen}
         elsewhere={bookings.elsewhere}

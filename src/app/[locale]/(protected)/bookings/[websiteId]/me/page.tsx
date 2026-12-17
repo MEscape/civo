@@ -12,11 +12,10 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
@@ -27,7 +26,8 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 
 async function EmployeeStartContent({ params }: RouteProps) {
   const { locale: rawLocale, websiteId } = await params;
-  const access = await getWebsiteAccess();
+  const access = await requireWebsiteAccess(websiteId);
+
   return (
     <EmployeeStartAdministration
       locale={requireLocale(rawLocale)}

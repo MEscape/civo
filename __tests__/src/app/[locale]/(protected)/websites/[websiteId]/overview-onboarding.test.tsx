@@ -14,11 +14,13 @@ const mocks = vi.hoisted(() => ({
   listSavedMaps: vi.fn(),
 }));
 
+const mockAccess = () => ({
+  may: (permission: string) => mocks.heldPermissions.has(permission),
+  maySection: (section: string) => mocks.heldSections.has(section),
+});
 vi.mock('@/app/_lib/website-access', () => ({
-  getWebsiteAccess: async () => ({
-    may: (permission: string) => mocks.heldPermissions.has(permission),
-    maySection: (section: string) => mocks.heldSections.has(section),
-  }),
+  getWebsiteAccess: async () => mockAccess(),
+  requireWebsiteAccess: async () => mockAccess(),
 }));
 
 vi.mock('@modules/release', () => ({

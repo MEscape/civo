@@ -26,26 +26,26 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('users.invite.title'));
 }
 
-async function InviteContent({ params, searchParams }: RouteProps) {
-  const locale = requireLocale((await params).locale);
-  // The module reads the websites the viewer manages and answers "not found" to anyone who manages none.
-  if (!isAuthEnabled) {
-    notFound();
-  }
+async function GlobalInviteContent({ params, searchParams }: RouteProps) {
+  const [{ locale }, query] = await Promise.all([params, searchParams]);
+
   return (
     <InviteUserAdministration
-      locale={locale}
+      locale={requireLocale(locale)}
       scope={{ kind: 'global' }}
       listHref={websiteRoutes.platformUsers()}
-      searchParams={await searchParams}
+      searchParams={query}
     />
   );
 }
 
 export default function GlobalInvitePage(props: RouteProps) {
+  if (!isAuthEnabled) {
+    notFound();
+  }
   return (
     <Suspense fallback={<InviteUserPageSkeleton />}>
-      <InviteContent {...props} />
+      <GlobalInviteContent {...props} />
     </Suspense>
   );
 }

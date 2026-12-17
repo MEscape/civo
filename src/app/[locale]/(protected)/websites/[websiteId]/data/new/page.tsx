@@ -14,7 +14,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
@@ -27,25 +27,26 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('panel.createTitle'));
 }
 
-async function FormContent({ params, searchParams }: RouteProps) {
+async function CreateDataSourceContent({ params, searchParams }: RouteProps) {
   const { locale, websiteId } = await params;
-  const access = await getWebsiteAccess();
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
   if (!access.may('datasource.create')) {
     notFound();
   }
+
   return (
     <DataSourceFormAdministration
       locale={requireLocale(locale)}
       websiteId={websiteId}
-      step={(await searchParams)['step']}
+      step={query['step']}
     />
   );
 }
 
-export default function FormPage(props: RouteProps) {
+export default function CreateDataSourcePage(props: RouteProps) {
   return (
     <Suspense fallback={<DataSourceFormSkeleton />}>
-      <FormContent {...props} />
+      <CreateDataSourceContent {...props} />
     </Suspense>
   );
 }

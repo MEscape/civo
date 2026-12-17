@@ -17,7 +17,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string; releaseId: string }>;
@@ -31,9 +31,9 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 }
 
 /**
- * A frozen page drawn as the public site draws it, or nothing when its stored form cannot be read.
- * The builder, the component platform and the website each know a part of this; the release
- * module does not, so the application hands it in.
+ * Renders a frozen snapshot page identically to the public site, or returns null
+ * if its stored configuration cannot be parsed. Wired here so `@modules/release`
+ * stays decoupled from builder, component-platform, map, and website rendering.
  */
 function renderFrozenPage(page: PublishedPageView, snapshot: PublishedSnapshotView) {
   const restored = restoreStoredPageConfig(page.config);
@@ -53,14 +53,14 @@ function renderFrozenPage(page: PublishedPageView, snapshot: PublishedSnapshotVi
 
 async function ReleasePreviewContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId, releaseId } = await params;
-  const access = await getWebsiteAccess();
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
 
   return (
     <ReleasePreview
       locale={requireLocale(rawLocale)}
       websiteId={websiteId}
       releaseId={releaseId}
-      searchParams={await searchParams}
+      searchParams={query}
       mayRollback={access.may('release.rollback')}
       renderPage={renderFrozenPage}
     />

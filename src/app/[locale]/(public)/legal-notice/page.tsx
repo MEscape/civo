@@ -4,7 +4,7 @@ import { requireLocale } from '@i18n';
 
 import { buildLocalizedMetadata } from '@lib/seo';
 
-import { getPlatformLegalSummary, PlatformLegalPage } from '@/app/_lib/legal-page-frame';
+import { loadPlatformLegalDocument, PlatformLegalPage } from '@/app/_components/legal-page-frame';
 
 export const instant = false;
 
@@ -14,8 +14,13 @@ interface LegalRouteProps {
 
 export async function generateMetadata({ params }: LegalRouteProps): Promise<Metadata> {
   const locale = requireLocale((await params).locale);
-  const { title, description } = await getPlatformLegalSummary(locale, 'legal-notice');
-  return buildLocalizedMetadata({ locale, pathname: '/legal-notice', title, description });
+  const { document } = await loadPlatformLegalDocument(locale, 'legal-notice');
+  return buildLocalizedMetadata({
+    locale,
+    pathname: '/legal-notice',
+    title: document.title,
+    description: document.summary,
+  });
 }
 
 export default async function LegalNoticePage({ params }: LegalRouteProps) {

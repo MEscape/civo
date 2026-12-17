@@ -11,7 +11,6 @@ const LEGAL_PUBLIC_ROUTES = [
   'legal-notice',
   'accessibility',
   'cookie-policy',
-  'cookies',
   'terms',
 ] as const;
 const RENDERER = join(

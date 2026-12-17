@@ -19,11 +19,13 @@ vi.mock('next/navigation', async (importOriginal) => ({
   },
 }));
 
+const mockLegalAccess = () => ({
+  may: (permission: string) =>
+    permission === 'website.update' ? accessState.update : accessState.read,
+});
 vi.mock('@/app/_lib/website-access', () => ({
-  getWebsiteAccess: async () => ({
-    may: (permission: string) =>
-      permission === 'website.update' ? accessState.update : accessState.read,
-  }),
+  getWebsiteAccess: async () => mockLegalAccess(),
+  requireWebsiteAccess: async () => mockLegalAccess(),
 }));
 
 vi.mock('@modules/website', () => ({

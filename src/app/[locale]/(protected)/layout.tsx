@@ -40,19 +40,13 @@ async function SignedInGate() {
 }
 
 /**
- * The admin area's frame: the brand, which leads back to the website list, and the authenticated account menu.
- * Nothing else lives here: each area has its own bar below (a website, the booking workspace), and the
- * way between them is in those bars.
+ * The admin area's frame: the brand linking back to the website list and the authenticated
+ * account menu. Area-specific navigation lives in each area's own section bar below.
  */
-async function ProtectedHeader({ locale }: { readonly locale: Locale }) {
-  const app = await getTranslations({ locale, namespace: 'app' });
-
+function ProtectedHeader({ locale, byline }: { readonly locale: Locale; readonly byline: string }) {
   return (
     <AppHeader className="justify-between gap-4">
-      <AppBrand
-        href={websiteRoutes.list()}
-        byline={app('brand.byline', { company: APP_IDENTITY.company })}
-      />
+      <AppBrand href={websiteRoutes.list()} byline={byline} />
       {isAuthEnabled && (
         <Suspense fallback={<Skeleton className="size-9 rounded-full" />}>
           <AccountNavigation locale={locale} />
@@ -71,13 +65,16 @@ export default async function ProtectedLayout({
 }) {
   // Segments prerender on their own, so the locale comes from the URL rather than the request.
   const locale = requireLocale((await params).locale);
-  const app = await getTranslations({ locale, namespace: 'app' });
+  const t = await getTranslations({ locale, namespace: 'app' });
 
   return (
     <PageShell>
-      <ProtectedHeader locale={locale} />
+      <ProtectedHeader
+        locale={locale}
+        byline={t('brand.byline', { company: APP_IDENTITY.company })}
+      />
       <main className="flex min-h-0 flex-1 flex-col">
-        <JavaScriptRequired message={app('javascriptRequired')} />
+        <JavaScriptRequired message={t('javascriptRequired')} />
         <Suspense fallback={null}>
           <SignedInGate />
         </Suspense>

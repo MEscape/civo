@@ -12,6 +12,8 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
+
 interface RouteProps {
   readonly params: Promise<{
     locale: string;
@@ -19,7 +21,6 @@ interface RouteProps {
     locationId: string;
     employeeId: string;
   }>;
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
@@ -30,6 +31,8 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 
 async function TeamMemberContent({ params }: RouteProps) {
   const { locale: rawLocale, websiteId, locationId, employeeId } = await params;
+  await requireWebsiteAccess(websiteId);
+
   return (
     <TeamMemberAdministration
       locale={requireLocale(rawLocale)}

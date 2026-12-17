@@ -14,7 +14,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 import { dataSourceScreen } from '../data-source-screen';
 
@@ -28,13 +28,14 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('sourceDetail.metaTitle'));
 }
 
-async function DataSourceContent({ params }: RouteProps) {
+async function DataSourceDetailContent({ params }: RouteProps) {
   const { locale, websiteId, sourceId } = await params;
-  const access = await getWebsiteAccess();
+  const access = await requireWebsiteAccess(websiteId);
   if (!access.maySection('data')) {
     notFound();
   }
   const { capabilities, readers, deleteData } = dataSourceScreen(access);
+
   return (
     <DataSourceDetailAdministration
       locale={requireLocale(locale)}
@@ -47,10 +48,10 @@ async function DataSourceContent({ params }: RouteProps) {
   );
 }
 
-export default function DataSourcePage(props: RouteProps) {
+export default function DataSourceDetailPage(props: RouteProps) {
   return (
     <Suspense fallback={<DataSourceDetailSkeleton />}>
-      <DataSourceContent {...props} />
+      <DataSourceDetailContent {...props} />
     </Suspense>
   );
 }

@@ -26,9 +26,11 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 }
 
 async function PlatformAuditContent({ params, searchParams }: RouteProps) {
-  const { locale: rawLocale } = await params;
-  const locale = requireLocale(rawLocale);
-  const t = await getTranslations({ locale, namespace: 'audit' });
+  const locale = requireLocale((await params).locale);
+  const [t, query] = await Promise.all([
+    getTranslations({ locale, namespace: 'audit' }),
+    searchParams,
+  ]);
 
   return (
     <AdminPage>
@@ -37,7 +39,7 @@ async function PlatformAuditContent({ params, searchParams }: RouteProps) {
         locale={locale}
         pathname={websiteRoutes.platformAudit()}
         scope={{ kind: 'global', websiteAuditHref: websiteRoutes.audit }}
-        searchParams={await searchParams}
+        searchParams={query}
       />
     </AdminPage>
   );

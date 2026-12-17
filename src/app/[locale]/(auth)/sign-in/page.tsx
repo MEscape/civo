@@ -12,7 +12,7 @@ import { requireLocale } from '@i18n';
 
 import { getTranslations } from '@i18n/server';
 
-import { buildLocalizedMetadata } from '@lib/seo';
+import { buildPrivateMetadata } from '@lib/seo';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string }>;
@@ -23,13 +23,8 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   const locale = requireLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'auth' });
   return {
-    ...buildLocalizedMetadata({
-      locale,
-      pathname: '/sign-in',
-      title: t('signIn.metadata.title'),
-      description: t('signIn.metadata.description'),
-    }),
-    robots: { index: false, follow: false },
+    ...buildPrivateMetadata(t('signIn.metadata.title')),
+    description: t('signIn.metadata.description'),
   };
 }
 

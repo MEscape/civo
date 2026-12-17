@@ -20,15 +20,15 @@
  */
 :root {
   /*
-     * Brand colors, as the platform default theme. A website's ThemeProvider
-     * overrides all nine, so nothing here is fixed. For each color:
-     *   X            fills, borders, backgrounds
-     *   X-foreground text ON the fill (white or black, whichever is legible)
-     *   X-copy       the color used AS text or an icon on the page, darkened
-     *                to meet 4.5:1 where the raw color would not
-     * These literals are what themeToCssVariables(defaultTheme) emits, so
-     * chrome outside any ThemeProvider matches; a test enforces it.
-     */
+   * Brand colors, as the platform default theme. A website's ThemeProvider
+   * overrides all nine, so nothing here is fixed. For each color:
+   *   X            fills, borders, backgrounds
+   *   X-foreground text ON the fill (white or black, whichever is legible)
+   *   X-copy       the color used AS text or an icon on the page, darkened
+   *                to meet 4.5:1 where the raw color would not
+   * These literals are what themeToCssVariables(defaultTheme) emits, so
+   * chrome outside any ThemeProvider matches; a test enforces it.
+   */
   --civo-color-primary: #1f3a34;
   --civo-color-primary-foreground: #ffffff;
   --civo-color-primary-copy: #1f3a34;
@@ -45,16 +45,16 @@
   --civo-color-text-muted: #5b564c;
   --civo-color-border: #e4e0d5;
   /* Boundary of interactive controls (inputs, toggles). WCAG 1.4.11 needs
-       3:1 against adjacent colors; --civo-color-border is decorative only. */
+     3:1 against adjacent colors; --civo-color-border is decorative only. */
   --civo-color-border-strong: #857f72;
 
   /*
-     * Semantic status tokens. Deliberately STATIC (never set by a website
-     * theme): a municipality's brand color must not be able to redefine
-     * what "danger" or "success" looks like. Each status has a solid
-     * (text/icon), a subtle (background) and a border value; solid meets
-     * WCAG AA (4.5:1) on surface, subtle and page background.
-     */
+   * Semantic status tokens. Deliberately STATIC (never set by a website
+   * theme): a municipality's brand color must not be able to redefine
+   * what "danger" or "success" looks like. Each status has a solid
+   * (text/icon), a subtle (background) and a border value; solid meets
+   * WCAG AA (4.5:1) on surface, subtle and page background.
+   */
   --civo-color-success: #1a6b3c;
   --civo-color-success-subtle: #e8f4ec;
   --civo-color-success-border: #a8d5b8;
@@ -85,8 +85,8 @@
   --civo-ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   /* Height of the internal app header, and of the bar under it that names a
-       website and holds its sections. The builder sizes itself to the space
-       below both via `h-website-body`. */
+     website and holds its sections. The builder sizes itself to the space
+     below both via `h-website-body`. */
   --civo-app-header-height: 3.5rem;
   --civo-website-bar-height: 2.75rem;
 
@@ -182,11 +182,11 @@
   --color-accent-copy: var(--civo-color-accent-copy);
 
   /* Naming rule: a token name says what the color is FOR. Text colors
-       are named for text (`text-copy`, `text-copy-muted`), surfaces for
-       surfaces (`bg-surface`, `bg-canvas`). Never reuse shadcn's names
-       (muted, destructive, input, ring) for a different role: shadcn's
-       `bg-muted` is a surface, so a text color called `muted` would paint
-       a dark background wherever a shadcn snippet is pasted in. */
+     are named for text (`text-copy`, `text-copy-muted`), surfaces for
+     surfaces (`bg-surface`, `bg-canvas`). Never reuse shadcn's names
+     (muted, destructive, input, ring) for a different role: shadcn's
+     `bg-muted` is a surface, so a text color called `muted` would paint
+     a dark background wherever a shadcn snippet is pasted in. */
   --color-canvas: var(--civo-color-background);
   --color-surface: var(--civo-color-surface);
   --color-copy: var(--civo-color-text);
@@ -274,31 +274,39 @@
 }
 
 /*
- * German municipal vocabulary has very long compounds ("Bürgerbeteiligungs-
- * verfahrensordnung"). Without a wrapping rule one such word in a heading
- * pushed a 320px phone's page 159px wider than the screen. `anywhere` (unlike
- * `break-word`) also counts the break opportunities when a flex or grid item
- * computes its minimum width, so a heading can no longer force its container
- * wider. `hyphens: auto` breaks at proper syllables where the browser has a
- * dictionary (needs lang="de" on <html>). In @layer base so any utility can
- * still override it.
+ * Base element defaults live inside `@layer base` so Tailwind v4 utility classes
+ * (`focus-visible:outline-none`, `font-body`, `bg-*`, `cursor-*`) can override them
+ * predictably without specificity wars.
  */
 @layer base {
+  body {
+    background: var(--civo-color-background);
+    color: var(--civo-color-text);
+    font-family: var(--civo-font-body);
+  }
+
+  /*
+   * German municipal vocabulary has very long compounds ("Bürgerbeteiligungs-
+   * verfahrensordnung"). Without a wrapping rule one such word in a heading
+   * pushed a 320px phone's page 159px wider than the screen. `anywhere` (unlike
+   * `break-word`) also counts the break opportunities when a flex or grid item
+   * computes its minimum width, so a heading can no longer force its container
+   * wider. `hyphens: auto` breaks at proper syllables where the browser has a
+   * dictionary (needs lang="de" on <html>).
+   */
   h1,
   h2,
   h3,
   h4 {
+    font-family: var(--civo-font-heading);
     overflow-wrap: anywhere;
     hyphens: auto;
   }
-}
 
-/*
- * Tailwind's preflight leaves every control with the arrow cursor. Anything the
- * visitor can press says so with the pointer, unless it is disabled; a utility
- * can still override it.
- */
-@layer base {
+  /*
+   * Tailwind's preflight leaves every control with the arrow cursor. Anything the
+   * visitor can press says so with the pointer, unless it is disabled.
+   */
   button:not(:disabled),
   summary,
   select:not(:disabled),
@@ -310,38 +318,23 @@
   [role='switch']:not([aria-disabled='true']) {
     cursor: pointer;
   }
-}
 
-/*
- * Edge draws its own "show password" eye in every password input. The platform's
- * password field has one that also warns about Caps Lock, so a second would only
- * crowd the field.
- */
-@layer base {
+  /*
+   * Edge draws its own "show password" eye in every password input. The platform's
+   * password field has one that also warns about Caps Lock, so a second would only
+   * crowd the field.
+   */
   input::-ms-reveal,
   input::-ms-clear {
     display: none;
   }
-}
 
-body {
-  background: var(--civo-color-background);
-  color: var(--civo-color-text);
-  font-family: var(--civo-font-body);
-}
-
-h1,
-h2,
-h3,
-h4 {
-  font-family: var(--civo-font-heading);
-}
-
-/* Visible focus states everywhere — accessibility is not optional.
-   Dark bands set --civo-focus-ring to their foreground colour. */
-:focus-visible {
-  outline: 2px solid var(--civo-focus-ring, var(--civo-color-focus));
-  outline-offset: 2px;
+  /* Visible focus states everywhere — accessibility is not optional.
+     Dark bands set --civo-focus-ring to their foreground colour. */
+  :focus-visible {
+    outline: 2px solid var(--civo-focus-ring, var(--civo-color-focus));
+    outline-offset: 2px;
+  }
 }
 
 @keyframes accordion-down {

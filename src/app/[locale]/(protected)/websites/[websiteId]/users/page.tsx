@@ -15,6 +15,8 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
+
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -26,29 +28,27 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('users.metadata.title'));
 }
 
-async function UsersContent({ params, searchParams }: RouteProps) {
+async function WebsiteUsersContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId } = await params;
-  const locale = requireLocale(rawLocale);
-
-  // Users live in the authentication store, which only exists while sign-in does.
-  if (!isAuthEnabled) {
-    notFound();
-  }
+  const [, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
 
   return (
     <UsersAdministration
-      locale={locale}
+      locale={requireLocale(rawLocale)}
       pathname={websiteRoutes.users(websiteId)}
       scope={{ kind: 'website', websiteId, globalUsersHref: websiteRoutes.platformUsers() }}
-      searchParams={await searchParams}
+      searchParams={query}
     />
   );
 }
 
-export default function UsersPage(props: RouteProps) {
+export default function WebsiteUsersPage(props: RouteProps) {
+  if (!isAuthEnabled) {
+    notFound();
+  }
   return (
     <Suspense fallback={<UsersPageSkeleton />}>
-      <UsersContent {...props} />
+      <WebsiteUsersContent {...props} />
     </Suspense>
   );
 }

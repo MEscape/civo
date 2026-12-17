@@ -12,7 +12,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
@@ -25,23 +25,24 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('bookings.title'));
 }
 
-async function BookingsContent({ params, searchParams }: RouteProps) {
+async function BookingsListContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId } = await params;
-  const access = await getWebsiteAccess();
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
+
   return (
     <BookingsAdministration
       locale={requireLocale(rawLocale)}
       websiteId={websiteId}
-      searchParams={await searchParams}
+      searchParams={query}
       may={access.may}
     />
   );
 }
 
-export default function BookingsPage(props: RouteProps) {
+export default function BookingsListPage(props: RouteProps) {
   return (
     <Suspense fallback={<BookingPageSkeleton />}>
-      <BookingsContent {...props} />
+      <BookingsListContent {...props} />
     </Suspense>
   );
 }

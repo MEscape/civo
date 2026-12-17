@@ -12,7 +12,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 import { mediaScreen } from './media-screen';
 
@@ -29,8 +29,9 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 
 async function MediaContent({ params, searchParams }: RouteProps) {
   const { locale, websiteId } = await params;
-  const [access, query] = await Promise.all([getWebsiteAccess(), searchParams]);
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
   const { mayUpload, mayDelete, usage } = mediaScreen(access);
+
   return (
     <MediaAdministration
       locale={requireLocale(locale)}

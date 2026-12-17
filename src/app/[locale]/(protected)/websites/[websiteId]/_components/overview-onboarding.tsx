@@ -15,21 +15,23 @@ import type { Locale } from '@i18n';
 
 import { orNull } from '@lib/errors/or-null';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface OverviewOnboardingProps {
   readonly websiteId: string;
   readonly locale: Locale;
 }
 
-/** Where a step starts, or no link for an actor who may not take it there. */
 function startHref(isAllowed: boolean, href: string): string | null {
   return isAllowed ? href : null;
 }
 
-/** The first steps, ticked from what exists; each is offered only where the actor can take it. */
+/**
+ * Computes the onboarding checklist in dependency order (content, data, maps,
+ * bookings, legal compliance, publishing), offering only steps the actor can read.
+ */
 export async function OverviewOnboarding({ websiteId, locale }: OverviewOnboardingProps) {
-  const access = await getWebsiteAccess();
+  const access = await requireWebsiteAccess(websiteId);
   const [status, setup, sources, maps] = await Promise.all([
     access.may('release.read') ? orNull(loadPublicationStatus(websiteId)) : null,
     access.maySection('bookings')
@@ -45,61 +47,50 @@ export async function OverviewOnboarding({ websiteId, locale }: OverviewOnboardi
       : null,
   ]);
 
-  // In the order the work builds on itself: content, the data a map shows, the map, bookings, legal compliance, then publishing.
-  // Each "start" opens the create or setup screen itself, so the next thing to do is one click away.
-  const steps: OnboardingStep[] = [
-    ...(status === null
-      ? []
-      : [
-          {
-            id: 'page' as const,
-            isDone: status.draft.pageCount > 0,
-            href: startHref(access.may('page.create'), builderRoutes.create(websiteId)),
-          },
-        ]),
-    ...(sources === null
-      ? []
-      : [
-          {
-            id: 'dataSource' as const,
-            isDone: sources.total > 0,
-            href: startHref(access.may('datasource.create'), dataSourceRoutes.sourceNew(websiteId)),
-          },
-        ]),
-    ...(maps === null
-      ? []
-      : [
-          {
-            id: 'map' as const,
-            isDone: maps.total > 0,
-            // Saving a map needs page.update, so the create screen is only offered to whoever may save.
-            href: startHref(access.may('page.update'), mapRoutes.create(websiteId)),
-          },
-        ]),
-    ...(setup === null
-      ? []
-      : [
-          {
-            id: 'booking' as const,
-            isDone: isBookingSetupComplete(setup),
-            href: bookingRoutes.admin(websiteId),
-          },
-        ]),
-    ...(status === null
-      ? []
-      : [
-          {
-            id: 'legal' as const,
-            isDone: !status.draft.legalBlocked,
-            href: startHref(access.may('website.update'), legalRoutes.admin(websiteId)),
-          },
-          {
-            id: 'publish' as const,
-            isDone: status.live !== null,
-            href: startHref(access.maySection('releases'), releaseRoutes.releases(websiteId)),
-          },
-        ]),
-  ];
+  const steps: OnboardingStep[] = [];
+  if (status !== null) {
+    steps.push({
+      id: 'page',
+      isDone: status.draft.pageCount > 0,
+      href: startHref(access.may('page.create'), builderRoutes.create(websiteId)),
+    });
+  }
+  if (sources !== null) {
+    steps.push({
+      id: 'dataSource',
+      isDone: sources.total > 0,
+      href: startHref(access.may('datasource.create'), dataSourceRoutes.sourceNew(websiteId)),
+    });
+  }
+  if (maps !== null) {
+    steps.push({
+      id: 'map',
+      isDone: maps.total > 0,
+      // Saving a map requires `page.update`, so creation is offered only to actors who can save.
+      href: startHref(access.may('page.update'), mapRoutes.create(websiteId)),
+    });
+  }
+  if (setup !== null) {
+    steps.push({
+      id: 'booking',
+      isDone: isBookingSetupComplete(setup),
+      href: bookingRoutes.admin(websiteId),
+    });
+  }
+  if (status !== null) {
+    steps.push(
+      {
+        id: 'legal',
+        isDone: !status.draft.legalBlocked,
+        href: startHref(access.may('website.update'), legalRoutes.admin(websiteId)),
+      },
+      {
+        id: 'publish',
+        isDone: status.live !== null,
+        href: startHref(access.maySection('releases'), releaseRoutes.releases(websiteId)),
+      },
+    );
+  }
 
   return <OnboardingCard locale={locale} steps={steps} />;
 }

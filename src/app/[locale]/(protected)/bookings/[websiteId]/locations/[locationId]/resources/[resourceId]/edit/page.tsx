@@ -12,6 +12,8 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
+
 interface RouteProps {
   readonly params: Promise<{
     locale: string;
@@ -28,23 +30,25 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('resources.title'));
 }
 
-async function ResourceFormContent({ params, searchParams }: RouteProps) {
+async function EditResourceContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId, locationId, resourceId } = await params;
+  const [, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
+
   return (
     <ResourceFormAdministration
       locale={requireLocale(rawLocale)}
       websiteId={websiteId}
       locationId={locationId}
       resourceId={resourceId}
-      searchParams={await searchParams}
+      searchParams={query}
     />
   );
 }
 
-export default function ResourceFormPage(props: RouteProps) {
+export default function EditResourcePage(props: RouteProps) {
   return (
     <Suspense fallback={<BookingFormPageSkeleton steps={0} />}>
-      <ResourceFormContent {...props} />
+      <EditResourceContent {...props} />
     </Suspense>
   );
 }

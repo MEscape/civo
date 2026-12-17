@@ -11,30 +11,33 @@ import { BookingOverviewSkeleton } from '@components/skeletons/booking-screens-s
 
 import { redirect, requireLocale } from '@i18n';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { getTranslations } from '@i18n/server';
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+import { buildPrivateMetadata } from '@lib/seo';
+
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
 }
 
-/** The bookings section opens on the workspace overview for managers and on their own area for employees. */
+export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
+  const locale = requireLocale((await params).locale);
+  const t = await getTranslations({ locale, namespace: 'booking' });
+  return buildPrivateMetadata(t('bookings.title'));
+}
+
+/** Opens the workspace overview for managers and redirects employee-only actors to `/me`. */
 async function BookingsEntry({ params }: RouteProps) {
-  const { locale, websiteId } = await params;
-  const access = await getWebsiteAccess();
+  const { locale: rawLocale, websiteId } = await params;
+  const locale = requireLocale(rawLocale);
+  const access = await requireWebsiteAccess(websiteId);
+
   if (access.may('booking.read')) {
-    return (
-      <BookingOverviewAdministration
-        locale={requireLocale(locale)}
-        websiteId={websiteId}
-        may={access.may}
-      />
-    );
+    return <BookingOverviewAdministration locale={locale} websiteId={websiteId} may={access.may} />;
   }
-  // Someone who sees only their own bookings (an employee) has their own area and no other.
   if (access.may('booking.read.own')) {
-    return redirect({ href: bookingRoutes.me(websiteId), locale: requireLocale(locale) });
+    return redirect({ href: bookingRoutes.me(websiteId), locale });
   }
   notFound();
 }

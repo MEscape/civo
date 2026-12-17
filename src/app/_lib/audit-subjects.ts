@@ -18,11 +18,10 @@ import { releaseRoutes } from '@modules/release/client';
 import { orNull } from '@lib/errors/or-null';
 import { DEFAULT_PAGE_LIMITS } from '@lib/pagination';
 
-import type { getWebsiteAccess } from './website-access';
+import type { WebsiteAccess } from './website-access';
 
-type WebsiteAccess = Awaited<ReturnType<typeof getWebsiteAccess>>;
 type SubjectViews = Readonly<Record<string, AuditSubjectView>>;
-type Found = Partial<Record<AuditSubjectKind, SubjectViews>>;
+type FoundSubjects = Partial<Record<AuditSubjectKind, SubjectViews>>;
 
 interface NamedThing {
   readonly id: string;
@@ -34,14 +33,14 @@ interface Lookup {
   readonly ids: (kind: AuditSubjectKind) => readonly string[];
 }
 
-/** A thing without a name of its own (a booking, a release): found, shown by what it is and linked to its list. */
+/** A subject without its own display name (a booking, a release): linked to its list. */
 function unnamed(ids: readonly string[], href: string): SubjectViews {
   return Object.fromEntries(
     ids.map((id): [string, AuditSubjectView] => [id, { state: 'found', name: null, href }]),
   );
 }
 
-/** What one id turned out to be: named, gone (the list was read in full and lacks it), or found without a name. */
+/** Resolves one id into named, gone (only when the full set was read), or unnamed. */
 function viewOf(
   name: string | undefined,
   { isComplete, href }: { readonly isComplete: boolean; readonly href: string },
@@ -49,11 +48,11 @@ function viewOf(
   if (name !== undefined) {
     return { state: 'found', name, href };
   }
-  // A cut-off list proves nothing, so an id it lacks is shown without a name, not as gone.
+  // A truncated list proves nothing, so a missing id is shown unnamed rather than gone.
   return isComplete ? { state: 'gone' } : { state: 'found', name: null, href: null };
 }
 
-/** The ids of a kind named from what a lookup returned; nothing when the lookup was not made or failed. */
+/** Maps requested ids against resolved names; returns empty when the lookup was skipped or failed. */
 function named(
   ids: readonly string[],
   found: readonly NamedThing[] | null | undefined,
@@ -71,7 +70,7 @@ function named(
   );
 }
 
-async function pagesAndMaps({ websiteId, ids }: Lookup): Promise<Found> {
+async function resolvePagesAndMaps({ websiteId, ids }: Lookup): Promise<FoundSubjects> {
   const pageIds = ids('page');
   const mapIds = ids('map');
   const [pages, maps] = await Promise.all([
@@ -87,6 +86,7 @@ async function pagesAndMaps({ websiteId, ids }: Lookup): Promise<Found> {
           }),
         ),
   ]);
+
   return {
     page: named(
       pageIds,
@@ -100,16 +100,17 @@ async function pagesAndMaps({ websiteId, ids }: Lookup): Promise<Found> {
   };
 }
 
-async function sourcesAndDatasets({ websiteId, ids }: Lookup): Promise<Found> {
+async function resolveSourcesAndDatasets({ websiteId, ids }: Lookup): Promise<FoundSubjects> {
   const dataSourceIds = ids('dataSource');
   const datasetIds = ids('dataset');
   const data =
-    dataSourceIds.length + datasetIds.length === 0
+    dataSourceIds.length === 0 && datasetIds.length === 0
       ? null
       : await orNull(
           getDataSourceQueries().resolveDataNames.execute(websiteId, { dataSourceIds, datasetIds }),
         );
   const isComplete = data !== null && !data.isTruncated;
+
   return {
     dataSource: named(dataSourceIds, data?.dataSources, {
       isComplete,
@@ -122,12 +123,16 @@ async function sourcesAndDatasets({ websiteId, ids }: Lookup): Promise<Found> {
   };
 }
 
-async function bookingThings({ websiteId, ids }: Lookup): Promise<Found> {
-  const [locationIds, serviceIds, resourceIds] = [ids('location'), ids('service'), ids('resource')];
-  const names =
-    locationIds.length + serviceIds.length + resourceIds.length === 0
-      ? null
-      : await orNull(getBookingQueries().getBookingNames.execute({ websiteId }));
+async function resolveBookingSubjects({ websiteId, ids }: Lookup): Promise<FoundSubjects> {
+  const locationIds = ids('location');
+  const serviceIds = ids('service');
+  const resourceIds = ids('resource');
+  const hasNamedBookingRefs =
+    locationIds.length > 0 || serviceIds.length > 0 || resourceIds.length > 0;
+  const names = hasNamedBookingRefs
+    ? await orNull(getBookingQueries().getBookingNames.execute({ websiteId }))
+    : null;
+
   return {
     location: named(locationIds, names?.locations, {
       isComplete: true,
@@ -145,22 +150,17 @@ async function bookingThings({ websiteId, ids }: Lookup): Promise<Found> {
   };
 }
 
-function releaseThings({ websiteId, ids }: Lookup): Found {
+function resolveReleaseSubjects({ websiteId, ids }: Lookup): FoundSubjects {
   return {
     release: unnamed(ids('release'), releaseRoutes.releases(websiteId)),
     migration: unnamed(ids('migration'), releaseRoutes.releases(websiteId)),
   };
 }
 
-/** A kind of subject is looked up only for a reader who may read its area. */
-async function when(isAllowed: boolean, read: () => Promise<Found> | Found): Promise<Found> {
-  return isAllowed ? read() : {};
-}
-
 /**
- * Names the things an audit entry refers to, for the reader of one website's trail: each kind only
- * when the reader may read that area, so what is absent here is exactly what is not theirs to see.
- * The audit module cannot reach the modules that own these things; the route does it for it.
+ * Resolves display names and links for audit trail subjects within one website.
+ * Each subject kind is queried only when the reader holds read permission for that area,
+ * keeping audit decoupled from domain modules while respecting visibility boundaries.
  */
 export function auditSubjectResolver(
   websiteId: string,
@@ -168,12 +168,13 @@ export function auditSubjectResolver(
 ): ResolveAuditSubjects {
   return async (subjectIds: AuditSubjectIds): Promise<AuditSubjects> => {
     const lookup: Lookup = { websiteId, ids: (kind) => subjectIds.get(kind) ?? [] };
-    const found = await Promise.all([
-      when(access.may('page.read'), () => pagesAndMaps(lookup)),
-      when(access.may('datasource.read'), () => sourcesAndDatasets(lookup)),
-      when(access.may('release.read'), () => releaseThings(lookup)),
-      when(access.may('booking.read'), () => bookingThings(lookup)),
+    const [pagesAndMaps, data, booking] = await Promise.all([
+      access.may('page.read') ? resolvePagesAndMaps(lookup) : {},
+      access.may('datasource.read') ? resolveSourcesAndDatasets(lookup) : {},
+      access.may('booking.read') ? resolveBookingSubjects(lookup) : {},
     ]);
-    return Object.assign({}, ...found) as AuditSubjects;
+    const releases = access.may('release.read') ? resolveReleaseSubjects(lookup) : {};
+
+    return { ...pagesAndMaps, ...data, ...releases, ...booking };
   };
 }

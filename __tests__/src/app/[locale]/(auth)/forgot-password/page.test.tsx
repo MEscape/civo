@@ -27,9 +27,11 @@ describe('forgot password route', () => {
     expect(() => ForgotPasswordPage()).toThrow('not-found');
   });
 
-  it('builds locale-specific recovery metadata', async () => {
+  it('builds private recovery metadata', async () => {
     expect(await generateMetadata({ params: Promise.resolve({ locale: 'de' }) })).toMatchObject({
-      alternates: { canonical: expect.stringContaining('/de/forgot-password') },
+      title: expect.any(String),
+      description: expect.any(String),
+      robots: { index: false, follow: false },
     });
   });
 });

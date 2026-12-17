@@ -48,18 +48,13 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 
   if (loaded.kind === 'legal') {
     const doc = await loadPublishedLegalDocument(loaded.legal, loaded.documentKind, locale);
-    const title = `${doc.title} | ${loaded.snapshot.website.name}`;
-    const metadata = buildLocalizedMetadata({
+    return buildLocalizedMetadata({
       locale,
       pathname: legalRoutes.publicDocument(siteSlug, loaded.documentKind),
-      title,
+      title: `${doc.title} | ${loaded.snapshot.website.name}`,
       description: doc.summary,
+      siteName: loaded.snapshot.website.name,
     });
-    return {
-      ...metadata,
-      title: { absolute: title },
-      openGraph: { ...metadata.openGraph, siteName: loaded.snapshot.website.name },
-    };
   }
 
   return buildContentMetadata({

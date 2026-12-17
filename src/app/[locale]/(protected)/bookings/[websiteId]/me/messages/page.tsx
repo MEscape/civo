@@ -12,7 +12,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
@@ -27,12 +27,13 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 
 async function MessagesContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId } = await params;
-  const access = await getWebsiteAccess();
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
+
   return (
     <MessagesAdministration
       locale={requireLocale(rawLocale)}
       websiteId={websiteId}
-      searchParams={await searchParams}
+      searchParams={query}
       may={access.may}
     />
   );

@@ -16,7 +16,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
@@ -29,17 +29,19 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('pages.create.title'));
 }
 
-async function CreateContent({ params, searchParams }: RouteProps) {
+async function CreatePageContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId } = await params;
   const locale = requireLocale(rawLocale);
-  const [t, access] = await Promise.all([
+  const [t, access, query] = await Promise.all([
     getTranslations({ locale, namespace: 'builder' }),
-    getWebsiteAccess(),
+    requireWebsiteAccess(websiteId),
+    searchParams,
   ]);
   // Display only: the create command authorizes again.
   if (!access.may('page.create')) {
     notFound();
   }
+
   return (
     <AdminPage>
       <AdminPageHeader
@@ -51,7 +53,7 @@ async function CreateContent({ params, searchParams }: RouteProps) {
           { label: t('pages.create.title') },
         ]}
       />
-      <CreatePageWizard locale={locale} websiteId={websiteId} step={(await searchParams)['step']} />
+      <CreatePageWizard locale={locale} websiteId={websiteId} step={query['step']} />
     </AdminPage>
   );
 }
@@ -59,7 +61,7 @@ async function CreateContent({ params, searchParams }: RouteProps) {
 export default function CreatePagePage(props: RouteProps) {
   return (
     <Suspense fallback={<CreatePageSkeleton />}>
-      <CreateContent {...props} />
+      <CreatePageContent {...props} />
     </Suspense>
   );
 }

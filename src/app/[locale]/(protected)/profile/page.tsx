@@ -2,7 +2,9 @@ import { Suspense } from 'react';
 
 import type { Metadata } from 'next';
 
-import { ProfileAdministration } from '@modules/auth';
+import { notFound } from 'next/navigation';
+
+import { ProfileAdministration, isAuthEnabled } from '@modules/auth';
 
 import { ProfilePageSkeleton } from '@components/skeletons/profile-page-skeleton';
 
@@ -28,6 +30,9 @@ async function ProfileContent({ params }: RouteProps) {
 }
 
 export default function ProfilePage(props: RouteProps) {
+  if (!isAuthEnabled) {
+    notFound();
+  }
   return (
     <Suspense fallback={<ProfilePageSkeleton />}>
       <ProfileContent {...props} />

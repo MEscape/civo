@@ -12,6 +12,7 @@ const resolver = vi.hoisted(() => vi.fn());
 vi.mock('@/app/_lib/audit-subjects', () => ({ auditSubjectResolver: () => resolver }));
 vi.mock('@/app/_lib/website-access', () => ({
   getWebsiteAccess: async () => ({ may: () => true }),
+  requireWebsiteAccess: async () => ({ may: () => true }),
 }));
 vi.mock('@modules/audit', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

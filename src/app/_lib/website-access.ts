@@ -1,5 +1,7 @@
 import { cache } from 'react';
 
+import { notFound } from 'next/navigation';
+
 import { getCurrentTenantId, getHeldPermissions, isAuthEnabled, PERMISSIONS } from '@modules/auth';
 import type { Permission } from '@modules/auth';
 import { bookingRoutes } from '@modules/booking/client';
@@ -11,121 +13,126 @@ import { mediaRoutes } from '@modules/media/client';
 import { releaseRoutes } from '@modules/release/client';
 import { websiteRoutes } from '@modules/website/client';
 
-type WebsiteSectionKey =
-  | 'overview'
-  | 'builder'
-  | 'bookings'
-  | 'releases'
-  | 'data'
-  | 'media'
-  | 'maps'
-  | 'legal'
-  | 'settings'
-  | 'users'
-  | 'audit';
-
-interface WebsiteSection {
-  readonly key: WebsiteSectionKey;
-  readonly href: string;
-  readonly label: `nav.${WebsiteSectionKey}`;
-  readonly isAdministration: boolean;
-}
-
 /**
- * What it takes to do something in a section, not merely to look at it: a
- * section whose every control is out of reach is not offered. An actor
- * needs any one permission of a section's list. Listed in display order.
+ * Website sections in display order. An actor sees a section when they hold
+ * any one of its permissions (and for `users`, only while authentication is enabled).
  */
-const SECTIONS = {
-  overview: {
+const SECTION_LIST = [
+  {
+    key: 'overview',
     permissions: ['website.read'],
     href: websiteRoutes.detail,
     label: 'nav.overview',
     isAdministration: false,
   },
-  builder: {
-    permissions: ['page.update'],
+  {
+    key: 'builder',
+    permissions: ['page.create', 'page.update'],
     href: builderRoutes.pages,
     label: 'nav.builder',
     isAdministration: false,
   },
-  bookings: {
+  {
+    key: 'bookings',
     permissions: ['booking.read', 'booking.read.own'],
     href: bookingRoutes.admin,
     label: 'nav.bookings',
     isAdministration: false,
   },
-  releases: {
+  {
+    key: 'releases',
     permissions: ['release.read', 'release.publish'],
     href: releaseRoutes.releases,
     label: 'nav.releases',
     isAdministration: false,
   },
-  media: {
+  {
+    key: 'media',
     permissions: ['media.read'],
     href: mediaRoutes.library,
     label: 'nav.media',
     isAdministration: false,
   },
-  maps: {
+  {
+    key: 'maps',
     permissions: ['page.read', 'page.update'],
     href: mapRoutes.list,
     label: 'nav.maps',
     isAdministration: false,
   },
-  data: {
-    permissions: ['datasource.create'],
+  {
+    key: 'data',
+    permissions: [
+      'datasource.read',
+      'datasource.create',
+      'datasource.update',
+      'datasource.delete',
+      'datasource.test',
+      'dataset.create',
+      'dataset.update',
+      'dataset.delete',
+      'dataset.map',
+    ],
     href: dataSourceRoutes.sources,
     label: 'nav.data',
     isAdministration: false,
   },
-  settings: {
+  {
+    key: 'settings',
     permissions: ['website.update', 'theme.update'],
     href: websiteRoutes.settings,
     label: 'nav.settings',
     isAdministration: true,
   },
-  legal: {
+  {
+    key: 'legal',
     permissions: ['website.read', 'website.update'],
     href: legalRoutes.admin,
     label: 'nav.legal',
     isAdministration: true,
   },
-  users: {
+  {
+    key: 'users',
     permissions: ['user.read'],
     href: websiteRoutes.users,
     label: 'nav.users',
     isAdministration: true,
   },
-  audit: {
+  {
+    key: 'audit',
     permissions: ['audit.read'],
     href: websiteRoutes.audit,
     label: 'nav.audit',
     isAdministration: true,
   },
-} as const satisfies Record<
-  WebsiteSectionKey,
-  {
-    readonly permissions: readonly Permission[];
-    readonly href: (websiteId: string) => string;
-    readonly label: WebsiteSection['label'];
-    readonly isAdministration: boolean;
-  }
->;
+] as const satisfies ReadonlyArray<{
+  readonly key: string;
+  readonly permissions: readonly Permission[];
+  readonly href: (websiteId: string) => string;
+  readonly label: `nav.${string}`;
+  readonly isAdministration: boolean;
+}>;
 
-const SECTION_KEYS = Object.keys(SECTIONS) as WebsiteSectionKey[];
+export type WebsiteSectionKey = (typeof SECTION_LIST)[number]['key'];
+
+export interface WebsiteSection {
+  readonly key: WebsiteSectionKey;
+  readonly href: string;
+  readonly label: (typeof SECTION_LIST)[number]['label'];
+  readonly isAdministration: boolean;
+}
 
 /**
- * What the current actor may do, as the admin screens ask for it. Screens
- * draw only what the actor can use; this is display, never the protection:
- * every use case behind a control authorizes on its own.
+ * Display capabilities for the current actor. Screens show only what the actor
+ * can use; this is never the sole protection because every application use case
+ * authorizes independently.
  */
-interface WebsiteAccess {
-  /** Whether the actor holds the permission a control or a block of the screen needs. */
+export interface WebsiteAccess {
+  /** Whether the actor holds a specific permission in the active tenant scope. */
   readonly may: (permission: Permission) => boolean;
-  /** Whether the actor can do anything in the section. The tabs, the cards and the section's own page ask this. */
+  /** Whether the actor can access a website section. */
   readonly maySection: (key: WebsiteSectionKey) => boolean;
-  /** The sections of one website the actor may use, in display order. */
+  /** Accessible sections of a website, in display order. */
   readonly sections: (websiteId: string) => readonly WebsiteSection[];
   /**
    * The request's selected membership scope, or `null` for platform/unassigned scope.
@@ -134,25 +141,28 @@ interface WebsiteAccess {
   readonly tenantId: string | null;
 }
 
-/** Builds display capabilities; authorization remains in each application use case. */
 function createWebsiteAccess(
   held: ReadonlySet<Permission>,
   isSignInEnabled: boolean,
   tenantId: string | null,
 ): WebsiteAccess {
-  const may = (permission: Permission) => held.has(permission);
-  // Users live in the authentication store, which only exists while sign-in does.
-  const maySection = (key: WebsiteSectionKey) =>
-    SECTIONS[key].permissions.some(may) && (key !== 'users' || isSignInEnabled);
+  const may = (permission: Permission): boolean => held.has(permission);
 
-  const sections = (websiteId: string) => {
-    return SECTION_KEYS.filter(maySection).map((key): WebsiteSection => ({
-      key,
-      href: SECTIONS[key].href(websiteId),
-      label: SECTIONS[key].label,
-      isAdministration: SECTIONS[key].isAdministration,
-    }));
+  const maySection = (key: WebsiteSectionKey): boolean => {
+    if (key === 'users' && !isSignInEnabled) {
+      return false;
+    }
+    const section = SECTION_LIST.find((candidate) => candidate.key === key);
+    return section?.permissions.some(may) ?? false;
   };
+
+  const sections = (websiteId: string): readonly WebsiteSection[] =>
+    SECTION_LIST.filter((section) => maySection(section.key)).map((section) => ({
+      key: section.key,
+      href: section.href(websiteId),
+      label: section.label,
+      isAdministration: section.isAdministration,
+    }));
 
   return {
     may,
@@ -163,8 +173,9 @@ function createWebsiteAccess(
 }
 
 /**
- * Resolved once per request: the layout and the page under it share one
- * answer instead of each asking the session again.
+ * Resolved once per request so layouts and pages share one session lookup.
+ * Use this for platform-level routes without a `[websiteId]` segment; use
+ * `requireWebsiteAccess(websiteId)` inside any website- or booking-workspace route.
  */
 export const getWebsiteAccess = cache(async (): Promise<WebsiteAccess> => {
   const [held, tenantId] = await Promise.all([
@@ -173,3 +184,16 @@ export const getWebsiteAccess = cache(async (): Promise<WebsiteAccess> => {
   ]);
   return createWebsiteAccess(held, isAuthEnabled, tenantId);
 });
+
+/**
+ * Resolves `WebsiteAccess` and enforces that the request's active tenant scope
+ * matches the route's `websiteId`. Prevents child pages from evaluating session
+ * permissions against a mismatched URL segment during concurrent or soft renders.
+ */
+export async function requireWebsiteAccess(websiteId: string): Promise<WebsiteAccess> {
+  const access = await getWebsiteAccess();
+  if (access.tenantId !== websiteId) {
+    notFound();
+  }
+  return access;
+}

@@ -8,16 +8,12 @@ import { deleteUnusedDataAction, releaseRoutes } from '@modules/release/client';
 
 import { DEFAULT_PAGE_LIMITS } from '@lib/pagination';
 
-import type { getWebsiteAccess } from '@/app/_lib/website-access';
-
-type WebsiteAccess = Awaited<ReturnType<typeof getWebsiteAccess>>;
+import type { WebsiteAccess } from '@/app/_lib/website-access';
 
 /**
- * What the data-source screens take from their neighbours, in one place so the list and a source's
- * own page cannot drift apart: what the person may do, where each dataset is used (read from the
- * builder, the saved maps and the live release: the same three places the deletion guard checks),
- * and the deletion that first checks nothing shows the data. The data-sources module cannot import
- * those modules without a cycle, so the route hands them in.
+ * Shared cross-module wiring for data-source list and detail screens: actor capabilities,
+ * dataset usage readers across drafts/maps/live releases, and guarded deletion.
+ * Kept in the app composition root so `@modules/data-sources` avoids module cycles.
  */
 export function dataSourceScreen(access: WebsiteAccess) {
   return {
@@ -38,7 +34,7 @@ export function dataSourceScreen(access: WebsiteAccess) {
             drafts: getBuilderQueries().listDatasetUsage,
             live: getReleaseQueries().listLiveDatasetUsage,
             maps: {
-              // One page of the most a list returns; a longer list reads as incomplete, never as unused.
+              // One page at max size; truncated lists are treated as incomplete, never unused.
               execute: (websiteId: string) =>
                 getMapQueries().listSavedMaps.execute(websiteId, {
                   page: 1,

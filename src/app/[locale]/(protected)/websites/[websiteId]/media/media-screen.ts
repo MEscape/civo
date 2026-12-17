@@ -2,15 +2,12 @@ import { getBuilderQueries } from '@modules/builder';
 import { builderRoutes } from '@modules/builder/client';
 import { loadComponentLabels } from '@modules/component-platform';
 
-import type { getWebsiteAccess } from '@/app/_lib/website-access';
-
-type WebsiteAccess = Awaited<ReturnType<typeof getWebsiteAccess>>;
+import type { WebsiteAccess } from '@/app/_lib/website-access';
 
 /**
- * What the media screen takes from its neighbours: what the person may do, and which components
- * show each file (read from the builder, with a way into the editor), so a delete can say where a
- * file is still used before it is tried. The builder imports the media picker, so media cannot
- * import the builder without a cycle; the route hands it in.
+ * Shared cross-module wiring for the media library: upload/delete capabilities and
+ * builder usage lookup so deletions warn where a file is referenced without introducing
+ * a circular dependency between `@modules/media` and `@modules/builder`.
  */
 export function mediaScreen(access: WebsiteAccess) {
   return {

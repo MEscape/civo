@@ -1,10 +1,12 @@
 'use client';
 
+import { RouteErrorPanel } from '@components/page-states/route-error-panel';
+
 import { useTranslations } from '@i18n/client';
 
-import { RouteErrorPanel } from '@/components/page-states/route-error-panel';
+import type { RouteErrorBoundaryProps } from '@/app/_components/app-route-error';
 
-export default function AuthError({ retry }: { error: unknown; retry: () => void }) {
+export default function AuthError({ retry }: RouteErrorBoundaryProps) {
   const t = useTranslations('auth');
 
   return (

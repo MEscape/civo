@@ -15,6 +15,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
 vi.mock('@modules/website', async () => import('@modules/website/presentation/routes'));
 vi.mock('@/app/_lib/website-access', () => ({
   getWebsiteAccess: async () => ({ may: () => state.mayManage }),
+  requireWebsiteAccess: async () => ({ may: () => state.mayManage }),
 }));
 vi.mock('@modules/auth', () => ({
   isAuthEnabled: true,

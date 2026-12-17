@@ -12,9 +12,10 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
+
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
-  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
@@ -25,6 +26,8 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 
 async function OwnProfileContent({ params }: RouteProps) {
   const { locale: rawLocale, websiteId } = await params;
+  await requireWebsiteAccess(websiteId);
+
   return <OwnProfileAdministration locale={requireLocale(rawLocale)} websiteId={websiteId} />;
 }
 

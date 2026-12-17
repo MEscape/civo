@@ -15,7 +15,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
 
-import { getWebsiteAccess } from '@/app/_lib/website-access';
+import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface RouteProps {
   readonly params: Promise<{ locale: string; websiteId: string }>;
@@ -28,26 +28,31 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   return buildPrivateMetadata(t('users.invite.title'));
 }
 
-async function InviteContent({ params, searchParams }: RouteProps) {
+async function WebsiteInviteContent({ params, searchParams }: RouteProps) {
   const { locale, websiteId } = await params;
-  // Only hides the page; the invitation command authorizes `user.manage` in this website itself.
-  if (!isAuthEnabled || !(await getWebsiteAccess()).may('user.manage')) {
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
+  // Display gate only; the invitation command authorizes `user.manage` independently.
+  if (!access.may('user.manage')) {
     notFound();
   }
+
   return (
     <InviteUserAdministration
       locale={requireLocale(locale)}
       scope={{ kind: 'website', websiteId }}
       listHref={websiteRoutes.users(websiteId)}
-      searchParams={await searchParams}
+      searchParams={query}
     />
   );
 }
 
-export default function InvitePage(props: RouteProps) {
+export default function WebsiteInvitePage(props: RouteProps) {
+  if (!isAuthEnabled) {
+    notFound();
+  }
   return (
     <Suspense fallback={<InviteUserPageSkeleton />}>
-      <InviteContent {...props} />
+      <WebsiteInviteContent {...props} />
     </Suspense>
   );
 }
