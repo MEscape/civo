@@ -8,10 +8,11 @@ import type { LoadContent } from '@modules/component-platform/presentation/compo
 import { MetricTrendChart } from '@modules/component-platform/presentation/components/smartcity/trend-chart/metric-trend-chart';
 import { MetricTrendChartWindow } from '@modules/component-platform/presentation/components/smartcity/trend-chart/metric-trend-chart-window.client';
 
+import { createAppFormatters } from '@i18n';
+
 import { ok } from '@lib/result';
 import { isPlainObject } from '@lib/utils';
 
-import { createAppFormatters } from '@/i18n/formatters/app-formatters';
 import appMessages from '@/i18n/messages/en.json';
 
 import { resolveServerComponents } from '../../../support/server-components';

@@ -7,20 +7,14 @@ import { serverEnv } from '@lib/config/server';
 import { logger } from '@lib/logger';
 import { deepMerge } from '@lib/utils';
 
-import {
-  I18N_CONFIG,
-  type Locale,
-  parseLocale,
-  type MessageCatalog,
-  getMessageFallback,
-} from './config';
+import { getMessageFallback, I18N_CONFIG, isLocale, type Locale } from './config';
 import { I18N_ERROR_CODES } from './errors';
 
-const IS_PRODUCTION = serverEnv.NODE_ENV === 'production';
+import type { MessageCatalog } from './locales/en';
 
 /**
  * Explicit, statically analyzable loader map for each supported locale.
- * Avoids bundler context-module bloat and unsafe `as` casts from template literals.
+ * Avoids template-literal dynamic imports and bundler context-module bloat.
  */
 const LOCALE_LOADERS: Readonly<Record<Locale, () => Promise<{ default: MessageCatalog }>>> = {
   en: () => import('./locales/en'),
@@ -29,17 +23,19 @@ const LOCALE_LOADERS: Readonly<Record<Locale, () => Promise<{ default: MessageCa
 
 /**
  * Process-level cache of resolved (and fallback-merged) catalogs for production.
- * Prevents running a full `deepMerge` across 10 namespaces on every single HTTP request.
+ * Prevents running a full `deepMerge` across namespaces on every HTTP request.
  */
 const catalogCache = new Map<Locale, Promise<MessageCatalog>>();
 
+function isProduction(): boolean {
+  return serverEnv.NODE_ENV === 'production';
+}
+
 async function buildLocaleCatalog(locale: Locale): Promise<MessageCatalog> {
   try {
-    const loader = LOCALE_LOADERS[locale];
-    const { default: messages } = await loader();
-
+    const { default: messages } = await LOCALE_LOADERS[locale]();
     const { defaultLocale } = I18N_CONFIG;
-    if (!IS_PRODUCTION || locale === defaultLocale) {
+    if (!isProduction() || locale === defaultLocale) {
       return messages;
     }
 
@@ -56,12 +52,12 @@ async function buildLocaleCatalog(locale: Locale): Promise<MessageCatalog> {
 }
 
 export async function loadRequestMessages(locale: Locale): Promise<MessageCatalog> {
-  if (!IS_PRODUCTION) {
+  if (!isProduction()) {
     return buildLocaleCatalog(locale);
   }
 
   const cached = catalogCache.get(locale);
-  if (cached) {
+  if (cached !== undefined) {
     return cached;
   }
 
@@ -69,34 +65,35 @@ export async function loadRequestMessages(locale: Locale): Promise<MessageCatalo
     catalogCache.delete(locale);
     throw error;
   });
-
   catalogCache.set(locale, pending);
   return pending;
 }
 
 export function handleIntlError(error: IntlError): void {
-  if (error.code === IntlErrorCode.MISSING_MESSAGE) {
-    logger.warn('Missing translation', {
-      module: 'i18n',
-      code: I18N_ERROR_CODES.missingMessage,
-      detail: error.message,
-    });
-    return;
+  switch (error.code) {
+    case IntlErrorCode.MISSING_MESSAGE: {
+      logger.warn('Missing translation', {
+        module: 'i18n',
+        code: I18N_ERROR_CODES.missingMessage,
+        detail: error.message,
+      });
+      return;
+    }
+    case IntlErrorCode.INVALID_KEY: {
+      logger.warn('Invalid translation key', {
+        module: 'i18n',
+        code: I18N_ERROR_CODES.invalidMessageKey,
+        detail: error.message,
+      });
+      return;
+    }
+    default: {
+      logger.error('Translation runtime error', error, {
+        module: 'i18n',
+        code: error.code,
+      });
+    }
   }
-
-  if (error.code === IntlErrorCode.INVALID_KEY) {
-    logger.warn('Invalid translation key', {
-      module: 'i18n',
-      code: I18N_ERROR_CODES.invalidMessageKey,
-      detail: error.message,
-    });
-    return;
-  }
-
-  logger.error('Translation runtime error', error, {
-    module: 'i18n',
-    code: error.code,
-  });
 }
 
 export default getRequestConfig(
@@ -105,14 +102,14 @@ export default getRequestConfig(
     { requestLocale },
   ) => {
     const rawLocale = await requestLocale;
-    const locale = parseLocale(rawLocale).unwrapOr(I18N_CONFIG.defaultLocale);
+    const locale = isLocale(rawLocale) ? rawLocale : I18N_CONFIG.defaultLocale;
 
     return {
       locale,
       messages: await loadRequestMessages(locale),
       timeZone: I18N_CONFIG.defaultTimeZone,
       onError: handleIntlError,
-      getMessageFallback: (args) => getMessageFallback(args, !IS_PRODUCTION),
+      getMessageFallback: (args) => getMessageFallback(args, !isProduction()),
     };
   },
 );

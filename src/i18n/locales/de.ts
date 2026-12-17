@@ -12,13 +12,13 @@ import { deWebsite as website } from '@modules/website';
 
 import deApp from '../messages/de.json';
 
-import type { MessageCatalog, TranslationSchema } from '../config';
+import type { MessageCatalog } from './en';
 
 /**
- * The German catalog:
- * Statically verified against the English `MessageCatalog` schema via `satisfies`.
- * Any missing, extra, or structurally mismatched key in `de.json` or any module's
- * German bundle will fail TypeScript compilation immediately.
+ * The German catalog, statically verified against the English `MessageCatalog`.
+ * Missing or structurally mismatched keys at any depth (and extraneous top-level
+ * namespaces) fail TypeScript compilation; bidirectional leaf parity is enforced
+ * by `npm run i18n:check`.
  */
 const messages = {
   app: deApp,
@@ -29,10 +29,10 @@ const messages = {
   componentPlatform: componentPlatform.componentPlatform,
   dataSources: dataSources.dataSources,
   legal: legal.legal,
-  media: media.media,
   map: map.map,
+  media: media.media,
   release: release.release,
   website: website.website,
-} as const satisfies TranslationSchema<MessageCatalog>;
+} as const satisfies MessageCatalog;
 
 export default messages;

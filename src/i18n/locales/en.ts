@@ -13,10 +13,30 @@ import { enWebsite as website } from '@modules/website';
 import enApp from '../messages/en.json';
 
 /**
- * The English catalog (source of truth for schema & types):
- * The app shell's own namespace plus one namespace per module, each owned
- * and completed by its module. Nothing is merged across namespaces, so a
- * module's message map can only point at keys it owns.
+ * Recursive structural constraint for valid message catalogs:
+ * every leaf value must be a string, and every nested node must be a record.
+ */
+export interface MessageTree {
+  readonly [key: string]: string | MessageTree;
+}
+
+/**
+ * Recursively maps a reference message catalog (English) to a structural shape
+ * where every leaf must be a string and every nested object must preserve the
+ * reference key structure.
+ */
+export type TranslationSchema<T> = {
+  readonly [K in keyof T]: T[K] extends string
+    ? string
+    : T[K] extends Record<string, unknown>
+      ? TranslationSchema<T[K]>
+      : never;
+};
+
+/**
+ * The English catalog (canonical source of truth for schema and types):
+ * the app shell's own namespace plus one namespace per module, each owned
+ * and completed by its module.
  */
 const messages = {
   app: enApp,
@@ -27,10 +47,13 @@ const messages = {
   componentPlatform: componentPlatform.componentPlatform,
   dataSources: dataSources.dataSources,
   legal: legal.legal,
-  media: media.media,
   map: map.map,
+  media: media.media,
   release: release.release,
   website: website.website,
-} as const;
+} as const satisfies MessageTree;
+
+export type MessageCatalog = TranslationSchema<typeof messages>;
+export type Namespace = keyof MessageCatalog;
 
 export default messages;

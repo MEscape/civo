@@ -1,23 +1,23 @@
 export {
   I18N_CONFIG,
+  isLocale,
+  parseLocale,
+  normalizeLocale,
+  getDirection,
+  getMessageFallback,
+  type Locale,
+  type LocaleDefinition,
+  type Direction,
+} from './config';
+export {
   I18N_ROUTING,
   Link,
   redirect,
   usePathname,
   useRouter,
   getPathname,
-  isLocale,
-  parseLocale,
-  normalizeLocale,
   requireLocale,
-  getDirection,
-  getMessageFallback,
-  type Locale,
-  type LocaleDefinition,
-  type Direction,
-  type Namespace,
-  type MessageCatalog,
-  type TranslationSchema,
-} from './config';
+} from './routing';
 export { createAppFormatters, type AppFormatters } from './formatters';
-export { I18N_ERROR_CODES } from './errors';
+export { I18N_ERROR_CODES, type I18nErrorCode } from './errors';
+export type { MessageCatalog, Namespace, TranslationSchema } from './locales/en';

@@ -7,11 +7,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { WebsiteAboutCard } from '@modules/website/presentation/components/website-about-card';
 import en from '@modules/website/presentation/i18n/en.json';
 
-import { createAppFormatters } from '@i18n/formatters/app-formatters';
+import { createAppFormatters } from '@i18n';
 
 import { websiteView } from '../support/website-view';
 
-vi.mock('@i18n', () => ({
+vi.mock('@i18n', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   Link: ({ children, ...props }: ComponentProps<'a'>) => <a {...props}>{children}</a>,
 }));
 vi.mock('@i18n/server', () => ({

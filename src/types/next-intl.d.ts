@@ -1,4 +1,4 @@
-import type { Locale, MessageCatalog } from '../i18n/config';
+import type { Locale, MessageCatalog } from '../i18n';
 
 declare module 'next-intl' {
   interface AppConfig {

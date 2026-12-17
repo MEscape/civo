@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getAppFormatters } from '@i18n/formatters/server';
+import { getAppFormatters } from '@i18n/server';
 
 const state = vi.hoisted(() => ({ locale: 'de', timeZone: 'Asia/Tokyo' }));
 vi.mock('next-intl/server', () => ({

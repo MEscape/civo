@@ -4,3 +4,5 @@ export const I18N_ERROR_CODES = {
   invalidMessageKey: 'i18n.invalidMessageKey',
   unsupportedLocale: 'i18n.unsupportedLocale',
 } as const satisfies Record<string, string>;
+
+export type I18nErrorCode = (typeof I18N_ERROR_CODES)[keyof typeof I18N_ERROR_CODES];

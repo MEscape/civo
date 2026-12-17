@@ -10,7 +10,7 @@ import {
   normalizeLocale,
   parseLocale,
   requireLocale,
-} from '../../../src/i18n/config';
+} from '@i18n';
 
 vi.mock('next/navigation', async (importOriginal) => {
   const actual: Record<string, unknown> = await importOriginal();

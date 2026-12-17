@@ -4,8 +4,9 @@ import { renderHook } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 
-import { createAppFormatters } from '../../../../src/i18n/formatters';
-import { useAppFormatters } from '../../../../src/i18n/formatters/client';
+import { createAppFormatters } from '@i18n';
+
+import { useAppFormatters } from '@i18n/client';
 
 const SAMPLE_DATE = new Date('2026-03-05T12:00:00Z');
 

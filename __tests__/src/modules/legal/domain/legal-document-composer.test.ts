@@ -11,7 +11,7 @@ import {
 } from '@modules/legal/presentation/documents/compose-localized-documents';
 import type { LegalTranslator } from '@modules/legal/presentation/translation/translator';
 
-import { createAppFormatters } from '@i18n/formatters/app-formatters';
+import { createAppFormatters } from '@i18n';
 
 import { TEST_MUNICIPAL_LEGAL_PROFILE } from '../support/legal-fixtures';
 

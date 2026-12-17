@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { trendRows } from '@modules/component-platform/presentation/components/smartcity/support/chart-tables';
 import { trendAxisFormat } from '@modules/component-platform/presentation/components/smartcity/trend-chart/trend-time-format';
 
-import { createAppFormatters } from '@/i18n/formatters/app-formatters';
+import { createAppFormatters } from '@i18n';
 
 const fmt = createAppFormatters('de', 'Europe/Berlin');
 const points = [

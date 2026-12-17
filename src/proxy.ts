@@ -12,10 +12,8 @@ import { TENANT_HINT_HEADER, tenantHintFromPathname } from '@lib/tenancy';
 const handleI18nRouting = createMiddleware(I18N_ROUTING);
 
 /**
- * The page policy of this process. It names the storage endpoint, which only the running server
- * knows (a container build has a placeholder), so it is built here from the validated
- * configuration and not in `next.config.ts`. The configuration is fixed for the life of the
- * process, so it is built once.
+ * Process-wide Content-Security-Policy. Built once at startup from validated runtime
+ * configuration (storage endpoints are container-runtime values, not build-time constants).
  */
 const CONTENT_SECURITY_POLICY = contentSecurityPolicy({
   isProduction: serverEnv.NODE_ENV === 'production',
@@ -23,17 +21,15 @@ const CONTENT_SECURITY_POLICY = contentSecurityPolicy({
   hasMap: mapTiles() !== null,
 });
 
-/** Addresses with no locale: the routes behind them are not pages, so locale routing must not touch them. */
-const NON_LOCALIZED = /^\/(?:api|trpc)(?:\/|$)/;
+/** Non-page paths that bypass locale routing while still having internal headers sanitized. */
+const NON_LOCALIZED = /^\/api(?:\/|$)/;
 
 /**
- * The request as the code behind the proxy must see it: the website the address names in
- * `x-civo-tenant`, and nothing else in that header. The header is internal, so it is rewritten
- * from the address on EVERY request that reaches the application, API routes included, and a
- * value the client sent is never seen anywhere. It selects and never grants: only a platform
- * administrator is moved by it, and every use case still authorizes (route-protection.md).
+ * Builds sanitized request headers with `x-civo-tenant` derived strictly from the pathname.
+ * Any client-supplied header value is always overwritten or deleted before reaching routes.
+ * This header selects scope only (for platform admins) and never grants authorization.
  */
-function withTenantHint(request: NextRequest): NextRequest {
+function buildSanitizedHeaders(request: NextRequest): Headers {
   const headers = new Headers(request.headers);
   const hint = tenantHintFromPathname(request.nextUrl.pathname);
   if (hint === null) {
@@ -41,22 +37,25 @@ function withTenantHint(request: NextRequest): NextRequest {
   } else {
     headers.set(TENANT_HINT_HEADER, hint);
   }
-  return new NextRequest(request, { headers });
+  return headers;
 }
 
-// A named function keeps room to compose request-id logic around the i18n handler.
-export function proxy(request: NextRequest): ReturnType<typeof handleI18nRouting> {
-  const sanitized = withTenantHint(request);
-  const response = NON_LOCALIZED.test(sanitized.nextUrl.pathname)
-    ? NextResponse.next({ request: { headers: sanitized.headers } })
-    : handleI18nRouting(sanitized);
-  // Redirects carry it too, so every response of an address the proxy matches is covered.
+export function proxy(request: NextRequest): NextResponse {
+  const headers = buildSanitizedHeaders(request);
+  const response = NON_LOCALIZED.test(request.nextUrl.pathname)
+    ? NextResponse.next({ request: { headers } })
+    : handleI18nRouting(new NextRequest(request, { headers }));
+  // Apply CSP to all matched responses, including locale redirects.
   response.headers.set('Content-Security-Policy', CONTENT_SECURITY_POLICY);
   return response;
 }
 
 export const config = {
-  // Skip Next internals and anything with a file extension (sitemap.xml, robots.txt, images):
-  // none of them runs application code. API routes ARE matched, only to have the internal header cleaned.
-  matcher: '/((?!_next|_vercel|.*\\..*).*)',
+  // Always match `/api/*` (even when segments contain dots) so `x-civo-tenant` is always stripped.
+  // For page routes, skip Next/Vercel internals and static asset extensions while still matching
+  // dynamic or catch-all segments containing dots (e.g. `/de/s/site/report.2026`).
+  matcher: [
+    '/api/:path*',
+    '/((?!_next|_vercel|.*\\.(?:ico|png|jpg|jpeg|gif|webp|avif|svg|woff|woff2|ttf|eot|css|js|map|txt|xml|webmanifest)$).*)',
+  ],
 };

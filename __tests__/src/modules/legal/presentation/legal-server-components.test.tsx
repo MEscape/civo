@@ -15,7 +15,7 @@ import { LegalComplianceCard } from '@modules/legal/presentation/components/lega
 import { LegalDocumentPreview } from '@modules/legal/presentation/components/legal-document-preview';
 import { LegalOverviewTile } from '@modules/legal/presentation/components/legal-overview-tile';
 
-import { createAppFormatters } from '@i18n/formatters/app-formatters';
+import { createAppFormatters } from '@i18n';
 
 import { infrastructureError, notFoundError } from '@lib/errors';
 import { errAsync, okAsync } from '@lib/result';

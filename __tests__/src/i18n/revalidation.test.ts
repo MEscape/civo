@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { revalidateLocalizedPath } from '@i18n/revalidation';
+import { revalidateLocalizedPath } from '@i18n/server';
 
 const revalidate = vi.hoisted(() => vi.fn());
 vi.mock('next/cache', () => ({ revalidatePath: revalidate }));
