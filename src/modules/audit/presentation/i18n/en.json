@@ -88,6 +88,7 @@
         "serviceId": "Service",
         "locationId": "Location",
         "resourceId": "Resource",
+        "newResourceId": "New resource",
         "bookingId": "Booking",
         "subjectId": "Concerns",
         "version": "Version",
@@ -198,7 +199,8 @@
         "name": "Name",
         "description": "Description",
         "slug": "Address",
-        "path": "Path"
+        "path": "Path",
+        "config": "Configuration"
       },
       "website": "Website"
     },
@@ -229,7 +231,8 @@
     },
     "platform": {
       "title": "Audit log",
-      "description": "Everything recorded on every website: what members changed, what visitors booked, and who was refused access. Narrow it to one website with the filter."
+      "description": "Everything recorded on every website: what members changed, what visitors booked, and who was refused access. Narrow it to one website with the filter.",
+      "websitesTruncated": "Only the first part of the website list is shown in the filter. Entries from all websites are still included."
     },
     "across": {
       "title": "Audit log of your websites",

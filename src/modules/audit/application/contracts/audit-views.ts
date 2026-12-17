@@ -148,11 +148,24 @@ export interface AuditReaders {
     execute(
       websiteId: string,
       filter: AuditFilter,
-      page: AuditPageOptions,
+      page?: AuditPageOptions,
     ): AppResultAsync<AuditTrailView>;
   };
   readonly getAuditTrailAcrossWebsites: {
-    execute(filter: AuditFilter, page: AuditPageOptions): AppResultAsync<AuditAcrossWebsitesView>;
+    execute(filter: AuditFilter, page?: AuditPageOptions): AppResultAsync<AuditAcrossWebsitesView>;
   };
   readonly resolveMemberNames?: MemberNamesResolver;
+}
+
+/** Readers needed by the website overview audit digest card. */
+export interface AuditDigestReader {
+  readonly getAuditDigest: {
+    execute(websiteId: string): AppResultAsync<AuditDigestView>;
+  };
+  readonly resolveMemberNames?: MemberNamesResolver;
+}
+
+/** Full read-side query surface returned by `createAuditQueries`. */
+export interface AuditQueries extends AuditReaders, AuditDigestReader {
+  readonly resolveMemberNames: MemberNamesResolver;
 }

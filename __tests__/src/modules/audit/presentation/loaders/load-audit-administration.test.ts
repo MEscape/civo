@@ -154,6 +154,32 @@ describe('loadAuditAdministration', () => {
     expect((await loadAuditAdministration({ ...input, queries })).names).toBeNull();
   });
 
+  it('includes an active member filter id in name resolution even when no entries match', async () => {
+    let asked: readonly string[] = [];
+    const queries: AuditReaders = {
+      ...readers(),
+      getAuditTrail: {
+        execute: () =>
+          okAsync({
+            ...trailView,
+            memberIds: [],
+            entries: { ...trailView.entries, items: [], total: 0 },
+          }),
+      },
+      resolveMemberNames: (ids) => {
+        asked = ids;
+        return okAsync({ names: [{ id: 'active-9', name: 'Grace' }] });
+      },
+    };
+    const view = await loadAuditAdministration({
+      ...input,
+      searchParams: { who: 'member:active-9' },
+      queries,
+    });
+    expect(asked).toEqual(['active-9']);
+    expect(view.names).toEqual({ 'active-9': 'Grace' });
+  });
+
   it('hides denied resources and propagates infrastructure errors rather than returning empty trails', async () => {
     const queries = readers();
     queries.getAuditTrail.execute = () => errAsync(forbiddenError('audit.access_denied', 'Denied'));

@@ -21,6 +21,7 @@ export const DETAIL_FIELD_KEYS = {
   serviceId: 'details.fields.serviceId',
   locationId: 'details.fields.locationId',
   resourceId: 'details.fields.resourceId',
+  newResourceId: 'details.fields.newResourceId',
   bookingId: 'details.fields.bookingId',
   subjectId: 'details.fields.subjectId',
   version: 'details.fields.version',
@@ -151,6 +152,7 @@ export const CHANGED_FIELD_KEYS = {
   description: 'details.changed.description',
   slug: 'details.changed.slug',
   path: 'details.changed.path',
+  config: 'details.changed.config',
 } as const satisfies Readonly<Record<string, Extract<ValidKeys, `details.changed.${string}`>>>;
 
 /** The fields that hold a list of codes, each code with its name; a code not listed is shown as it is. */
@@ -263,7 +265,10 @@ export function factsOf(details: AuditDetails, subjects: AuditSubjects): readonl
   const releaseNumber =
     typeof details['releaseNumber'] === 'number' ? details['releaseNumber'] : null;
   return Object.entries(details).flatMap(([field, value]) =>
-    value === null || value === '' || FOLDED_FIELDS.has(field)
+    value === null ||
+    value === '' ||
+    (Array.isArray(value) && value.length === 0) ||
+    FOLDED_FIELDS.has(field)
       ? []
       : [factOf(field, value, { subjects, releaseNumber })],
   );

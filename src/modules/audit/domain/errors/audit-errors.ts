@@ -1,11 +1,10 @@
-import { forbiddenError, infrastructureError, validationError } from '@lib/errors';
-import type { ForbiddenAppError, InfrastructureAppError, ValidationAppError } from '@lib/errors';
+import { forbiddenError, validationError } from '@lib/errors';
+import type { ForbiddenAppError, ValidationAppError } from '@lib/errors';
 
 /** Stable codes. Presentation maps these to translation keys (i18n.md); nothing here is user-facing prose. */
 export const AUDIT_ERROR_CODES = {
   validationFailed: 'audit.validation_failed',
   accessDenied: 'audit.access_denied',
-  accessNotConfigured: 'audit.access_not_configured',
   persistenceFailed: 'audit.persistence_failed',
 } as const;
 
@@ -31,13 +30,5 @@ export function auditAccessDenied(): ForbiddenAppError {
   return forbiddenError(
     AUDIT_ERROR_CODES.accessDenied,
     'You are not allowed to read this audit log.',
-  );
-}
-
-/** Raised when audit read queries execute before the host composition boundary registers an `AuditAccess` adapter. */
-export function auditAccessNotConfigured(): InfrastructureAppError {
-  return infrastructureError(
-    AUDIT_ERROR_CODES.accessNotConfigured,
-    'Audit access adapter has not been configured.',
   );
 }

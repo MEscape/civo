@@ -14,8 +14,8 @@ enum AuditActorKind {
 }
 
 /// One audit event of a website. Ids, counts and codes only, never content or personal data, so
-/// the log can be retained without becoming a privacy liability. Append-only (a trigger refuses
-/// updates); rows go with the website.
+/// the log can be retained without becoming a privacy liability. Append-only by repository contract
+/// (only retention prunes old rows); rows cascade when the website is deleted.
 model AuditEntry {
   id         String         @id @onCreate(uuid())
   websiteId  String

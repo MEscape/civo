@@ -1,5 +1,7 @@
+import { normalizeUuid } from '@lib/utils';
+
 import { isAuditDetailValue } from './audit-entry';
-import { isValidActorId, isValidWebsiteId, toActorId, toWebsiteId } from './ids';
+import { isValidActorId, toActorId, toWebsiteId } from './ids';
 
 import type {
   AuditActor,
@@ -26,11 +28,6 @@ export interface AuditTrailSource<T extends string> {
   /** The module's own log levels; `warn` becomes a warning in the trail. */
   readonly levels: Readonly<Record<T, AuditSeverity>>;
   readonly policy: AuditTrailPolicy<T>;
-  /**
-   * Additional module-specific guard on whether a tenant id names a website.
-   * Built-in canonical website id validation always runs first.
-   */
-  readonly isWebsite?: (tenantId: string) => boolean;
 }
 
 interface EventRecord<T extends string> {
@@ -81,12 +78,9 @@ export function toAuditEntry<T extends string>(
   }
 
   const record: EventRecord<T> = event;
-  const website = record.websiteId ?? record.tenantId;
-  if (
-    typeof website !== 'string' ||
-    !isValidWebsiteId(website) ||
-    !(source.isWebsite?.(website) ?? true)
-  ) {
+  const rawWebsite = record.websiteId ?? record.tenantId;
+  const website = typeof rawWebsite === 'string' ? normalizeUuid(rawWebsite) : null;
+  if (website === null) {
     return null;
   }
 

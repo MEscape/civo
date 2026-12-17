@@ -54,27 +54,6 @@ export interface AuditAdministrationView {
   readonly websiteAuditHref?: ((websiteId: string) => string) | undefined;
 }
 
-function memberScopeOf(
-  scope: AuditAdministrationScope,
-  filter: AuditFilter,
-  trail: AuditTrailView | AuditAcrossWebsitesView,
-): MemberNamesScope {
-  if (scope.kind === 'website') {
-    return { kind: 'website', websiteId: scope.websiteId };
-  }
-  // When narrowed to one website in the global trail, resolve directly against it even if the
-  // reader's website allowlist was truncated.
-  if (filter.websiteId !== null) {
-    return { kind: 'website', websiteId: filter.websiteId };
-  }
-  if ('reach' in trail) {
-    return trail.reach === 'platform'
-      ? { kind: 'platform' }
-      : { kind: 'websites', websiteIds: trail.websites.map((website) => website.id) };
-  }
-  return { kind: 'platform' };
-}
-
 async function resolveMemberLabels(
   queries: AuditReaders,
   actorIds: readonly string[],
@@ -85,6 +64,45 @@ async function resolveMemberLabels(
   }
   const outcome = await queries.resolveMemberNames(actorIds, memberScope);
   return outcome.isOk() ? outcome.value : null;
+}
+
+function globalMemberScopeOf(
+  filter: AuditFilter,
+  trail: AuditAcrossWebsitesView,
+): MemberNamesScope {
+  // When narrowed to one website in the global trail, resolve directly against it even if the
+  // reader's website allowlist was truncated.
+  if (filter.websiteId !== null) {
+    return { kind: 'website', websiteId: filter.websiteId };
+  }
+  if (trail.reach === 'platform') {
+    return { kind: 'platform' };
+  }
+  return { kind: 'websites', websiteIds: trail.websites.map((website) => website.id) };
+}
+
+async function loadScopedTrail({
+  queries,
+  scope,
+  filter,
+  page,
+}: {
+  readonly queries: AuditReaders;
+  readonly scope: AuditAdministrationScope;
+  readonly filter: AuditFilter;
+  readonly page: ReturnType<typeof parseAuditParams>['page'];
+}): Promise<{
+  readonly trail: AuditTrailView | AuditAcrossWebsitesView;
+  readonly memberScope: MemberNamesScope;
+  readonly websites?: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined;
+}> {
+  if (scope.kind === 'website') {
+    const trail = await orNotFound(queries.getAuditTrail.execute(scope.websiteId, filter, page));
+    return { trail, memberScope: { kind: 'website', websiteId: scope.websiteId } };
+  }
+
+  const trail = await orNotFound(queries.getAuditTrailAcrossWebsites.execute(filter, page));
+  return { trail, memberScope: globalMemberScopeOf(filter, trail), websites: trail.websites };
 }
 
 /**
@@ -101,29 +119,26 @@ export async function loadAuditAdministration({
   resolveSubjects,
 }: LoadAuditAdministrationInput): Promise<AuditAdministrationView> {
   const { filter, page } = parseAuditParams(searchParams);
-
-  const trail = await orNotFound<AuditTrailView | AuditAcrossWebsitesView>(
-    scope.kind === 'website'
-      ? queries.getAuditTrail.execute(scope.websiteId, filter, page)
-      : queries.getAuditTrailAcrossWebsites.execute(filter, page),
-  );
+  const { trail, memberScope, websites } = await loadScopedTrail({ queries, scope, filter, page });
 
   const shown = trail.entries.items;
   const entryActors = shown.flatMap((entry) =>
     entry.actorId !== null && entry.actorId.length > 0 ? [entry.actorId] : [],
   );
   const subjectIds = subjectIdsOf(shown);
+  const filteredMember = filter.actor?.kind === 'member' ? [filter.actor.id] : [];
 
-  // Prioritize actors visible on the current page ahead of filter-dropdown members so capping never
-  // turns visible page entries into "Former member".
+  // Prioritize visible page actors and the applied member filter ahead of dropdown members so
+  // capping never turns visible entries or an active filtered member into "Former member".
   const allActorIds = unique([
     ...entryActors,
+    ...filteredMember,
     ...(subjectIds.get('member') ?? []),
     ...trail.memberIds,
   ]);
 
   const [resolvedNames, eventLabels, subjects] = await Promise.all([
-    resolveMemberLabels(queries, allActorIds, memberScopeOf(scope, filter, trail)),
+    resolveMemberLabels(queries, allActorIds, memberScope),
     loadEventLabels(locale, [...shown, ...trail.types]),
     resolveSubjects === undefined
       ? Promise.resolve<AuditSubjects>({})
@@ -146,7 +161,7 @@ export async function loadAuditAdministration({
     eventLabels,
     names,
     subjects,
-    websites: 'websites' in trail ? trail.websites : undefined,
+    websites,
     websiteAuditHref: scope.kind === 'global' ? scope.websiteAuditHref : undefined,
   };
 }

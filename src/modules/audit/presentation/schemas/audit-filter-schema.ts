@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
-import { ANY_FILTER_VALUE } from '@components/shared/filter-bar';
-
 import { pageParamsSchema } from '@lib/pagination';
+import { normalizeUuid } from '@lib/utils';
 
 import { isValidActorId, isValidWebsiteId } from '../../application/contracts/audit-constraints';
 import {
@@ -13,9 +12,9 @@ import {
 
 import type { AuditFilter, AuditPageOptions } from '../../application/contracts/audit-views';
 
-/** An event type as modules name them: `area.event`, lower case. */
+/** An event type as modules name them: `area.event`, lower case (matches DB `AuditEntry_label_rule`). */
 const EVENT_TYPE_PATTERN = /^[a-z_]+(?:\.[a-z_]+)+$/;
-const EVENT_TYPE_MAX = 80;
+const EVENT_TYPE_MAX = 128;
 
 const MEMBER_PREFIX = 'member:';
 
@@ -27,7 +26,8 @@ const MEMBER_PREFIX = 'member:';
 export const auditParamsSchema = pageParamsSchema.extend({
   website: z
     .string()
-    .refine((value) => value !== ANY_FILTER_VALUE && isValidWebsiteId(value))
+    .refine(isValidWebsiteId)
+    .transform((value) => normalizeUuid(value) ?? value)
     .optional()
     .catch(undefined),
   area: z.enum(AUDIT_SOURCES).optional().catch(undefined),

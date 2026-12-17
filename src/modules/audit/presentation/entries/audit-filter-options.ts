@@ -34,6 +34,7 @@ export function buildAuditFilterChoices({
   types,
   eventLabels,
   members,
+  namesAvailable = true,
   websites,
   t,
 }: {
@@ -42,6 +43,7 @@ export function buildAuditFilterChoices({
   readonly types: readonly AuditTypeCountView[];
   readonly eventLabels: Readonly<Record<string, string>>;
   readonly members: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+  readonly namesAvailable?: boolean | undefined;
   readonly websites?: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined;
   readonly t: AuditTranslator;
 }) {
@@ -72,7 +74,10 @@ export function buildAuditFilterChoices({
   ];
   const who = whoValueOf(filter.actor);
   if (who !== undefined && !whoOptions.some((option) => option.value === who)) {
-    whoOptions.push({ value: who, label: t('actors.formerMember') });
+    whoOptions.push({
+      value: who,
+      label: namesAvailable ? t('actors.formerMember') : t('actors.member'),
+    });
   }
 
   const websiteOptions =

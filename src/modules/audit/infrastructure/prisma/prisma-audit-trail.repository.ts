@@ -1,5 +1,4 @@
 import { createPersistenceFailures, dateToInstant, db, toJsonValue } from '@lib/db';
-import { infrastructureError } from '@lib/errors';
 import type { InfrastructureAppError } from '@lib/errors';
 import { offsetOf, toPage } from '@lib/pagination';
 import type { Page, PageRequest } from '@lib/pagination';
@@ -69,7 +68,7 @@ function knownEntriesInScope(scope: AuditScope) {
   return scoped.where((entry) => entry.source.in([...AUDIT_SOURCES]));
 }
 
-/** The entries of the scope that match the criteria; every part maps onto an index's leading columns. */
+/** The entries of the scope that match the criteria. */
 function matching(
   scope: AuditScope,
   criteria: AuditFacetCriteria & Partial<Pick<AuditCriteria, 'source' | 'type'>>,
@@ -135,9 +134,8 @@ export class PrismaAuditTrailRepository implements AuditTrailRepository {
       isMapped
         ? ok(toPage(entries, total, page))
         : err(
-            infrastructureError(
-              AUDIT_ERROR_CODES.persistenceFailed,
-              'An audit entry matched the query but could not be mapped.',
+            failures.infraOnly('list')(
+              new Error('An audit entry matched the query but could not be mapped.'),
             ),
           ),
     );
@@ -157,12 +155,15 @@ export class PrismaAuditTrailRepository implements AuditTrailRepository {
           .limit(limit + 1)
           .aggregate((aggregate) => ({ count: aggregate.count() })),
       failures.infraOnly('countByType'),
-    ).map((rows) => ({
-      items: rows
-        .slice(0, limit)
-        .flatMap(({ source, type, count }) => (isSource(source) ? [{ source, type, count }] : [])),
-      isTruncated: rows.length > limit,
-    }));
+    ).map((rows) => {
+      const valid = rows.flatMap(({ source, type, count }) =>
+        isSource(source) ? [{ source, type, count }] : [],
+      );
+      return {
+        items: valid.slice(0, limit),
+        isTruncated: valid.length > limit,
+      };
+    });
   }
 
   /** @owner-scope platform The scope names the website, an authorized allowlist, or the platform's own: see `knownEntriesInScope`. */
@@ -180,14 +181,15 @@ export class PrismaAuditTrailRepository implements AuditTrailRepository {
           .limit(limit + 1)
           .aggregate((aggregate) => ({ count: aggregate.count() })),
       failures.infraOnly('listMemberIds'),
-    ).map((rows) => ({
-      items: rows
-        .slice(0, limit)
-        .flatMap(({ actorId }) =>
-          actorId !== null && isValidActorId(actorId) ? [toActorId(actorId)] : [],
-        ),
-      isTruncated: rows.length > limit,
-    }));
+    ).map((rows) => {
+      const valid = rows.flatMap(({ actorId }) =>
+        actorId !== null && isValidActorId(actorId) ? [toActorId(actorId)] : [],
+      );
+      return {
+        items: valid.slice(0, limit),
+        isTruncated: valid.length > limit,
+      };
+    });
   }
 
   countPerDay(

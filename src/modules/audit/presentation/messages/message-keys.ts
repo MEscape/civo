@@ -17,7 +17,6 @@ export type ValidKeys = NestedKeyOf<MessageCatalog['audit']>;
 export const MESSAGE_KEY_BY_CODE = {
   [ERRORS.validationFailed]: fieldPath('errors', 'validation'),
   [ERRORS.accessDenied]: fieldPath('errors', 'forbidden'),
-  [ERRORS.accessNotConfigured]: fieldPath('errors', 'infrastructure'),
   [ERRORS.persistenceFailed]: fieldPath('errors', 'infrastructure'),
   [VALIDATION.idInvalid]: fieldPath('validation', 'idInvalid'),
 } as const satisfies Record<AuditCode, ValidKeys>;

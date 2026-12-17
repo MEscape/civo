@@ -52,9 +52,12 @@ function EntryActions({
   readonly ctx: EntryContext;
   readonly described: EntryDescription;
 }) {
-  const { t, pathname, filter, websiteAuditHref } = ctx;
+  const { t, pathname, filter, pageSize, websiteAuditHref } = ctx;
   const hrefWith = (narrowed: Partial<AuditFilter>) =>
-    `${pathname}${buildQueryString(auditParamsOf({ ...filter, ...narrowed }))}`;
+    `${pathname}${buildQueryString({
+      ...auditParamsOf({ ...filter, ...narrowed }),
+      pageSize,
+    })}`;
 
   return (
     <p className="flex flex-wrap gap-2">

@@ -53,54 +53,19 @@ describe('audit composition', () => {
     expect(state.stores).toEqual([]);
   });
 
-  it('refuses every read before auth registration without accessing the store', async () => {
-    const { getAuditQueries } = await import('@modules/audit/composition');
-    const queries = getAuditQueries();
-    const results = await Promise.all([
-      queries.getAuditTrail.execute(SITE_A, EMPTY_AUDIT_FILTER),
-      queries.getAuditTrailAcrossWebsites.execute(EMPTY_AUDIT_FILTER),
-      queries.getAuditDigest.execute(SITE_A),
-    ]);
-    expect(results.map((result) => result._unsafeUnwrapErr().kind)).toEqual([
-      'infrastructure',
-      'infrastructure',
-      'infrastructure',
-    ]);
-    expect(state.stores[0]?.reads).toEqual([]);
-    expect((await queries.resolveMemberNames(['member-a']))._unsafeUnwrap()).toEqual({ names: [] });
-  });
-
-  it('uses current access registration even when readers already exist', async () => {
-    const { getAuditQueries, setAuditAccessAdapter } = await import('@modules/audit/composition');
-    const queries = getAuditQueries();
-    setAuditAccessAdapter(allowed);
-    expect((await queries.getAuditTrail.execute(SITE_A, EMPTY_AUDIT_FILTER)).isOk()).toBe(true);
-    const readsBeforeRevocation = state.stores[0]?.reads.length;
-    setAuditAccessAdapter(denied);
-    expect((await queries.getAuditTrail.execute(SITE_A, EMPTY_AUDIT_FILTER)).isErr()).toBe(true);
-    expect(state.stores[0]?.reads).toHaveLength(readsBeforeRevocation ?? 0);
-    expect(getAuditQueries()).toBe(queries);
-  });
-
-  it('preserves registered names when access is replaced without a new resolver', async () => {
-    const { getAuditQueries, setAuditAccessAdapter } = await import('@modules/audit/composition');
-    const queries = getAuditQueries();
-    setAuditAccessAdapter(allowed, () => okAsync({ names: [{ id: 'a', name: 'Anna' }] }));
-    setAuditAccessAdapter(denied);
-    expect((await queries.resolveMemberNames(['a']))._unsafeUnwrap()).toEqual({
-      names: [{ id: 'a', name: 'Anna' }],
-    });
-  });
-
-  it('keeps explicit access and name resolution independent of later registration', async () => {
-    const { createAuditQueries, setAuditAccessAdapter } =
-      await import('@modules/audit/composition');
-    const queries = createAuditQueries(allowed, () =>
+  it('builds isolated query sets from explicit access adapters without shared mutable state', async () => {
+    const { createAuditQueries } = await import('@modules/audit/composition');
+    const permitted = createAuditQueries(allowed, () =>
       okAsync({ names: [{ id: 'a', name: 'Anna' }] }),
     );
-    setAuditAccessAdapter(denied, () => okAsync({ names: [] }));
-    expect((await queries.getAuditTrail.execute(SITE_A, EMPTY_AUDIT_FILTER)).isOk()).toBe(true);
-    expect((await queries.resolveMemberNames(['a']))._unsafeUnwrap().names).toEqual([
+    const refused = createAuditQueries(denied);
+
+    expect((await refused.getAuditTrail.execute(SITE_A, EMPTY_AUDIT_FILTER)).isErr()).toBe(true);
+    expect(state.stores[0]?.reads).toEqual([]);
+    expect((await refused.resolveMemberNames(['a']))._unsafeUnwrap()).toEqual({ names: [] });
+
+    expect((await permitted.getAuditTrail.execute(SITE_A, EMPTY_AUDIT_FILTER)).isOk()).toBe(true);
+    expect((await permitted.resolveMemberNames(['a']))._unsafeUnwrap().names).toEqual([
       { id: 'a', name: 'Anna' },
     ]);
   });

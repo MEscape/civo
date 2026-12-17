@@ -17,13 +17,12 @@ Both audit and auth use `domain/{models,errors,ports}`, `application/{commands,q
 
 ```mermaid
 flowchart LR
-  AuthComposition[Auth composition] --> Adapter[AuthAuditAccess]
-  Adapter --> AuthQueries[Auth permission queries]
-  AuthComposition --> Registration[Audit access registration]
-  Screen[Audit administration] --> AuditQueries[Audit read queries]
-  AuditQueries --> Registration
-  AuditQueries --> Repository[AuditTrailRepository]
-  ModuleLog[Module audit port] --> Recorder[AuditTrailRecorder]
+  AuthComposition["Auth composition (getAuditQueries)"] --> AuditFactory["createAuditQueries"]
+  AuthComposition --> AuthAccess["AuthAuditAccess"]
+  AuthAccess --> AuthQueries["Auth permission queries"]
+  Screen["Audit administration / overview"] --> AuthComposition
+  AuditFactory --> Repository["AuditTrailRepository"]
+  ModuleLog["Module audit port"] --> Recorder["AuditTrailRecorder"]
   Recorder --> Repository
 ```
 
@@ -44,13 +43,13 @@ sequenceDiagram
   Note over Recorder,Repo: Append failure is logged once and never fails the business operation
 ```
 
-Auth's composition root calls `setAuditAccessAdapter(new AuthAuditAccess(getAuthQueries), resolver)` when loaded. The adapter lives in auth's `infrastructure/access`, alongside other authorization integrations rather than audit-trail writers. Its location follows ownership: auth supplies audit's port because auth already records events through audit, so audit importing auth at runtime would create a cycle. The adapter constructs no queries and captures no request identity. Its operations call `AuthorizeWebsiteAccess` or `ListAccessibleWebsites` with `audit.read`; existing auth services resolve the current actor and memberships.
+Auth's composition root exposes `getAuditQueries()` backed by `createAuditQueries(new AuthAuditAccess(getAuthQueries), ...)`. `AuthAuditAccess` lives in auth's `infrastructure/access`, alongside other authorization integrations rather than audit-trail writers. Its location follows ownership: auth supplies audit's port because auth already records events through audit, so audit importing auth at runtime would create a cycle. The adapter constructs no queries and captures no request identity. Its operations call `AuthorizeWebsiteAccess` or `ListAccessibleWebsites` with `audit.read`; existing auth services resolve the current actor and memberships.
 
-Audit's composition root constructs its repository, recorder and shared readers lazily with `once`, matching auth's dependency and use-case factories. `getAuditQueries()` returns the shared readers; the existing `auditQueries` facade and `getAllWebsitesAuditTrail` alias remain compatible. `createAuditQueries(access, resolver?)` supports explicit access injection.
+Audit's composition root constructs its repository and recorder lazily with `once`, and exposes `createAuditQueries(access, resolveMemberNames?)` as a pure, isolated factory with no global mutable registration. Routes pass `queries={getAuditQueries()}` explicitly into `AuditAdministration` and `AuditOverview`, eliminating mutable global registration and chunk-order hazards while preserving the strictly acyclic module graph (`auth -> audit`).
 
 ## 5. State and data flow
 
-Registration is process-level wiring, never request state. Shared readers forward to the latest registered access adapter. Replacing access without supplying a name resolver preserves the previous resolver. Explicit query factories keep their supplied access; a supplied name resolver overrides registration, while an absent one follows registration. Before registration, every trail query refuses access and name resolution returns an empty list. Server startup loads auth before starting audit retention through `instrumentation-node.ts`.
+Audit read wiring is explicit and immutable: there is no global registration state and no dependence on module import order or bundler chunk boundaries. `createAuditQueries` keeps its supplied access adapter and name resolver isolated to the returned instance. Server startup starts audit retention through `instrumentation-node.ts`.
 
 Single-website queries parse and authorize the requested id independently of the website currently open. Across-website queries first discover readable websites, then resolve an explicit scope. Page, counts and member facets receive the same scope. A named website is independently authorized even when absent from a truncated selector.
 

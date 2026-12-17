@@ -1,8 +1,9 @@
 import type { InfrastructureAppError, ValidationAppError } from '@lib/errors';
 import { loadClampedPage, resolvePageRequest } from '@lib/pagination';
-import { ResultAsync, ok } from '@lib/result';
+import { Result, ResultAsync, err, ok } from '@lib/result';
 import type { AppResult, AppResultAsync } from '@lib/result';
 
+import { AUDIT_VALIDATION_CODES, auditFieldInvalid } from '../../domain/errors/audit-errors';
 import { sinceOf } from '../../domain/models/audit-filter';
 import { parseActorId } from '../../domain/models/ids';
 import { AUDIT_PAGE_LIMITS, MAX_AUDIT_MEMBERS, MAX_AUDIT_TYPES } from '../audit-limits';
@@ -15,6 +16,8 @@ import type { AuditFacetCriteria } from '../../domain/ports/audit-trail.reposito
 import type { AuditDependencies } from '../audit-dependencies';
 import type { AuditPageOptions, AuditTrailView } from '../contracts/audit-views';
 
+const MAX_EVENT_TYPE_LENGTH = 128;
+
 /** A member's id comes from the address, so it is checked like any other id. */
 function actorOf(
   filter: AuditActorFilter | null,
@@ -23,6 +26,15 @@ function actorOf(
     return ok(filter);
   }
   return parseActorId(filter.id).map((id) => ({ kind: 'member', id }));
+}
+
+function validateEventType(type: string | null): AppResult<string | null, ValidationAppError> {
+  if (type === null) {
+    return ok(null);
+  }
+  return type.length > 0 && type.length <= MAX_EVENT_TYPE_LENGTH
+    ? ok(type)
+    : err(auditFieldInvalid('type', AUDIT_VALIDATION_CODES.idInvalid));
 }
 
 /**
@@ -46,21 +58,23 @@ export function readAuditTrail(
   const readAt = clock.now();
   const since = sinceOf(filter.period, readAt);
 
-  return actorOf(filter.actor).asyncAndThen((actor) => {
-    const shared: AuditFacetCriteria = { actor, since, onlyWarnings: filter.onlyWarnings };
-    return ResultAsync.combine([
-      loadClampedPage(requested, (pageRequest) =>
-        entries.list(scope, { ...shared, source: filter.source, type: filter.type }, pageRequest),
-      ),
-      entries.countByType(scope, shared, MAX_AUDIT_TYPES),
-      entries.listMemberIds(scope, MAX_AUDIT_MEMBERS),
-    ] as const).map(([page, types, members]) => ({
-      entries: { ...page, items: page.items.map(toAuditEntryView) },
-      types: types.items,
-      isTypesTruncated: types.isTruncated,
-      memberIds: members.items,
-      isMembersTruncated: members.isTruncated,
-      readAt,
-    }));
-  });
+  return Result.combine([actorOf(filter.actor), validateEventType(filter.type)]).asyncAndThen(
+    ([actor, type]) => {
+      const shared: AuditFacetCriteria = { actor, since, onlyWarnings: filter.onlyWarnings };
+      return ResultAsync.combine([
+        loadClampedPage(requested, (pageRequest) =>
+          entries.list(scope, { ...shared, source: filter.source, type }, pageRequest),
+        ),
+        entries.countByType(scope, shared, MAX_AUDIT_TYPES),
+        entries.listMemberIds(scope, MAX_AUDIT_MEMBERS),
+      ] as const).map(([page, types, members]) => ({
+        entries: { ...page, items: page.items.map(toAuditEntryView) },
+        types: types.items,
+        isTypesTruncated: types.isTruncated,
+        memberIds: members.items,
+        isMembersTruncated: members.isTruncated,
+        readAt,
+      }));
+    },
+  );
 }

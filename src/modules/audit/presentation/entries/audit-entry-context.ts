@@ -17,6 +17,7 @@ export interface EntryContext {
   readonly format: AppFormatters;
   readonly pathname: string;
   readonly filter: AuditFilter;
+  readonly pageSize?: number | undefined;
   readonly eventLabels: Readonly<Record<string, string>>;
   readonly names: Readonly<Record<string, string>> | null;
   readonly subjects: AuditSubjects;

@@ -7,7 +7,7 @@ import type { Locale } from '@i18n';
 
 import { getTranslations } from '@i18n/server';
 
-import { buildQueryString } from '@lib/utils';
+import { pageHrefOf } from '@lib/pagination';
 
 import { memberNameOf } from '../entries/audit-labels';
 import { auditParamsOf } from '../schemas/audit-filter-schema';
@@ -83,13 +83,14 @@ export async function AuditLog({
       )}
       {'isWebsitesTruncated' in trail && trail.isWebsitesTruncated && (
         <Alert variant="warning" role="status">
-          {t('across.truncated')}
+          {t(trail.reach === 'platform' ? 'platform.websitesTruncated' : 'across.truncated')}
         </Alert>
       )}
       <AuditEntryList
         locale={locale}
         pathname={pathname}
         filter={filter}
+        pageSize={entries.pageSize}
         entries={entries.items}
         total={entries.total}
         isFiltered={isFiltered(filter)}
@@ -108,6 +109,7 @@ export async function AuditLog({
             types={trail.types}
             eventLabels={eventLabels}
             members={members}
+            namesAvailable={names !== null}
             websites={websites}
           />
         }
@@ -117,11 +119,10 @@ export async function AuditLog({
               locale={locale}
               slice={entries}
               hrefFor={(target) =>
-                `${pathname}${buildQueryString({
+                pageHrefOf(pathname, target, {
                   ...auditParamsOf(filter),
-                  page: target === 1 ? undefined : target,
                   pageSize: entries.pageSize,
-                })}`
+                })
               }
               label={t('pagination.nav')}
             />

@@ -19,7 +19,6 @@ const SOURCE: AuditTrailSource<EventName> = {
     'thing.swept': false,
     'thing.refused': 'member',
   },
-  isWebsite: (id) => id !== 'platform',
 };
 
 const AT = new Date('2026-10-16T08:00:00Z');
@@ -95,6 +94,15 @@ describe('a module event in the trail', () => {
 
   it('is not kept when the policy leaves it in the logs', () => {
     expect(toAuditEntry(event({ type: 'thing.swept', tenantId: SITE_1 }), SOURCE, AT)).toBeNull();
+  });
+
+  it('normalizes uppercase website UUIDs to lowercase', () => {
+    const entry = toAuditEntry(
+      event({ type: 'thing.changed', tenantId: SITE_1.toUpperCase(), actorId: 'actor-1' }),
+      SOURCE,
+      AT,
+    );
+    expect(entry?.websiteId).toBe(SITE_1);
   });
 
   it('is not kept when it belongs to no website', () => {

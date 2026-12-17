@@ -12,11 +12,7 @@ import { getTranslations } from '@i18n/server';
 
 import { buildQueryString } from '@lib/utils';
 
-import {
-  AUDIT_PERIODS,
-  AUDIT_SOURCES,
-  EMPTY_AUDIT_FILTER,
-} from '../../application/contracts/audit-views';
+import { AUDIT_PERIODS, AUDIT_SOURCES } from '../../application/contracts/audit-views';
 import { buildAuditFilterChoices, tallyAuditSources } from '../entries/audit-filter-options';
 import { SOURCE_MESSAGE_KEYS } from '../entries/audit-labels';
 import { auditParamsOf } from '../schemas/audit-filter-schema';
@@ -26,9 +22,6 @@ import type {
   AuditSource,
   AuditTypeCountView,
 } from '../../application/contracts/audit-views';
-
-/** The value of an "any" choice: a select item cannot be empty. */
-export const ANY_CHOICE = ANY_FILTER_VALUE;
 
 export interface AuditFiltersProps {
   readonly locale: Locale;
@@ -42,6 +35,8 @@ export interface AuditFiltersProps {
   readonly eventLabels: Readonly<Record<string, string>>;
   /** The members who appear in the trail, with their names. */
   readonly members: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+  /** False when member names could not be resolved (e.g. auth disabled), avoiding false "Former member" labels. */
+  readonly namesAvailable?: boolean | undefined;
   /** The platform-wide trail offers a website to narrow it to; a website's own trail does not. */
   readonly websites?: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined;
 }
@@ -60,6 +55,7 @@ export async function AuditFilters({
   types,
   eventLabels,
   members,
+  namesAvailable = true,
   websites,
 }: AuditFiltersProps) {
   const t = await getTranslations<'audit'>({ locale, namespace: 'audit' });
@@ -84,6 +80,7 @@ export async function AuditFilters({
     types,
     eventLabels,
     members,
+    namesAvailable,
     websites,
     t,
   });
@@ -116,7 +113,7 @@ export async function AuditFilters({
         label={t('filters.label')}
         applyLabel={t('filters.apply')}
         resetLabel={t('filters.reset')}
-        resetHref={`${pathname}${buildQueryString(auditParamsOf(EMPTY_AUDIT_FILTER))}`}
+        resetHref={pathname}
         className="px-4 py-3"
       >
         {filter.source !== null && <input type="hidden" name="area" value={filter.source} />}
@@ -127,15 +124,15 @@ export async function AuditFilters({
             name="website"
             label={t('filters.website')}
             options={websiteOptions}
-            defaultValue={filter.websiteId ?? ANY_CHOICE}
+            defaultValue={filter.websiteId ?? ANY_FILTER_VALUE}
           />
         )}
         <FilterSelect
           id="audit-event"
           name="event"
           label={t('filters.event')}
-          options={[{ value: ANY_CHOICE, label: t('filters.anyEvent') }, ...eventOptions]}
-          defaultValue={filter.type ?? ANY_CHOICE}
+          options={[{ value: ANY_FILTER_VALUE, label: t('filters.anyEvent') }, ...eventOptions]}
+          defaultValue={filter.type ?? ANY_FILTER_VALUE}
           className="min-w-56 flex-1"
         />
         <FilterSelect
@@ -143,7 +140,7 @@ export async function AuditFilters({
           name="who"
           label={t('filters.who')}
           options={whoOptions}
-          defaultValue={who ?? ANY_CHOICE}
+          defaultValue={who ?? ANY_FILTER_VALUE}
         />
         <FilterSelect
           id="audit-period"

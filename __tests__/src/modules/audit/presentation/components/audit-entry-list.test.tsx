@@ -56,14 +56,16 @@ describe('AuditEntryList with ResponsiveTable', () => {
         readAt: mockEntry.occurredAt,
       }),
     );
-    const trigger = screen.getByRole('button', { name: 'list.details' });
+    const trigger = screen.getByRole('button', { name: 'list.details: website.updated' });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(trigger);
-    const details = screen.getByRole('region', { name: 'list.details' });
+    const details = screen.getByRole('region', { name: 'list.details: website.updated' });
     expect(details.closest('td')).toHaveAttribute('colspan', '6');
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(trigger);
-    expect(screen.queryByRole('region', { name: 'list.details' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'list.details: website.updated' }),
+    ).not.toBeInTheDocument();
   });
   it('renders entries in a ResponsiveTable with column headers', async () => {
     const element = await AuditEntryList({

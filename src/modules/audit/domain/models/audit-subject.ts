@@ -13,7 +13,6 @@ export const AUDIT_SUBJECT_KINDS = [
   'resource',
   'booking',
   'member',
-  'invitation',
 ] as const;
 export type AuditSubjectKind = (typeof AUDIT_SUBJECT_KINDS)[number];
 
@@ -36,6 +35,7 @@ export const AUDIT_SUBJECT_FIELDS = {
   serviceId: 'service',
   locationId: 'location',
   resourceId: 'resource',
+  newResourceId: 'resource',
   bookingId: 'booking',
   subjectId: 'member',
   memberId: 'member',

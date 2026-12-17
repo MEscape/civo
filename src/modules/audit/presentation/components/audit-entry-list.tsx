@@ -30,6 +30,7 @@ export interface AuditEntryListProps {
   readonly locale: Locale;
   readonly pathname: string;
   readonly filter: AuditFilter;
+  readonly pageSize?: number | undefined;
   readonly entries: readonly AuditEntryView[];
   /** Every entry that matches, not only this page. */
   readonly total: number;
@@ -119,9 +120,12 @@ function auditEntryColumns(
       id: 'details',
       label: t('list.details'),
       isAction: true,
-      cell: () => (
+      cell: (entry) => (
         <div className="flex justify-end">
-          <TableRowDetailsTrigger label={t('list.details')} />
+          <TableRowDetailsTrigger
+            label={t('list.details')}
+            accessibleName={`${t('list.details')}: ${describedOf(entry).label}`}
+          />
         </div>
       ),
     },

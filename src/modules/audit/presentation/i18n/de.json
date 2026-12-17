@@ -88,6 +88,7 @@
         "serviceId": "Leistung",
         "locationId": "Standort",
         "resourceId": "Ressource",
+        "newResourceId": "Neue Ressource",
         "bookingId": "Buchung",
         "subjectId": "Betrifft",
         "version": "Version",
@@ -198,7 +199,8 @@
         "name": "Name",
         "description": "Beschreibung",
         "slug": "Adresse",
-        "path": "Pfad"
+        "path": "Pfad",
+        "config": "Konfiguration"
       },
       "website": "Website"
     },
@@ -229,7 +231,8 @@
     },
     "platform": {
       "title": "Protokoll",
-      "description": "Alles, was auf allen Websites festgehalten wurde: was Mitglieder geändert, was Besucher gebucht und wem der Zugriff verweigert wurde. Mit dem Filter auf eine Website eingrenzen."
+      "description": "Alles, was auf allen Websites festgehalten wurde: was Mitglieder geändert, was Besucher gebucht und wem der Zugriff verweigert wurde. Mit dem Filter auf eine Website eingrenzen.",
+      "websitesTruncated": "Im Filter wird nur der erste Teil der Website-Liste angezeigt. Einträge aller Websites sind weiterhin enthalten."
     },
     "across": {
       "title": "Protokoll Ihrer Websites",

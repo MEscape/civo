@@ -1,5 +1,5 @@
 import { createIdParser } from '@lib/result';
-import { isUuid } from '@lib/utils';
+import { isOpaqueId, isUuid, normalizeUuid } from '@lib/utils';
 import type { Brand } from '@lib/utils';
 
 import { AUDIT_VALIDATION_CODES, auditFieldInvalid } from '../errors/audit-errors';
@@ -14,28 +14,15 @@ export type WebsiteId = Brand<string, 'WebsiteId'>;
 export type ActorId = Brand<string, 'ActorId'>;
 
 const ACTOR_ID_MAX_LENGTH = 128;
-const RESERVED_TENANT_SCOPES: ReadonlySet<string> = new Set(['platform', 'unassigned']);
-const ASCII_SPACE_CODE = 0x20;
-const ASCII_DEL_CODE = 0x7f;
-
-function hasDisallowedIdChar(raw: string): boolean {
-  for (let index = 0; index < raw.length; index += 1) {
-    const code = raw.charCodeAt(index);
-    if (code <= ASCII_SPACE_CODE || code === ASCII_DEL_CODE) {
-      return true;
-    }
-  }
-  return false;
-}
 
 /** Canonical website id predicate shared by ingestion, domain parsers, and presentation schemas. */
 export function isValidWebsiteId(raw: string): boolean {
-  return isUuid(raw) && !RESERVED_TENANT_SCOPES.has(raw);
+  return isUuid(raw);
 }
 
 /** Canonical actor id predicate rejecting empty, whitespace, and control-character values. */
 export function isValidActorId(raw: string): boolean {
-  return raw.length > 0 && raw.length <= ACTOR_ID_MAX_LENGTH && !hasDisallowedIdChar(raw);
+  return isOpaqueId(raw, ACTOR_ID_MAX_LENGTH);
 }
 
 /** Brands an audit entry id read from storage. */
@@ -59,14 +46,14 @@ export function toActorId(raw: string): ActorId {
  */
 export const parseAuditEntryId = createIdParser({
   isValid: isUuid,
-  brand: toAuditEntryId,
+  brand: (raw) => toAuditEntryId(normalizeUuid(raw) ?? raw),
   mapError: () => auditFieldInvalid('entryId', AUDIT_VALIDATION_CODES.idInvalid),
 });
 
-/** Brands a website id that arrived from a request, after checking its canonical shape. */
+/** Brands and lowercases a website UUID that arrived from a request. */
 export const parseWebsiteId = createIdParser({
   isValid: isValidWebsiteId,
-  brand: toWebsiteId,
+  brand: (raw) => toWebsiteId(normalizeUuid(raw) ?? raw),
   mapError: () => auditFieldInvalid('websiteId', AUDIT_VALIDATION_CODES.idInvalid),
 });
 

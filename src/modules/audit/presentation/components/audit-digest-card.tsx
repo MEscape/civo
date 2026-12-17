@@ -115,8 +115,8 @@ export async function AuditDigestCard({
                     .map((day) => (
                       <tr key={day.day}>
                         <th scope="row">{format.date(dayInstant(day.day))}</th>
-                        <td>{day.total - day.warnings}</td>
-                        <td>{day.warnings}</td>
+                        <td>{format.number(day.total - day.warnings)}</td>
+                        <td>{format.number(day.warnings)}</td>
                       </tr>
                     ))}
                 </tbody>

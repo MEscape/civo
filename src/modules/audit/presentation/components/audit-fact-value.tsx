@@ -99,8 +99,8 @@ export function FactValue({
     case 'list':
       return (
         <ul className="flex flex-wrap gap-1">
-          {fact.items.map(({ text, key }) => (
-            <li key={text}>
+          {fact.items.map(({ text, key }, index) => (
+            <li key={`${text}:${String(index)}`}>
               <Badge variant="outline">{key === null ? text : t(key)}</Badge>
             </li>
           ))}
