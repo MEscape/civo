@@ -22,12 +22,18 @@ export interface LogContext {
   [key: string]: unknown;
 }
 
+interface NormalizedError {
+  readonly name: string;
+  readonly message: string;
+  readonly stack?: string | undefined;
+}
+
 interface LogEntry {
   level: LogLevel;
   message: string;
   timestamp: string;
   context?: LogContext | undefined;
-  error?: { name: string; message: string; stack?: string | undefined };
+  error?: NormalizedError;
 }
 
 /**
@@ -106,36 +112,35 @@ function printable(value: unknown): string {
 /**
  * An `Error` keeps its stack. An `AppError` is a plain object: its kind and
  * code name it (its `String()` would be "[object Object]"), and an `Error`
- * cause lends its stack.
+ * cause lends its stack. Guarded so a hostile getter or unprintable property
+ * can never cause `logger.error` to throw.
  */
-function normalizeError(error: unknown): {
-  name: string;
-  message: string;
-  stack?: string | undefined;
-} {
-  if (error instanceof Error) {
-    return { name: error.name, message: error.message, stack: error.stack };
+function normalizeError(error: unknown): NormalizedError {
+  try {
+    if (error instanceof Error) {
+      return { name: error.name, message: error.message, stack: error.stack };
+    }
+    if (typeof error === 'object' && error !== null && 'kind' in error && 'code' in error) {
+      const { kind, code, cause } = error as { kind: unknown; code: unknown; cause?: unknown };
+      return {
+        name: printable(kind),
+        message: printable(code),
+        ...(cause instanceof Error ? { stack: cause.stack } : {}),
+      };
+    }
+    return { name: 'UnknownError', message: printable(error) };
+  } catch {
+    return { name: 'UnknownError', message: '[unreadable error]' };
   }
-  if (typeof error === 'object' && error !== null && 'kind' in error && 'code' in error) {
-    const { kind, code, cause } = error as { kind: unknown; code: unknown; cause?: unknown };
-    return {
-      name: String(kind),
-      message: String(code),
-      ...(cause instanceof Error ? { stack: cause.stack } : {}),
-    };
-  }
-  return { name: 'UnknownError', message: printable(error) };
 }
 
 function logError(message: string, error: unknown, context?: LogContext): void {
-  const normalized = normalizeError(error);
-
   write({
     level: 'error',
     message,
     timestamp: new Date().toISOString(),
     context,
-    error: normalized,
+    error: normalizeError(error),
   });
 }
 

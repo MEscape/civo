@@ -1,4 +1,4 @@
-import { isBlank, isPlainObject, oneOf, parseJson, stringifyJson } from '@lib/utils';
+import { MS_PER_MINUTE, isBlank, isPlainObject, oneOf, parseJson, stringifyJson } from '@lib/utils';
 
 import {
   CONSENT_MAX_AGE_MS,
@@ -9,6 +9,10 @@ import {
   type ConsentDecisionSource,
   type ConsentRecord,
 } from './consent';
+
+const FUTURE_CLOCK_SKEW_MINUTES = 5;
+/** Small tolerance for client/server clock drift; far-future timestamps cannot bypass TTL expiry. */
+const MAX_FUTURE_CLOCK_SKEW_MS = FUTURE_CLOCK_SKEW_MINUTES * MS_PER_MINUTE;
 
 const isConsentDecisionSource = oneOf<readonly ConsentDecisionSource[]>([
   'default',
@@ -59,7 +63,13 @@ function parseValidUpdatedAt(updatedAt: unknown, nowMs?: number): string | null 
   if (Number.isNaN(updatedAtMs)) {
     return null;
   }
-  return nowMs !== undefined && nowMs - updatedAtMs > CONSENT_MAX_AGE_MS ? null : updatedAt;
+  if (nowMs !== undefined) {
+    const ageMs = nowMs - updatedAtMs;
+    if (ageMs > CONSENT_MAX_AGE_MS || ageMs < -MAX_FUTURE_CLOCK_SKEW_MS) {
+      return null;
+    }
+  }
+  return updatedAt;
 }
 
 function parseConsentEnvelope(
@@ -95,7 +105,8 @@ function parseConsentEnvelope(
 
 /**
  * Parses and validates a persisted JSON consent string; returns `null` if missing,
- * invalid, expired (`CONSENT_MAX_AGE_MS`), or invalidated by a mismatched `expectedPolicyHash`.
+ * invalid, expired (`CONSENT_MAX_AGE_MS`), future-dated beyond clock skew, or invalidated
+ * by a mismatched `expectedPolicyHash`.
  */
 export function parseConsentRecord(
   raw: string | null | undefined,

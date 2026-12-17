@@ -1,17 +1,26 @@
 import { z } from 'zod';
 
 import { authEnvObjectSchema } from './auth-env-schema';
-import { booleanFlag, httpUrl, integerSetting } from './env-primitives';
+import { booleanFlag, httpUrl, integerSetting, nonEmpty } from './env-primitives';
 import { refineEnv } from './env-rules';
 
 import type { EnvRule } from './env-rules';
-import type { ClientAddressSettings } from './rate-limit-settings';
 
 /**
  * Who tells the application the client's address. Each platform source reads the one header that
  * platform sets itself; `proxies` reads `X-Forwarded-For` for anything else.
  */
 export const CLIENT_ADDRESS_SOURCES = ['vercel', 'cloudflare', 'azure', 'proxies'] as const;
+
+/** Who tells the application the client's address; the list lives with the variable that names it. */
+export type ClientAddressSourceName = (typeof CLIENT_ADDRESS_SOURCES)[number];
+
+/** How the client address of a request is determined. There is no source that resolves nothing. */
+export interface ClientAddressSettings {
+  readonly source: ClientAddressSourceName;
+  /** IPs or CIDR ranges of the proxies in front of the app; only used by `proxies`. */
+  readonly trustedProxies: readonly string[];
+}
 
 const DEFAULT_RATE_LIMIT_ENABLED = true;
 const DEFAULT_RATE_LIMIT_TIMEOUT_MS = 1500;
@@ -32,12 +41,8 @@ const MIN_RATE_LIMIT_SECRET_LENGTH = 32;
  * set, so a deployment needs no remapping. The key secret falls back to
  * `AUTH_SECRET`, and the proxy list is auth's `AUTH_TRUSTED_PROXIES`: both are taken from the
  * authentication schema's own definitions, so this schema validates on its own like the others.
- *
- * Below the schema: what an unset variable means (`effective…`) and `rateLimitEnvRules`, what must
- * hold across the variables. How they become the limiter's settings is `rate-limit-settings.ts`.
- * What production demands (https, the limiter on) is in `env-schema.ts` with the other domains'.
  */
-const rateLimitEnvObjectSchema = z.object({
+export const rateLimitEnvObjectSchema = z.object({
   ...authEnvObjectSchema.pick({ AUTH_SECRET: true, AUTH_TRUSTED_PROXIES: true }).shape,
 
   /** `false` skips rate limiting entirely. Refused in production (see `env-schema.ts`). */
@@ -71,16 +76,6 @@ const rateLimitEnvObjectSchema = z.object({
 /** The rate-limit variables, plus the two it shares with authentication, validated and typed. */
 export type RateLimitEnv = z.infer<typeof rateLimitEnvObjectSchema>;
 
-/*
- * What an unset variable means, in one place: the rules below and `resolveRateLimitSettings` both
- * read it from here.
- */
-
-/** An empty value (`RATE_LIMIT_SECRET=`) is the same as an unset one. */
-export function nonEmpty(value: string | undefined): string | undefined {
-  return value === undefined || value === '' ? undefined : value;
-}
-
 /** The key secret: `RATE_LIMIT_SECRET`, else `AUTH_SECRET`. */
 export function effectiveSecret(env: RateLimitEnv): string | undefined {
   return nonEmpty(env.RATE_LIMIT_SECRET) ?? nonEmpty(env.AUTH_SECRET);
@@ -95,15 +90,9 @@ export function effectiveClientAddress(env: RateLimitEnv): ClientAddressSettings
   return { source, trustedProxies: source === 'proxies' ? env.AUTH_TRUSTED_PROXIES : [] };
 }
 
-/**
- * A trusted proxy is an IP address or an `IP/prefix` range; anything else would silently match
- * nothing. Checked with Zod's own validators rather than `node:net`, which keeps this module free
- * of Node built-ins and so loadable in any runtime the server configuration is read from.
- */
-const proxyEntrySchema = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]);
-
 const restUrl = (env: RateLimitEnv) => nonEmpty(env.UPSTASH_REDIS_REST_URL);
 const isWeak = (secret: string | undefined) => (secret?.length ?? 0) < MIN_RATE_LIMIT_SECRET_LENGTH;
+const proxyEntrySchema = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]);
 
 /** The limiter is off in development only, and then none of its settings matter. */
 const whileEnabled = (breaks: (env: RateLimitEnv) => boolean) => (env: RateLimitEnv) =>
@@ -138,13 +127,11 @@ export const rateLimitEnvRules: ReadonlyArray<EnvRule<RateLimitEnv>> = [
     violated: whileEnabled((env) => nonEmpty(env.UPSTASH_REDIS_REST_TOKEN) === undefined),
     message: 'UPSTASH_REDIS_REST_TOKEN is required while rate limiting is enabled.',
   },
-
   {
     path: 'RATE_LIMIT_SECRET',
     violated: whileEnabled((env) => isWeak(effectiveSecret(env))),
     message: `RATE_LIMIT_SECRET (or AUTH_SECRET as its fallback) must be at least ${MIN_RATE_LIMIT_SECRET_LENGTH} characters while rate limiting is enabled.`,
   },
-
   {
     path: 'RATE_LIMIT_CLIENT_ADDRESS_SOURCE',
     violated: whileEnabled((env) => effectiveClientAddress(env) === undefined),

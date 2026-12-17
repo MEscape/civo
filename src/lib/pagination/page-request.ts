@@ -18,6 +18,10 @@ export const DEFAULT_PAGE_LIMITS: PageLimits = { defaultPageSize: 25, maxPageSiz
 // eslint-disable-next-line no-magic-numbers -- the choices themselves are the definition
 export const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
 
+/** Largest safe SQL `OFFSET` (Postgres 32-bit signed integer ceiling), preventing overflow on hand-edited URLs. */
+const MAX_PAGE_OFFSET = 2_147_483_647;
+const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;
+
 /** One slice of a list, with what a page control needs to draw itself. */
 export interface Page<T> {
   readonly items: readonly T[];
@@ -29,24 +33,34 @@ export interface Page<T> {
 }
 
 function toPositiveInteger(raw: unknown): number | null {
-  const value = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw;
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 ? value : null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!POSITIVE_INTEGER_PATTERN.test(trimmed)) {
+      return null;
+    }
+    const parsed = Number(trimmed);
+    return Number.isSafeInteger(parsed) ? parsed : null;
+  }
+  return typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 1 ? raw : null;
 }
 
 /**
  * The slice a request asks for, from untrusted values (the page and size
- * query parameters): anything that is not a whole number of at least 1 falls
- * back to the default, and the size never exceeds the limit. Never throws,
- * so a hand-edited URL shows the first page instead of an error.
+ * query parameters): anything that is not a base-10 whole number of at least 1 falls
+ * back to the default, `pageSize` never exceeds the limit, and `page` is bounded so
+ * `offsetOf(request)` never overflows SQL `OFFSET`. Never throws, so a hand-edited URL
+ * shows a valid page instead of an error.
  */
 export function resolvePageRequest(
   raw: { readonly page?: unknown; readonly pageSize?: unknown },
   limits: PageLimits = DEFAULT_PAGE_LIMITS,
 ): PageRequest {
   const size = toPositiveInteger(raw.pageSize) ?? limits.defaultPageSize;
+  const pageSize = Math.min(size, limits.maxPageSize);
+  const maxPage = Math.floor(MAX_PAGE_OFFSET / Math.max(1, pageSize)) + 1;
   return {
-    page: toPositiveInteger(raw.page) ?? 1,
-    pageSize: Math.min(size, limits.maxPageSize),
+    page: Math.min(toPositiveInteger(raw.page) ?? 1, maxPage),
+    pageSize,
   };
 }
 
@@ -57,7 +71,7 @@ export function offsetOf(request: PageRequest): number {
 
 /** Pages needed for `total` items; an empty list still has one (empty) page. */
 export function pageCountOf(total: number, pageSize: number): number {
-  return Math.max(1, Math.ceil(total / pageSize));
+  return Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
 }
 
 /** The page of `items` that a repository read for `request`. */

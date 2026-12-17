@@ -1,5 +1,9 @@
 import { isUuid } from '@lib/utils';
 
+// Kept local intentionally to match `privacy/route-sensitivity.ts` under `architecture/layer-imports`.
+const LOCALE_SEGMENTS: ReadonlySet<string> = new Set(['de', 'en']);
+const TENANT_SECTIONS: ReadonlySet<string> = new Set(['websites', 'bookings']);
+
 /**
  * The request header that carries the website a request is about.
  *
@@ -24,18 +28,26 @@ export function isWebsiteId(value: string): boolean {
 }
 
 /**
- * The website an admin address names (`/<locale>/websites/<id>/...` or `/<locale>/bookings/<id>/...`), or `null`. The path must be
- * exactly that shape: the locale first, then `websites` or `bookings`, then a website id. The list
- * (`/websites`), the platform screens beside it and every other address, such as a published
- * site that happens to have a page called "websites", name no website.
+ * The website an admin address names (`/<locale>/websites/<id>/...` or `/<locale>/bookings/<id>/...`),
+ * or `null`. The path must start with a known locale, then `websites` or `bookings`, then a UUID.
+ * Query strings and fragments are ignored; the list (`/websites`), platform screens beside it, API
+ * paths, and published subsites (`/s/websites/<uuid>`) name no website.
  *
  * Keep this in step with `websiteRoutes` (`modules/website`); a test walks that table.
  */
 export function tenantHintFromPathname(pathname: string): string | null {
-  const [, section, candidate] = pathname.split('/').filter((segment) => segment !== '');
-  return (section === 'websites' || section === 'bookings') &&
-    candidate !== undefined &&
-    isWebsiteId(candidate)
-    ? candidate
-    : null;
+  const separator = pathname.search(/[?#]/);
+  const cleanPath = separator === -1 ? pathname : pathname.slice(0, separator);
+  const [locale, section, candidate] = cleanPath.split('/').filter((segment) => segment !== '');
+
+  if (locale === undefined || !LOCALE_SEGMENTS.has(locale)) {
+    return null;
+  }
+  if (section === undefined || !TENANT_SECTIONS.has(section)) {
+    return null;
+  }
+  if (candidate === undefined || !isWebsiteId(candidate)) {
+    return null;
+  }
+  return candidate;
 }

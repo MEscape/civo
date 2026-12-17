@@ -37,18 +37,54 @@ const encode = (text: string) =>
     (c) => `%${c.charCodeAt(0).toString(HEX_RADIX).toUpperCase()}`,
   );
 
+/** Code-point comparison satisfying strict weak ordering (SigV4 requires ASCII/UTF-8 byte order). */
+function compareCodePoints(left: string, right: string): number {
+  if (left < right) {
+    return -1;
+  }
+  return left > right ? 1 : 0;
+}
+
 function canonicalQuery(url: URL): string {
   return [...url.searchParams]
     .map(([name, value]) => [encode(name), encode(value)] as const)
-    .sort(([a], [b]) => (a < b ? -1 : 1)) // names are unique, so there is no tie to break
+    .sort(([nameA, valueA], [nameB, valueB]) => {
+      const byName = compareCodePoints(nameA, nameB);
+      return byName !== 0 ? byName : compareCodePoints(valueA, valueB);
+    })
     .map(([name, value]) => `${name}=${value}`)
     .join('&');
 }
 
+function normalizeHeaderValue(value: string): string {
+  return value.trim().replace(/\s+/g, ' ');
+}
+
+/**
+ * Merges caller headers (folding duplicate mixed-case names with `,` per SigV4) with authoritative
+ * signing headers (`overrides`, which replace any caller-supplied value for the same header name).
+ */
+function mergeHeaders(
+  base: Readonly<Record<string, string>> | undefined,
+  overrides: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const merged = new Map<string, string>();
+  if (base !== undefined) {
+    for (const [name, value] of Object.entries(base)) {
+      const key = name.toLowerCase();
+      const cleaned = normalizeHeaderValue(value);
+      const existing = merged.get(key);
+      merged.set(key, existing === undefined ? cleaned : `${existing},${cleaned}`);
+    }
+  }
+  for (const [name, value] of Object.entries(overrides)) {
+    merged.set(name.toLowerCase(), normalizeHeaderValue(value));
+  }
+  return Object.fromEntries(merged);
+}
+
 function canonicalHeaders(headers: Readonly<Record<string, string>>) {
-  const entries = Object.entries(headers)
-    .map(([name, value]) => [name.toLowerCase(), value.trim().replace(/\s+/g, ' ')] as const)
-    .sort(([a], [b]) => (a < b ? -1 : 1));
+  const entries = Object.entries(headers).sort(([a], [b]) => compareCodePoints(a, b));
   return {
     block: entries.map(([name, value]) => `${name}:${value}\n`).join(''),
     names: entries.map(([name]) => name).join(';'),
@@ -80,11 +116,10 @@ function signature(credentials: SigV4Credentials, stamp: string, canonicalReques
  */
 export function signRequest(credentials: SigV4Credentials, input: SignInput): Request {
   const stamp = amzDate(input.now);
-  const sent = {
-    ...input.headers,
+  const { host: _ignoredHost, ...sent } = mergeHeaders(input.headers, {
     'x-amz-content-sha256': EMPTY_PAYLOAD_SHA256,
     'x-amz-date': stamp,
-  };
+  });
   const { block, names } = canonicalHeaders({ ...sent, host: input.url.host });
   const canonicalRequest = [
     input.method,
@@ -123,7 +158,7 @@ export function presignUrl(
   target.searchParams.set('X-Amz-Date', stamp);
   target.searchParams.set('X-Amz-Expires', String(input.expiresInSeconds));
 
-  const { block, names } = canonicalHeaders({ ...input.headers, host: input.url.host });
+  const { block, names } = canonicalHeaders(mergeHeaders(input.headers, { host: input.url.host }));
   target.searchParams.set('X-Amz-SignedHeaders', names);
 
   const canonicalRequest = [

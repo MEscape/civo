@@ -1,5 +1,4 @@
 import type { AppError } from '@lib/errors';
-import { unique } from '@lib/utils';
 
 import { err, ok } from './app-result';
 
@@ -24,19 +23,32 @@ export function createIdParser<T, E extends AppError>(config: IdParserConfig<T, 
 /**
  * The ids of a lookup by id: those that parse, each once, at most `limit`.
  * A malformed id cannot name anything, so it is dropped rather than failing
- * the whole lookup.
+ * the whole lookup or consuming the result limit.
  */
 export function parseValidIds<T>(
   raw: readonly string[],
   parse: (raw: string) => AppResult<T>,
   limit: number,
 ): T[] {
-  return unique(raw)
-    .slice(0, limit)
-    .flatMap((id) =>
-      parse(id).match(
-        (parsed): T[] => [parsed],
-        () => [],
-      ),
-    );
+  if (limit <= 0) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const valid: T[] = [];
+  for (const candidate of raw) {
+    if (seen.has(candidate)) {
+      continue;
+    }
+    seen.add(candidate);
+
+    const parsed = parse(candidate);
+    if (parsed.isOk()) {
+      valid.push(parsed.value);
+      if (valid.length >= limit) {
+        break;
+      }
+    }
+  }
+  return valid;
 }

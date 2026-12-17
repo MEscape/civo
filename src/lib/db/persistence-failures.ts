@@ -15,6 +15,10 @@ function isExclusionViolation(error: unknown): boolean {
   return SqlQueryError.is(error) && error.sqlState === EXCLUSION_VIOLATION_SQLSTATE;
 }
 
+function findSqlQueryError(chain: readonly unknown[]): SqlQueryError | undefined {
+  return chain.find((candidate): candidate is SqlQueryError => SqlQueryError.is(candidate));
+}
+
 /**
  * Whether a write was refused because it collides with another valid write.
  *
@@ -38,7 +42,7 @@ function isConflict(chain: readonly unknown[]): boolean {
  * named. Never `detail`, which can quote the offending row.
  */
 function queryDiagnostics(chain: readonly unknown[]): Record<string, string | undefined> {
-  const query = chain.find((candidate): candidate is SqlQueryError => SqlQueryError.is(candidate));
+  const query = findSqlQueryError(chain);
   if (query === undefined) {
     return {};
   }
@@ -86,7 +90,7 @@ export function createPersistenceFailures(config: PersistenceFailureConfig) {
       (thrown: unknown): InfrastructureAppError =>
         infrastructureFailure(thrown, causeChain(thrown), operation),
 
-    /** For writes that can violate a unique constraint. */
+    /** For writes that can violate a unique or exclusion constraint. */
     orConflict:
       <C extends ConflictAppError>(operation: string, onConflict: (thrown: unknown) => C) =>
       (thrown: unknown): C | InfrastructureAppError => {
@@ -98,9 +102,9 @@ export function createPersistenceFailures(config: PersistenceFailureConfig) {
 
     /** For single-row writes: Prisma 8 resolves to `null` when nothing matched. */
     requireRow:
-      <N extends NotFoundAppError>(onNotFound: (thrown: unknown) => N) =>
+      <N extends NotFoundAppError>(onNotFound: () => N) =>
       <R extends object>(row: R | null): AppResult<R, N> =>
-        row === null ? err(onNotFound(undefined)) : ok(row),
+        row === null ? err(onNotFound()) : ok(row),
   };
 }
 
@@ -110,7 +114,5 @@ export function createPersistenceFailures(config: PersistenceFailureConfig) {
  * the message.
  */
 export function conflictConstraint(thrown: unknown): string | undefined {
-  return causeChain(thrown).find((candidate): candidate is SqlQueryError =>
-    SqlQueryError.is(candidate),
-  )?.constraint;
+  return findSqlQueryError(causeChain(thrown))?.constraint;
 }

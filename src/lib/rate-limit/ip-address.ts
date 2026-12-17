@@ -15,6 +15,7 @@ const FAMILY_V6 = 6;
 const IPV4_MAPPED_PREFIX_GROUPS = 5;
 const IPV4_MAPPED_MARKER = 'ffff';
 const ZERO_GROUP = '0000';
+const MAX_TCP_PORT = 65_535;
 const CIDR_PREFIX_PATTERN = /^\d+$/;
 
 /** An IP address in a form two spellings of the same host share. */
@@ -117,17 +118,38 @@ function addTrustedProxy(list: BlockList, entry: string): void {
   }
 }
 
-const IPV4_WITH_PORT = /^(\d{1,3}(?:\.\d{1,3}){3}):\d{1,5}$/;
-const BRACKETED_IPV6 = /^\[([^\]]+)\](?::\d{1,5})?$/;
+const IPV4_WITH_PORT = /^(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})$/;
+const BRACKETED_IPV6 = /^\[([^\]]+)\](?::(\d{1,5}))?$/;
+
+function isValidPort(portText: string): boolean {
+  const port = Number(portText);
+  return port >= 1 && port <= MAX_TCP_PORT;
+}
 
 /**
  * One hop of a forwarded header. Some proxies append `address:port` (Azure App Service and
- * Application Gateway, for IPv4) or `[address]:port`; the port is not part of the client, so it is
- * dropped. Anything else that is not an IP address is `null`.
+ * Application Gateway, for IPv4) or `[ipv6]:port`; a valid port (`1..65535`) is dropped.
+ * Bracketed IPv4 literals, out-of-range ports, or non-IP strings return `null`.
  */
 export function parseHop(text: string): ParsedIp | null {
-  const withoutPort = IPV4_WITH_PORT.exec(text)?.[1] ?? BRACKETED_IPV6.exec(text)?.[1] ?? text;
-  return parseIp(withoutPort);
+  const v4Match = IPV4_WITH_PORT.exec(text);
+  if (v4Match !== null) {
+    const ip = String(v4Match[1]);
+    const port = String(v4Match[2]);
+    return isValidPort(port) ? parseIp(ip) : null;
+  }
+
+  const v6Match = BRACKETED_IPV6.exec(text);
+  if (v6Match !== null) {
+    const ip = String(v6Match[1]);
+    const port = v6Match[2];
+    if (port !== undefined && !isValidPort(port)) {
+      return null;
+    }
+    return isIP(ip) === FAMILY_V6 ? parseIp(ip) : null;
+  }
+
+  return parseIp(text);
 }
 
 /**

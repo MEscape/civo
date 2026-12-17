@@ -3,17 +3,9 @@ import 'server-only';
 import type { Result } from '@lib/result';
 
 import { escalate } from './escalate';
+import { isRefusalKind } from './refusal-kinds';
 
 import type { AppError } from './app-error';
-
-/** The refusals that mean "this is not for you, or not there": a block that is optional shows nothing. */
-const ABSENT_KINDS: ReadonlySet<AppError['kind']> = new Set([
-  'forbidden',
-  'unauthorized',
-  'validation',
-  'not_found',
-  'conflict',
-]);
 
 /**
  * For a block of a screen that may simply be absent (a card on an overview the actor may not see):
@@ -27,5 +19,5 @@ export async function orNull<T, E extends AppError = AppError>(
   if (result.isOk()) {
     return result.value;
   }
-  return ABSENT_KINDS.has(result.error.kind) ? null : escalate(result.error);
+  return isRefusalKind(result.error.kind) ? null : escalate(result.error);
 }

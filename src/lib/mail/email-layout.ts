@@ -1,4 +1,4 @@
-import { escapeHtml, invariant, isDefined, isValidUrl } from '@lib/utils';
+import { escapeHtml, invariant, isDefined, isValidUrl, trimToNull } from '@lib/utils';
 
 import {
   creditLine,
@@ -42,7 +42,8 @@ export interface RenderedEmail {
 }
 
 function renderText(content: EmailContent, brand: EmailBrand): string {
-  const { locale, greeting, intro, facts = [], action = null, outro } = content;
+  const { locale, intro, facts = [], action = null, outro } = content;
+  const greeting = trimToNull(content.greeting);
   return [
     greeting,
     intro,
@@ -56,10 +57,11 @@ function renderText(content: EmailContent, brand: EmailBrand): string {
 }
 
 function renderCard(content: EmailContent, styles: EmailStyles): string {
-  const { locale, title, greeting, intro, facts = [], action = null, outro } = content;
+  const { locale, title, intro, facts = [], action = null, outro } = content;
+  const greeting = trimToNull(content.greeting);
   const inner = [
     `<h1 style="${styles.heading}">${escapeHtml(title)}</h1>`,
-    greeting ? `<p style="${styles.greeting}">${escapeHtml(greeting)}</p>` : null,
+    greeting !== null ? `<p style="${styles.greeting}">${escapeHtml(greeting)}</p>` : null,
     `<p style="${styles.paragraph}">${escapeHtml(intro)}</p>`,
     facts.length > 0 ? renderFacts(facts, styles) : null,
     action ? renderAction(action, styles, locale) : null,

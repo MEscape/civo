@@ -1,9 +1,11 @@
 import { z } from 'zod';
 
-import { buildQueryString } from '@lib/utils';
+import { buildQueryString, clamp, isDefined, noop, trimToNull } from '@lib/utils';
 
 const FORWARD_URL = 'https://api.mapbox.com/search/geocode/v6/forward';
 const DEFAULT_LIMIT = 5;
+/** Mapbox Geocoding v6 caps forward search results at 10 per request. */
+const MAX_LIMIT = 10;
 /** What a person types an address for: not countries, regions or points of interest. */
 const PLACE_TYPES = 'address,street,postcode,locality,place';
 
@@ -43,7 +45,8 @@ const responseSchema = z.object({
 /**
  * Finds places by their written address through Mapbox's forward geocoding, for showing them on a
  * Mapbox map (temporary results: they are drawn, never stored). Empty text finds nothing without
- * asking. A refusal or a failed request throws; an answer of an unknown shape finds nothing.
+ * asking. A refusal or a failed request throws; an answer of an unknown shape (including invalid
+ * JSON) finds nothing.
  */
 export async function searchAddresses(
   { query, accessToken, language, limit = DEFAULT_LIMIT, signal }: GeocodeRequest,
@@ -53,11 +56,14 @@ export async function searchAddresses(
   if (text === '') {
     return [];
   }
+  const boundedLimit = Number.isFinite(limit)
+    ? clamp(Math.trunc(limit), 1, MAX_LIMIT)
+    : DEFAULT_LIMIT;
   const search = buildQueryString({
     q: text,
     access_token: accessToken,
     language,
-    limit,
+    limit: boundedLimit,
     types: PLACE_TYPES,
     autocomplete: true,
   });
@@ -65,17 +71,26 @@ export async function searchAddresses(
     ...(signal === undefined ? {} : { signal }),
   });
   if (!response.ok) {
+    await response.body?.cancel().catch(noop);
     throw new Error(`geocoding.failed.${response.status}`);
   }
-  const parsed = responseSchema.safeParse(await response.json());
+
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    return [];
+  }
+
+  const parsed = responseSchema.safeParse(body);
   if (!parsed.success) {
     return [];
   }
   return parsed.data.features.map(({ geometry, properties }) => ({
     id: properties.mapbox_id,
     label:
-      properties.full_address ??
-      [properties.name, properties.place_formatted].filter(Boolean).join(', '),
+      trimToNull(properties.full_address) ??
+      [properties.name, properties.place_formatted].map(trimToNull).filter(isDefined).join(', '),
     lng: geometry.coordinates[0],
     lat: geometry.coordinates[1],
   }));

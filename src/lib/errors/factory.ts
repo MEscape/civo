@@ -43,7 +43,7 @@ export function forbiddenError(code: string, message: string): ForbiddenAppError
   return { kind: 'forbidden', code, message };
 }
 
-/** `retryAfterSeconds` is rounded up to a whole second and is never below 1. */
+/** `retryAfterSeconds` is rounded up to a finite whole second and is never below 1. */
 export function rateLimitedError(
   code: string,
   message: string,
@@ -53,7 +53,9 @@ export function rateLimitedError(
     kind: 'rate_limited',
     code,
     message,
-    retryAfterSeconds: Math.max(1, Math.ceil(retryAfterSeconds)),
+    retryAfterSeconds: Number.isFinite(retryAfterSeconds)
+      ? Math.max(1, Math.ceil(retryAfterSeconds))
+      : 1,
   };
 }
 

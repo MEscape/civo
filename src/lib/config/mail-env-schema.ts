@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-import { booleanFlag, httpUrl, integerSetting } from './env-primitives';
-import { refineEnv } from './env-rules';
+import { booleanFlag, httpUrl, integerSetting, nonBlankString } from './env-primitives';
 
 import type { EnvRule } from './env-rules';
 
@@ -10,24 +9,24 @@ const DEFAULT_SMTP_PORT = 1025;
 const MAX_TCP_PORT = 65_535;
 const DEFAULT_RESEND_API_URL = 'https://api.resend.com/emails';
 
-const mailEnvObjectSchema = z.object({
+export const mailEnvObjectSchema = z.object({
   /** `none` sends nothing: a mail the application needs fails loudly, an optional one is skipped with a warning. */
   MAIL_PROVIDER: z.enum(['none', 'resend', 'smtp']).default('none'),
   /** Sender of every outgoing mail. Required with any provider but `none`. */
-  MAIL_FROM: z.string().min(1).optional(),
+  MAIL_FROM: nonBlankString.optional(),
 
   /** Resend only. */
-  MAIL_API_KEY: z.string().min(1).optional(),
+  MAIL_API_KEY: nonBlankString.optional(),
   MAIL_API_URL: httpUrl.default(DEFAULT_RESEND_API_URL),
 
   /** SMTP only. */
-  MAIL_SMTP_HOST: z.string().min(1).optional(),
+  MAIL_SMTP_HOST: nonBlankString.optional(),
   MAIL_SMTP_PORT: integerSetting(DEFAULT_SMTP_PORT, { max: MAX_TCP_PORT }),
   /** `true` connects over TLS from the first byte (typically port 465). */
   MAIL_SMTP_SECURE: booleanFlag(false),
   /** Credentials of an authenticated relay, set together. A local catcher (Mailpit) needs neither. */
-  MAIL_SMTP_USER: z.string().min(1).optional(),
-  MAIL_SMTP_PASSWORD: z.string().min(1).optional(),
+  MAIL_SMTP_USER: nonBlankString.optional(),
+  MAIL_SMTP_PASSWORD: nonBlankString.optional(),
 });
 
 /** The mail variables, validated and typed. */
@@ -82,6 +81,3 @@ export const mailEnvRules: ReadonlyArray<EnvRule<MailEnv>> = [
     message: 'MAIL_FROM is required when MAIL_PROVIDER is not "none".',
   },
 ];
-
-/** The mail variables with their cross-variable rules; composed into the server schema. */
-export const mailEnvSchema = mailEnvObjectSchema.superRefine(refineEnv(mailEnvRules));

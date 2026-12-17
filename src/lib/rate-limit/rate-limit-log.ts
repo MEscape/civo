@@ -49,7 +49,11 @@ export function createLogThrottle(clock: Clock, intervalMs: number): LogThrottle
       const nowMs = clock.now().getTime();
       const entry = tracked.get(key);
 
-      if (entry !== undefined && nowMs - entry.lastWrittenAtMs < intervalMs) {
+      if (
+        entry !== undefined &&
+        nowMs >= entry.lastWrittenAtMs &&
+        nowMs - entry.lastWrittenAtMs < intervalMs
+      ) {
         entry.suppressed += 1;
         return { write: false, suppressed: 0 };
       }

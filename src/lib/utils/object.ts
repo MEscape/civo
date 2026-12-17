@@ -31,15 +31,21 @@ export function hasOwnKey<T extends object>(obj: T, key: PropertyKey): key is ke
 }
 
 /**
- * A new object with only the listed keys, those the object has as its own.
+ * A new object with only the listed keys, those the object has as its own. A key named `__proto__`
+ * stays an own data property instead of mutating the prototype of the result.
  *
  * @example pick({ a: 1, b: 2 }, ['a']) // { a: 1 }
  */
 export function pick<T extends object, K extends keyof T>(obj: T, keys: readonly K[]): Pick<T, K> {
-  const result = {} as Pick<T, K>; // Filled below for exactly the keys in Pick<T, K>.
+  const result = {} as Pick<T, K>;
   for (const key of keys) {
     if (Object.hasOwn(obj, key)) {
-      result[key] = obj[key];
+      Object.defineProperty(result, key, {
+        value: obj[key],
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
   }
   return result;

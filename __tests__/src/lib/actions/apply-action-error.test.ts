@@ -74,7 +74,7 @@ describe('applyActionError', () => {
     expect(setError).not.toHaveBeenCalled();
   });
 
-  it('skips a field that carries no codes', () => {
+  it('skips a field that carries no codes and falls back to the form-level code', () => {
     const setError = vi.fn();
 
     const shown = applyActionError<Values>(
@@ -83,6 +83,6 @@ describe('applyActionError', () => {
     );
 
     expect(setError).not.toHaveBeenCalled();
-    expect(shown).toBeNull();
+    expect(shown).toBe('site.invalid_input');
   });
 });

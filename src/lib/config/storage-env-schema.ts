@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { httpUrl } from './env-primitives';
+import { httpUrl, nonBlankString } from './env-primitives';
 import { refineEnv } from './env-rules';
 
 import type { EnvRule } from './env-rules';
@@ -10,16 +10,16 @@ const bucketName = z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, {
   error: 'Must be a 3-63 character bucket name of lower-case letters, digits, "." and "-".',
 });
 
-const storageEnvObjectSchema = z.object({
+export const storageEnvObjectSchema = z.object({
   /**
    * The S3 API of the service: Neon Object Storage (`AWS_ENDPOINT_URL_S3`) in production, the
    * SeaweedFS container locally. Buckets are always addressed as `endpoint/bucket/key`.
    */
   STORAGE_S3_ENDPOINT: httpUrl,
   /** The region the service signs for (Neon: its `AWS_REGION`). Unset: `auto`, which most services accept. */
-  STORAGE_S3_REGION: z.string().min(1).optional(),
-  STORAGE_S3_ACCESS_KEY_ID: z.string().min(1),
-  STORAGE_S3_SECRET_ACCESS_KEY: z.string().min(1),
+  STORAGE_S3_REGION: nonBlankString.optional(),
+  STORAGE_S3_ACCESS_KEY_ID: nonBlankString,
+  STORAGE_S3_SECRET_ACCESS_KEY: nonBlankString,
   /** Holds public objects; its whole content is readable through `STORAGE_PUBLIC_BASE_URL`. */
   STORAGE_S3_PUBLIC_BUCKET: bucketName.optional(),
   /** Holds private objects, readable only through short-lived signed URLs. Never exposed publicly. */
@@ -35,7 +35,7 @@ const storageEnvObjectSchema = z.object({
 /** The storage variables, validated and typed. */
 export type StorageEnv = z.infer<typeof storageEnvObjectSchema>;
 
-/** A public origin is a place, not a request: credentials, a query or a fragment do not belong in it. */
+/** An endpoint or public origin is a place, not a request: credentials, a query or a fragment do not belong in it. */
 const carriesMoreThanAPlace = (url: string) => {
   const { username, password, search, hash } = new URL(url);
   return Boolean(username || password || search || hash);
@@ -48,6 +48,11 @@ const carriesMoreThanAPlace = (url: string) => {
  * bucket, where it is served from.
  */
 export const storageEnvRules: ReadonlyArray<EnvRule<StorageEnv>> = [
+  {
+    path: 'STORAGE_S3_ENDPOINT',
+    violated: (env) => carriesMoreThanAPlace(env.STORAGE_S3_ENDPOINT),
+    message: 'STORAGE_S3_ENDPOINT must not contain credentials, a query or a fragment.',
+  },
   {
     path: 'STORAGE_S3_PUBLIC_BUCKET',
     violated: (env) => !env.STORAGE_S3_PUBLIC_BUCKET && !env.STORAGE_S3_PRIVATE_BUCKET,

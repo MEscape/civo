@@ -1,7 +1,7 @@
 import type { Clock } from '@lib/clock';
 import { err, ok, ResultAsync } from '@lib/result';
 import type { AppResult, AppResultAsync } from '@lib/result';
-import { MS_PER_SECOND, retry, stripTrailingSlash } from '@lib/utils';
+import { MS_PER_SECOND, noop, retry, stripTrailingSlash } from '@lib/utils';
 
 import {
   validateObjectKey,
@@ -63,6 +63,11 @@ export interface S3ObjectStoreOptions {
 
 type Outcome<T> = AppResult<T, StorageError>;
 
+/** Releases an unread response body so the underlying HTTP connection can be reused immediately. */
+async function discardBody(response: Response): Promise<void> {
+  await response.body?.cancel().catch(noop);
+}
+
 /**
  * `ObjectStore` over the S3 protocol, spoken directly with SigV4 signing (`sigv4.ts`) instead of
  * a vendor SDK, so it adds no dependency. Production is Neon Object Storage; the same code serves
@@ -114,6 +119,7 @@ export class S3ObjectStore implements ObjectStore {
         return err(url.error);
       }
 
+      const now = this.options.clock.now();
       const signedUrl = presignUrl(this.credentials, {
         method: 'PUT',
         url: url.value,
@@ -123,7 +129,7 @@ export class S3ObjectStore implements ObjectStore {
           'content-length': String(request.byteSize),
           'cache-control': request.cacheControl,
         },
-        now: this.options.clock.now(),
+        now,
         expiresInSeconds: request.expiresInSeconds,
       });
       return ok<UploadTarget>({
@@ -131,47 +137,47 @@ export class S3ObjectStore implements ObjectStore {
         url: signedUrl,
         // Content-Length is the client's HTTP stack's to set, from the body it sends.
         headers: { 'content-type': request.contentType, 'cache-control': request.cacheControl },
-        expiresAt: new Date(
-          this.options.clock.now().getTime() + request.expiresInSeconds * MS_PER_SECOND,
-        ),
+        expiresAt: new Date(now.getTime() + request.expiresInSeconds * MS_PER_SECOND),
       });
     });
   }
 
   head(location: ObjectLocation): AppResultAsync<StoredObject | null, StorageError> {
-    return this.settle(() =>
-      this.withRetry(async () => {
-        const url = this.urlFor(location);
-        if (url.isErr()) {
-          return err(url.error);
-        }
+    return this.settle(() => {
+      const url = this.urlFor(location);
+      if (url.isErr()) {
+        return err(url.error);
+      }
+      return this.withRetry(async () => {
         const response = await this.call('HEAD', this.sign('HEAD', url.value));
         if (response.isErr()) {
           return err(response.error);
         }
         if (response.value.status === NOT_FOUND) {
+          await discardBody(response.value);
           return ok(null);
         }
         if (!response.value.ok) {
           return err(await s3Failure('HEAD', response.value));
         }
+        await discardBody(response.value);
         return ok(describeObject(response.value));
-      }),
-    );
+      });
+    });
   }
 
   readStart(location: ObjectLocation, byteCount: number): AppResultAsync<Uint8Array, StorageError> {
-    return this.settle(() =>
-      this.withRetry(async () => {
-        const count = validateReadStartBytes(byteCount);
-        if (count.isErr()) {
-          return err(count.error);
-        }
-        const url = this.urlFor(location);
-        if (url.isErr()) {
-          return err(url.error);
-        }
+    return this.settle(() => {
+      const count = validateReadStartBytes(byteCount);
+      if (count.isErr()) {
+        return err(count.error);
+      }
+      const url = this.urlFor(location);
+      if (url.isErr()) {
+        return err(url.error);
+      }
 
+      return this.withRetry(async () => {
         const response = await this.call(
           'GET',
           this.sign('GET', url.value, { range: `bytes=0-${byteCount - 1}` }),
@@ -180,10 +186,12 @@ export class S3ObjectStore implements ObjectStore {
           return err(response.error);
         }
         if (response.value.status === NOT_FOUND) {
+          await discardBody(response.value);
           return err(storageObjectNotFound());
         }
         // An empty object cannot satisfy any range.
         if (response.value.status === RANGE_NOT_SATISFIABLE) {
+          await discardBody(response.value);
           return ok(new Uint8Array());
         }
         if (!response.value.ok) {
@@ -195,28 +203,29 @@ export class S3ObjectStore implements ObjectStore {
           // The body can be cut off after the headers arrived.
           return err(transportFailure('GET', cause));
         }
-      }),
-    );
+      });
+    });
   }
 
   delete(location: ObjectLocation): AppResultAsync<void, StorageError> {
-    return this.settle(() =>
-      this.withRetry(async () => {
-        const url = this.urlFor(location);
-        if (url.isErr()) {
-          return err(url.error);
-        }
+    return this.settle(() => {
+      const url = this.urlFor(location);
+      if (url.isErr()) {
+        return err(url.error);
+      }
+      return this.withRetry(async () => {
         const response = await this.call('DELETE', this.sign('DELETE', url.value));
         if (response.isErr()) {
           return err(response.error);
         }
         // Deleting what is already gone is a success.
         if (response.value.ok || response.value.status === NOT_FOUND) {
+          await discardBody(response.value);
           return ok(undefined);
         }
         return err(await s3Failure('DELETE', response.value));
-      }),
-    );
+      });
+    });
   }
 
   createReadUrl(request: ReadUrlRequest): AppResultAsync<string, StorageError> {

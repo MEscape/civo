@@ -1,13 +1,26 @@
 import { I18N_CONFIG } from '@i18n';
 
+import { stripTrailingSlash } from '@lib/utils';
+
 import { toLocalizedPath } from './to-localized-path';
 
-/** hreflang map including `x-default` (the default locale). Every page must list itself and all its siblings. */
-export function buildAlternateLanguages(pathname: string): Record<string, string> {
+/**
+ * Builds the `hreflang` map for all configured locales plus `x-default` (the default locale).
+ * Pass `baseUrl` when absolute URLs are required (e.g. `sitemap.xml`); omit for relative
+ * paths resolved against Next.js `metadataBase`.
+ */
+export function buildAlternateLanguages(
+  pathname: string,
+  baseUrl?: string,
+): Record<string, string> {
+  const prefix = baseUrl === undefined ? '' : stripTrailingSlash(baseUrl);
   return {
     ...Object.fromEntries(
-      I18N_CONFIG.locales.map((locale) => [locale, toLocalizedPath(locale, pathname)]),
+      I18N_CONFIG.locales.map((locale) => [
+        locale,
+        `${prefix}${toLocalizedPath(locale, pathname)}`,
+      ]),
     ),
-    'x-default': toLocalizedPath(I18N_CONFIG.defaultLocale, pathname),
+    'x-default': `${prefix}${toLocalizedPath(I18N_CONFIG.defaultLocale, pathname)}`,
   };
 }

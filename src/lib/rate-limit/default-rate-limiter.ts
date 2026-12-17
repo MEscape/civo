@@ -28,12 +28,11 @@ function buildLimiter(): RateLimiter {
     return disabledRateLimiter;
   }
 
-  // The key secret is part of every counter's key. Instances that do not share one count the same
-  // client under different keys, so the "shared" limit would silently become one limit per
-  // instance; there is no random fallback.
+  // The key secret is part of every counter's key; never fall back to an empty or random key.
   if (settings.keySecret.length === 0) {
     throw new Error('A shared rate-limit store needs a configured key secret.');
   }
+
   return createRateLimiter({
     store: new UpstashRateLimitStore({
       restUrl: settings.restUrl,

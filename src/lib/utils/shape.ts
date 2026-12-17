@@ -47,7 +47,8 @@ export function optional<T>(guard: Guard<T>): Guard<T | undefined> {
  * @example oneOf(['draft', 'live'] as const)('live') // true
  */
 export function oneOf<const T extends readonly string[]>(values: T): Guard<T[number]> {
-  return (value): value is T[number] => values.some((candidate) => candidate === value);
+  const allowed: ReadonlySet<unknown> = new Set(values);
+  return (value): value is T[number] => allowed.has(value);
 }
 
 /**

@@ -1,5 +1,7 @@
 import { createHmac } from 'node:crypto';
 
+import { isBlank } from '@lib/utils';
+
 /**
  * Who a budget is counted against. A closed set of shapes, never a raw string,
  * so a caller cannot invent a key that is too broad (everyone shares it) or
@@ -82,6 +84,9 @@ export function buildBucketKey(
     // Never counted: a shared counter for "everyone we could not identify" would let one
     // flood lock all of them out. The limiter applies `onUnresolvedClient` before this point.
     return { isValid: false, problem: 'an unresolved client has no counter' };
+  }
+  if (isBlank(secret)) {
+    return { isValid: false, problem: 'key secret is empty' };
   }
 
   const raw = rawPartsOf(subject);

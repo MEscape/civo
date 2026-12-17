@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
-import { httpUrl } from './env-primitives';
+import { httpUrl, nonEmpty } from './env-primitives';
 import { refineEnv } from './env-rules';
-import { nonEmpty } from './rate-limit-env-schema';
 
 import type { EnvRule } from './env-rules';
 
@@ -26,6 +25,7 @@ export const LEGAL_INFRASTRUCTURE_ENV_KEYS = [
   'LEGAL_MAIL_PROVIDER_NAME',
   'LEGAL_MAIL_REGION',
 ] as const;
+
 export const LEGAL_OPERATOR_BUNDESLAND_CODES = [
   'DE-BW',
   'DE-BY',
@@ -45,10 +45,10 @@ export const LEGAL_OPERATOR_BUNDESLAND_CODES = [
   'DE-TH',
 ] as const;
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const emailSchema = z.email();
 const optionalTrimmed = z.string().trim().optional();
 
-const legalEnvObjectSchema = z.object({
+export const legalEnvObjectSchema = z.object({
   // Hosting & Infrastructure disclosure overrides (dynamically configurable per deployment)
   LEGAL_HOSTING_PROVIDER: optionalTrimmed,
   LEGAL_HOSTING_REGION: optionalTrimmed,
@@ -101,7 +101,7 @@ export type LegalEnv = z.infer<typeof legalEnvObjectSchema>;
 
 function isInvalidOptionalEmail(value: string | undefined): boolean {
   const cleaned = nonEmpty(value);
-  return cleaned !== undefined && !EMAIL_PATTERN.test(cleaned);
+  return cleaned !== undefined && !emailSchema.safeParse(cleaned).success;
 }
 
 function isInvalidOptionalHttpUrl(value: string | undefined): boolean {

@@ -1,4 +1,4 @@
-import { invariant, isJsonValue, parseJson, stringifyJson } from '@lib/utils';
+import { parseJson, stringifyJson } from '@lib/utils';
 import type { JsonValue } from '@lib/utils';
 
 /**
@@ -12,7 +12,6 @@ import type { JsonValue } from '@lib/utils';
  * @throws JsonStringifyError when the value cannot be written as JSON
  */
 export function toJsonValue(value: unknown): JsonValue {
-  const plain = parseJson(stringifyJson(value));
-  invariant(isJsonValue(plain), 'Parsed JSON text is always JSON data.');
-  return plain;
+  // `stringifyJson` produces valid JSON text, and `JSON.parse` only ever returns `JsonValue`.
+  return parseJson(stringifyJson(value)) as JsonValue;
 }

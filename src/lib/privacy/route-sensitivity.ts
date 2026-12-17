@@ -15,10 +15,10 @@ export type RouteSensitivity =
   | 'api_internal';
 
 // Kept local intentionally: `src/lib/*` cannot import `@i18n` under `architecture/layer-imports`.
-const LOCALE_SEGMENTS = new Set(['de', 'en']);
-const API_SEGMENTS = new Set(['api', 'trpc']);
-const ADMIN_SEGMENTS = new Set(['websites', 'bookings']);
-const AUTH_SEGMENTS = new Set([
+const LOCALE_SEGMENTS: ReadonlySet<string> = new Set(['de', 'en']);
+const API_SEGMENTS: ReadonlySet<string> = new Set(['api', 'trpc']);
+const ADMIN_SEGMENTS: ReadonlySet<string> = new Set(['websites', 'bookings']);
+const AUTH_SEGMENTS: ReadonlySet<string> = new Set([
   'sign-in',
   'forgot-password',
   'reset-password',
@@ -26,7 +26,7 @@ const AUTH_SEGMENTS = new Set([
   'email-verified',
   'profile',
 ]);
-const MARKETING_SEGMENTS = new Set([
+const MARKETING_SEGMENTS: ReadonlySet<string> = new Set([
   'privacy',
   'legal-notice',
   'accessibility',
@@ -34,7 +34,7 @@ const MARKETING_SEGMENTS = new Set([
   'cookie-policy',
   'terms',
 ]);
-const CITIZEN_BOOKING_SEGMENTS = new Set([
+const CITIZEN_BOOKING_SEGMENTS: ReadonlySet<string> = new Set([
   'booking',
   'bookings',
   'book',
@@ -50,19 +50,16 @@ function splitUrlParts(rawPathname: string): {
   readonly cleanPath: string;
   readonly queryPart: string;
 } {
-  const queryIndex = rawPathname.indexOf('?');
-  const beforeQuery = queryIndex === -1 ? rawPathname : rawPathname.slice(0, queryIndex);
-  const hashIndex = beforeQuery.indexOf('#');
-  const cleanPath = hashIndex === -1 ? beforeQuery : beforeQuery.slice(0, hashIndex);
-
+  const hashIndex = rawPathname.indexOf('#');
+  const withoutHash = hashIndex === -1 ? rawPathname : rawPathname.slice(0, hashIndex);
+  const queryIndex = withoutHash.indexOf('?');
   if (queryIndex === -1) {
-    return { cleanPath, queryPart: '' };
+    return { cleanPath: withoutHash, queryPart: '' };
   }
-
-  const afterQuery = rawPathname.slice(queryIndex + 1);
-  const queryHashIndex = afterQuery.indexOf('#');
-  const queryPart = queryHashIndex === -1 ? afterQuery : afterQuery.slice(0, queryHashIndex);
-  return { cleanPath, queryPart };
+  return {
+    cleanPath: withoutHash.slice(0, queryIndex),
+    queryPart: withoutHash.slice(queryIndex + 1),
+  };
 }
 
 const HEAD_RULES: ReadonlyArray<readonly [ReadonlySet<string>, RouteSensitivity]> = [

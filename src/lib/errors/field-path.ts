@@ -3,11 +3,22 @@ export const ROOT_FIELD = '_form';
 
 const FIELD_PATH_SEPARATOR = '.';
 
+type BuiltinObject = Date | RegExp | ((...args: never[]) => unknown) | readonly unknown[];
+
+type NestedPlainObject<T> =
+  NonNullable<T> extends BuiltinObject
+    ? never
+    : NonNullable<T> extends object
+      ? NonNullable<T>
+      : never;
+
 /** Every dotted path of an object type (`'colors' | 'colors.primary'`), to type a form's field names. */
 export type NestedKeyOf<ObjectType extends object> = {
-  [Key in keyof ObjectType & (string | number)]: ObjectType[Key] extends object
-    ? `${Key}` | `${Key}.${NestedKeyOf<ObjectType[Key]>}`
-    : `${Key}`;
+  [Key in keyof ObjectType & (string | number)]: [NestedPlainObject<ObjectType[Key]>] extends [
+    never,
+  ]
+    ? `${Key}`
+    : `${Key}` | `${Key}.${NestedKeyOf<NestedPlainObject<ObjectType[Key]>>}`;
 }[keyof ObjectType & (string | number)];
 
 type JoinPath<T extends ReadonlyArray<string | number>> = T extends readonly []

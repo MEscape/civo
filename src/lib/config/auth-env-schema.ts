@@ -2,8 +2,15 @@ import { z } from 'zod';
 
 import { SECONDS_PER_DAY, SECONDS_PER_MINUTE } from '@lib/utils';
 
-import { booleanFlag, commaSeparatedList, integerSetting, postgresUrl } from './env-primitives';
-import { refineEnv } from './env-rules';
+import {
+  booleanFlag,
+  commaSeparatedList,
+  integerSetting,
+  nonBlankString,
+  nonEmpty,
+  postgresUrl,
+  trustedProxyEntry,
+} from './env-primitives';
 
 import type { EnvRule } from './env-rules';
 
@@ -24,7 +31,7 @@ export const authEnvObjectSchema = z.object({
   /** `false` skips sign-in and acts as `AUTH_DEV_ACTOR_ROLE`. Refused in production (see `env-schema.ts`). */
   AUTH_ENABLED: booleanFlag(DEFAULT_AUTH_ENABLED),
 
-  /** Signs sessions and tokens. Required, at least `MIN_AUTH_SECRET_LENGTH` characters, once auth is enabled. */
+  /** Signs sessions and tokens. Required, at least `MIN_AUTH_SECRET_LENGTH` non-whitespace characters, once auth is enabled. */
   AUTH_SECRET: z.string().optional(),
 
   /** Database holding the authentication tables. Required once auth is enabled. */
@@ -44,8 +51,8 @@ export const authEnvObjectSchema = z.object({
   /** Hard cap on a session's total age, however often it is extended. Not below the session lifetime. */
   AUTH_SESSION_MAX_LIFETIME_SECONDS: integerSetting(DEFAULT_SESSION_MAX_LIFETIME_SECONDS),
 
-  /** IPs or CIDR ranges of the reverse proxies in front of the app. Entries are checked by the rate-limit rules. */
-  AUTH_TRUSTED_PROXIES: commaSeparatedList,
+  /** IPs or CIDR ranges of the reverse proxies in front of the app. */
+  AUTH_TRUSTED_PROXIES: commaSeparatedList.pipe(z.array(trustedProxyEntry)),
 
   /**
    * Platform administrators by (verified) e-mail address: the bootstrap of a
@@ -57,7 +64,7 @@ export const authEnvObjectSchema = z.object({
     .pipe(z.array(z.email({ error: 'Must be an e-mail address.' }))),
 
   /** The role acted as when `AUTH_ENABLED=false`. Unused while auth is enabled. */
-  AUTH_DEV_ACTOR_ROLE: z.string().min(1).default(DEFAULT_DEV_ACTOR_ROLE),
+  AUTH_DEV_ACTOR_ROLE: nonBlankString.default(DEFAULT_DEV_ACTOR_ROLE),
 });
 
 /** The authentication variables, validated and typed. */
@@ -71,7 +78,9 @@ const whileEnabled = (breaks: (env: AuthEnv) => boolean) => (env: AuthEnv) =>
 export const authEnvRules: ReadonlyArray<EnvRule<AuthEnv>> = [
   {
     path: 'AUTH_SECRET',
-    violated: whileEnabled((env) => (env.AUTH_SECRET?.length ?? 0) < MIN_AUTH_SECRET_LENGTH),
+    violated: whileEnabled(
+      (env) => (nonEmpty(env.AUTH_SECRET)?.length ?? 0) < MIN_AUTH_SECRET_LENGTH,
+    ),
     message: `AUTH_SECRET is required and must be at least ${MIN_AUTH_SECRET_LENGTH} characters when auth is enabled.`,
   },
   {
@@ -101,6 +110,3 @@ export const authEnvRules: ReadonlyArray<EnvRule<AuthEnv>> = [
     message: 'Must be at least AUTH_SESSION_EXPIRES_IN_SECONDS.',
   },
 ];
-
-/** The authentication variables with their cross-variable rules; composed into the server schema. */
-export const authEnvSchema = authEnvObjectSchema.superRefine(refineEnv(authEnvRules));

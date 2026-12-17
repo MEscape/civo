@@ -1,16 +1,13 @@
-import { effectiveClientAddress, effectiveSecret, nonEmpty } from './rate-limit-env-schema';
+import { nonEmpty } from './env-primitives';
+import { effectiveClientAddress, effectiveSecret } from './rate-limit-env-schema';
 
-import type { CLIENT_ADDRESS_SOURCES, RateLimitEnv } from './rate-limit-env-schema';
+import type {
+  ClientAddressSettings,
+  ClientAddressSourceName,
+  RateLimitEnv,
+} from './rate-limit-env-schema';
 
-/** Who tells the application the client's address; the list lives with the variable that names it. */
-export type ClientAddressSourceName = (typeof CLIENT_ADDRESS_SOURCES)[number];
-
-/** How the client address of a request is determined. There is no source that resolves nothing. */
-export interface ClientAddressSettings {
-  readonly source: ClientAddressSourceName;
-  /** IPs or CIDR ranges of the proxies in front of the app; only used by `proxies`. */
-  readonly trustedProxies: readonly string[];
-}
+export type { ClientAddressSettings, ClientAddressSourceName };
 
 /** What the limiter is built from: off, or the shared store and how to key and read clients. */
 export type RateLimitSettings =

@@ -1,4 +1,4 @@
-import { nonEmpty } from './rate-limit-env-schema';
+import { nonEmpty } from './env-primitives';
 
 import type {
   LEGAL_INFRASTRUCTURE_ENV_KEYS,

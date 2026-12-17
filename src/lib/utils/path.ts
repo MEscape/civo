@@ -74,6 +74,25 @@ export function getPath(obj: unknown, path: string): unknown {
   return current;
 }
 
+function setSegments(
+  obj: Record<string, unknown>,
+  head: string,
+  rest: readonly string[],
+  value: unknown,
+): Record<string, unknown> {
+  const [nextHead, ...nextRest] = rest;
+  const next =
+    nextHead === undefined
+      ? value
+      : setSegments(
+          Object.hasOwn(obj, head) && isPlainObject(obj[head]) ? obj[head] : {},
+          nextHead,
+          nextRest,
+          value,
+        );
+  return { ...obj, [head]: next };
+}
+
 /**
  * Returns a copy of `obj` with the value at a dot path replaced. Never mutates the input. Missing
  * intermediate segments, and any that are not plain objects, are created as plain objects.
@@ -90,13 +109,7 @@ export function setPath<T extends Record<string, unknown>>(
   if (segments.some(isUnsafePathSegment)) {
     throw new Error(`Unsafe path segment in "${path}"`);
   }
-
-  const [head = '', ...rest] = segments; // `split` always yields one segment; `''` is the empty path.
-
-  const next =
-    rest.length === 0
-      ? value
-      : setPath(isPlainObject(obj[head]) ? obj[head] : {}, rest.join('.'), value);
-
-  return { ...obj, [head]: next };
+  // `String.prototype.split` always produces at least one segment.
+  const [head, ...rest] = segments as [string, ...string[]];
+  return setSegments(obj, head, rest, value) as T;
 }

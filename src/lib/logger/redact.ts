@@ -27,18 +27,15 @@ function describeOpaque(value: object): string {
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString();
   }
-  // eslint-disable-next-line @typescript-eslint/no-base-to-string -- intentional fallback for opaque objects
-  return String(value);
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- intentional fallback for opaque objects
+    return String(value);
+  } catch {
+    return '[Unprintable]';
+  }
 }
 
-/**
- * A copy of `value` that is safe to serialize: sensitive keys redacted, cycles
- * and over-deep nesting cut off, `bigint` as text (`JSON.stringify` throws on it).
- * `ancestors` is the path from the root, not everything seen: an object
- * referenced twice from different places is data, only a reference to one of
- * its own ancestors is a cycle.
- */
-export function redact(value: unknown, ancestors: readonly object[] = []): unknown {
+function redactValue(value: unknown, ancestors: Set<object>): unknown {
   if (typeof value === 'bigint') {
     return value.toString();
   }
@@ -46,26 +43,38 @@ export function redact(value: unknown, ancestors: readonly object[] = []): unkno
     return value;
   }
 
-  if (ancestors.includes(value)) {
+  if (ancestors.has(value)) {
     return '[Circular]';
   }
-  if (ancestors.length >= MAX_REDACTION_DEPTH) {
+  if (ancestors.size >= MAX_REDACTION_DEPTH) {
     return '[Truncated]';
   }
-
-  if (Array.isArray(value)) {
-    return value.map((item) => redact(item, [...ancestors, value]));
-  }
-
-  if (!isPlainObject(value)) {
+  if (!Array.isArray(value) && !isPlainObject(value)) {
     return describeOpaque(value);
   }
 
-  const result: Record<string, unknown> = {};
-  for (const [key, val] of Object.entries(value)) {
-    result[key] = REDACTED_KEY_PATTERN.test(key)
-      ? '[REDACTED]'
-      : redact(val, [...ancestors, value]);
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => redactValue(item, ancestors));
+    }
+
+    const result: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(value)) {
+      result[key] = REDACTED_KEY_PATTERN.test(key) ? '[REDACTED]' : redactValue(val, ancestors);
+    }
+    return result;
+  } finally {
+    ancestors.delete(value);
   }
-  return result;
+}
+
+/**
+ * A copy of `value` that is safe to serialize: sensitive keys redacted, cycles
+ * and over-deep nesting cut off, `bigint` as text (`JSON.stringify` throws on it).
+ * An object referenced twice from different places is preserved as data; only a
+ * reference to one of its own ancestors is marked `[Circular]`.
+ */
+export function redact(value: unknown): unknown {
+  return redactValue(value, new Set());
 }

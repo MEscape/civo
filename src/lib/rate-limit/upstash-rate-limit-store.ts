@@ -2,12 +2,11 @@ import 'server-only';
 
 import { z } from 'zod';
 
-import { MS_PER_SECOND } from '@lib/utils';
+import { MS_PER_SECOND, noop, stripTrailingSlash } from '@lib/utils';
 
 import type { BucketHit, RateLimitStore } from './rate-limit-store';
 
 const KEY_PREFIX = 'rate-limit:';
-const TRAILING_SLASHES = /\/+$/;
 const SINGLE_KEY = 1;
 
 /**
@@ -53,7 +52,7 @@ export class UpstashRateLimitStore implements RateLimitStore {
   private readonly endpoint: string;
 
   constructor(private readonly options: UpstashRateLimitStoreOptions) {
-    this.endpoint = options.restUrl.replace(TRAILING_SLASHES, '');
+    this.endpoint = stripTrailingSlash(options.restUrl);
   }
 
   async hit(bucketKey: string, windowSeconds: number): Promise<BucketHit> {
@@ -75,6 +74,7 @@ export class UpstashRateLimitStore implements RateLimitStore {
       signal: AbortSignal.timeout(this.options.timeoutMs),
     });
     if (!response.ok) {
+      await response.body?.cancel().catch(noop);
       throw new Error(`Upstash answered HTTP ${response.status}.`);
     }
 

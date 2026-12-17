@@ -21,5 +21,5 @@ export function instantToDate(instant: InstantRecord): Date {
  * polyfill directly so writes never fall back to incompatible ISO text on Node 24.
  */
 export function dateToInstant(date: Date): Temporal.Instant {
-  return Temporal.Instant.from(date.toISOString());
+  return Temporal.Instant.fromEpochMilliseconds(date.getTime());
 }

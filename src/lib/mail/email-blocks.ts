@@ -1,5 +1,5 @@
 import { APP_IDENTITY, publicEnv } from '@lib/config';
-import { escapeHtml, truncate } from '@lib/utils';
+import { escapeHtml, stripTrailingSlash, truncate } from '@lib/utils';
 
 import { LOGO_HEIGHT, LOGO_WIDTH } from './email-styles';
 
@@ -55,7 +55,7 @@ const LOGO_PATH = '/email/artemis-connect.png';
 
 /** The platform's logo, drawn above the card of a message the platform itself sends. */
 export function renderLogo(styles: Styles): string {
-  const src = escapeHtml(`${publicEnv.NEXT_PUBLIC_APP_URL}${LOGO_PATH}`);
+  const src = escapeHtml(`${stripTrailingSlash(publicEnv.NEXT_PUBLIC_APP_URL)}${LOGO_PATH}`);
   return `<img src="${src}" width="${LOGO_WIDTH}" height="${LOGO_HEIGHT}" alt="${escapeHtml(APP_IDENTITY.company)}" style="${styles.logo}">`;
 }
 

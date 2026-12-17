@@ -1,6 +1,7 @@
 import { validationError } from '@lib/errors';
 import { err, ok } from '@lib/result';
 import type { AppResult } from '@lib/result';
+import { isBlank } from '@lib/utils';
 
 import { STORAGE_ERROR_CODES } from './storage-errors';
 import {
@@ -95,6 +96,7 @@ export function validateUploadRequest(request: UploadRequest): AppResult<UploadR
     );
   }
   if (
+    isBlank(request.cacheControl) ||
     request.cacheControl.length > MAX_CACHE_CONTROL_LENGTH ||
     !CACHE_CONTROL_PATTERN.test(request.cacheControl)
   ) {

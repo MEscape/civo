@@ -24,14 +24,15 @@ const TRANSLITERATIONS: Readonly<Record<string, string>> = {
 
 /**
  * Builds a URL-safe slug: lowercase `a-z`, digits and single hyphens. German umlauts and `ß` are
- * transliterated (`Bürgerbüro` becomes `buergerbuero`), other accents are stripped, and anything
- * else becomes a hyphen. Returns an empty string when nothing usable remains, so a caller must
- * handle that.
+ * transliterated (`Bürgerbüro` becomes `buergerbuero`, including NFD-decomposed input), other
+ * accents are stripped, and anything else becomes a hyphen. Returns an empty string when nothing
+ * usable remains, so a caller must handle that.
  *
  * @example slugify('Bürgerbüro & Co.') // 'buergerbuero-co'
  */
 export function slugify(text: string): string {
   return text
+    .normalize('NFC')
     .toLowerCase()
     .replace(/[äöüßæœøåłđ]/g, (char) => {
       const replacement = TRANSLITERATIONS[char];
@@ -45,9 +46,9 @@ export function slugify(text: string): string {
 }
 
 /**
- * Truncates display text to `maxLength` graphemes, preserving combining marks and compound emoji, appending an
- * ellipsis only when truncation actually happened. The ellipsis counts toward `maxLength`, and
- * trailing whitespace before it is dropped. `maxLength` must be a safe integer;
+ * Truncates display text to `maxLength` graphemes, preserving combining marks and compound emoji,
+ * appending an ellipsis only when truncation actually happened. The ellipsis counts toward
+ * `maxLength`, and trailing whitespace before it is dropped. `maxLength` must be a safe integer;
  * with 1 the result is the ellipsis alone, with 0 or less it is empty. Never use this to shorten
  * canonical data, identifiers or tokens. Non-integer or non-finite limits throw an invariant error.
  *
@@ -74,8 +75,7 @@ export function truncate(text: string, maxLength: number): string {
  * Collapses runs of whitespace (including newlines and non-breaking spaces) into single spaces and
  * trims the ends.
  *
- * @example normalizeWhitespace('  a 
- b  ') // 'a b'
+ * @example normalizeWhitespace('  a \n b  ') // 'a b'
  */
 export function normalizeWhitespace(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
@@ -126,6 +126,8 @@ const HTML_ENTITIES: Readonly<Record<string, string>> = {
   Ccedil: 'Ç',
 };
 
+const HEX_RADIX = 16;
+const DECIMAL_RADIX = 10;
 const MAX_UNICODE_CODE_POINT = 0x10ffff;
 
 /** The character for `digits` in `radix`, or `null` beyond Unicode; the caller's pattern guarantees digits only. */
@@ -152,10 +154,10 @@ export function decodeHtmlEntities(text: string): string {
       named: string | undefined,
     ) => {
       if (hex !== undefined) {
-        return parseCodePoint(hex, 16) ?? match;
+        return parseCodePoint(hex, HEX_RADIX) ?? match;
       }
       if (dec !== undefined) {
-        return parseCodePoint(dec, 10) ?? match;
+        return parseCodePoint(dec, DECIMAL_RADIX) ?? match;
       }
       invariant(named !== undefined, 'One of the three groups matched.');
       // Own entries only: `&constructor;` must not find `Object.prototype.constructor`.
@@ -164,11 +166,27 @@ export function decodeHtmlEntities(text: string): string {
   );
 }
 
-/** Elements whose content is code, not text, so it goes with the tags. */
-const RAW_TEXT_ELEMENTS = [
-  { name: 'script', closing: /<\/script>/gi },
-  { name: 'style', closing: /<\/style>/gi },
-] as const;
+type RawTextTag = 'script' | 'style';
+const RAW_TEXT_TAGS: readonly RawTextTag[] = ['script', 'style'];
+const TAG_BOUNDARY_PATTERN = /[\t\n\f\r /]/;
+
+/** Returns the raw-text tag name when `<open...close>` opens a non-self-closing `script` or `style` element. */
+function matchedRawTextTag(html: string, open: number, close: number): RawTextTag | null {
+  const tagBody = html.slice(open + 1, close);
+  if (tagBody.trimEnd().endsWith('/')) {
+    return null;
+  }
+  const lower = tagBody.toLowerCase();
+  for (const name of RAW_TEXT_TAGS) {
+    if (lower.startsWith(name)) {
+      const boundary = lower[name.length];
+      if (boundary === undefined || TAG_BOUNDARY_PATTERN.test(boundary)) {
+        return name;
+      }
+    }
+  }
+  return null;
+}
 
 /**
  * Removes HTML tags and decodes entities for plain-text previews. This is NOT a sanitizer:
@@ -183,7 +201,11 @@ const RAW_TEXT_ELEMENTS = [
  * follows, so its search is not repeated.
  */
 export function stripHtml(html: string): string {
-  const unclosed = new Set<RegExp>();
+  const closingPatterns: Record<RawTextTag, RegExp> = {
+    script: /<\/script[\t\n\f\r ]*>/gi,
+    style: /<\/style[\t\n\f\r ]*>/gi,
+  };
+  const unclosed = new Set<RawTextTag>();
   let text = '';
   let position = 0;
 
@@ -197,14 +219,13 @@ export function stripHtml(html: string): string {
     text += `${html.slice(position, open)} `;
     position = close + 1;
 
-    const element = RAW_TEXT_ELEMENTS.find(
-      ({ name }) => html.slice(open + 1, open + 1 + name.length).toLowerCase() === name,
-    );
-    if (element !== undefined && !unclosed.has(element.closing)) {
-      element.closing.lastIndex = position;
-      const end = element.closing.exec(html);
+    const tag = matchedRawTextTag(html, open, close);
+    if (tag !== null && !unclosed.has(tag)) {
+      const pattern = closingPatterns[tag];
+      pattern.lastIndex = position;
+      const end = pattern.exec(html);
       if (end === null) {
-        unclosed.add(element.closing);
+        unclosed.add(tag);
       } else {
         position = end.index + end[0].length;
       }

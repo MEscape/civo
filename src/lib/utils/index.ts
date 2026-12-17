@@ -35,6 +35,8 @@ export {
 
 export {
   addDays,
+  DAYS_PER_YEAR,
+  formatCalendarDate,
   formatDate,
   formatDateTime,
   formatRelativeTime,

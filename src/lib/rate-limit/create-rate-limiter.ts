@@ -36,10 +36,7 @@ function isTimeout(thrown: unknown): boolean {
 }
 
 function failureReason(thrown: unknown): 'timeout' | 'store_error' {
-  if (isTimeout(thrown)) {
-    return 'timeout';
-  }
-  return 'store_error';
+  return isTimeout(thrown) ? 'timeout' : 'store_error';
 }
 
 export interface RateLimiterDeps {
@@ -56,8 +53,8 @@ export interface RateLimiterDeps {
 
 /**
  * The limiter: validates the policy and subject, counts one attempt in the store,
- * and turns the outcome into an allowance, a rate-limited error, or - when the
- * store fails - the policy's declared failure mode.
+ * and turns the outcome into an allowance, a rate-limited error, or — when the
+ * store fails — the policy's declared failure mode.
  *
  * Semantics (fixed window, counted by the store in one atomic step):
  * - Attempt number 1..limit in a window is allowed; every later one is rejected.
@@ -170,13 +167,12 @@ export function createRateLimiter(deps: RateLimiterDeps): RateLimiter {
     if (!isBucketHit(answer)) {
       return backendFailed(policy, new Error('The rate-limit store returned a malformed answer.'));
     }
-    const hit = answer;
 
-    if (hit.hits <= policy.limit) {
+    if (answer.hits <= policy.limit) {
       return ok({
         limit: policy.limit,
-        remaining: policy.limit - hit.hits,
-        resetAfterSeconds: Math.max(0, hit.retryAfterSeconds),
+        remaining: policy.limit - answer.hits,
+        resetAfterSeconds: Math.max(0, Math.ceil(answer.retryAfterSeconds)),
         degraded: false,
       });
     }
@@ -186,7 +182,7 @@ export function createRateLimiter(deps: RateLimiterDeps): RateLimiter {
       deps.log.info('rate_limit.rejected', context);
     }
     // Whole seconds, at least 1, whatever the store said (it is checked for shape, not for sense).
-    const retryAfterSeconds = Math.max(1, Math.ceil(hit.retryAfterSeconds));
+    const retryAfterSeconds = Math.max(1, Math.ceil(answer.retryAfterSeconds));
     return err(
       rateLimitedError(EXCEEDED_CODE, 'Too many attempts. Try again later.', retryAfterSeconds),
     );

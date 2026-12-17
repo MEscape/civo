@@ -5,24 +5,6 @@ import type { AppResult } from '@lib/result';
 
 import type { ZodType } from 'zod';
 
-interface IssueLike {
-  readonly path: readonly PropertyKey[];
-  readonly message: string;
-}
-
-/**
- * A `Map` while collecting: a path is data from the input (a `z.record` key), and on a plain object
- * `fieldErrors['constructor']` is already a function, not an absent entry to start a list on.
- */
-function collectFieldErrors(issues: readonly IssueLike[]): Record<string, string[]> {
-  const fieldErrors = new Map<string, string[]>();
-  for (const issue of issues) {
-    const path = issue.path.length > 0 ? fieldPath(...issue.path.map(String)) : ROOT_FIELD;
-    fieldErrors.set(path, [...(fieldErrors.get(path) ?? []), issue.message]);
-  }
-  return Object.fromEntries(fieldErrors);
-}
-
 export type ActionInputParser = <TOutput>(
   schema: ZodType<TOutput>,
   input: unknown,
@@ -38,12 +20,14 @@ export function createActionInputParser(code: string): ActionInputParser {
     if (parsed.success) {
       return ok(parsed.data);
     }
-    return err(
-      validationError(
-        code,
-        'The request input is invalid.',
-        collectFieldErrors(parsed.error.issues),
-      ),
-    );
+
+    const fieldErrors: Record<string, string[]> = {};
+    for (const issue of parsed.error.issues) {
+      const path = issue.path.length > 0 ? fieldPath(...issue.path.map(String)) : ROOT_FIELD;
+      const messages = fieldErrors[path] ?? [];
+      messages.push(issue.message);
+      fieldErrors[path] = messages;
+    }
+    return err(validationError(code, 'The request input is invalid.', fieldErrors));
   };
 }

@@ -1,25 +1,25 @@
 import { z } from 'zod';
 
-import { authEnvSchema } from './auth-env-schema';
-import { httpUrl, integerSetting, postgresUrl } from './env-primitives';
+import { authEnvObjectSchema, authEnvRules } from './auth-env-schema';
+import { httpUrl, integerSetting, nonEmpty, postgresUrl } from './env-primitives';
 import { refineEnv } from './env-rules';
-import { LEGAL_INFRASTRUCTURE_ENV_KEYS, legalEnvSchema } from './legal-env-schema';
-import { mailEnvSchema } from './mail-env-schema';
-import { nonEmpty, rateLimitEnvSchema } from './rate-limit-env-schema';
-import { storageEnvSchema } from './storage-env-schema';
+import {
+  LEGAL_INFRASTRUCTURE_ENV_KEYS,
+  legalEnvObjectSchema,
+  legalEnvRules,
+} from './legal-env-schema';
+import { mailEnvObjectSchema, mailEnvRules } from './mail-env-schema';
+import { rateLimitEnvObjectSchema, rateLimitEnvRules } from './rate-limit-env-schema';
+import { storageEnvObjectSchema, storageEnvRules } from './storage-env-schema';
 
-import type { AuthEnv } from './auth-env-schema';
 import type { EnvRule } from './env-rules';
-import type { LegalEnv } from './legal-env-schema';
-import type { MailEnv } from './mail-env-schema';
-import type { RateLimitEnv } from './rate-limit-env-schema';
-import type { StorageEnv } from './storage-env-schema';
 
 const DEFAULT_NODE_ENV = 'development' as const;
 const DEFAULT_DATABASE_POOL_SIZE = 10;
 const DEFAULT_DATABASE_POOL_TIMEOUT_SECONDS = 10;
 const DEFAULT_DATABASE_STATEMENT_TIMEOUT_SECONDS = 30;
 const DEFAULT_LOG_LEVEL = 'info' as const;
+const MIN_DEMO_PASSWORD_LENGTH = 16;
 /** A year of history; a deployment with a different retention duty sets its own. */
 const DEFAULT_AUDIT_RETENTION_DAYS = 365;
 const DEFAULT_BOOKING_RETENTION_DAYS = 365;
@@ -41,7 +41,7 @@ const serverEnvBaseSchema = z.object({
 
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default(DEFAULT_LOG_LEVEL),
   /** Optional local reference-city credential. The development seed generates an ignored local file when absent. */
-  WUERZBURG_DEMO_PASSWORD: z.string().min(16).optional(),
+  WUERZBURG_DEMO_PASSWORD: z.string().trim().min(MIN_DEMO_PASSWORD_LENGTH).optional(),
 
   AUDIT_RETENTION_DAYS: integerSetting(DEFAULT_AUDIT_RETENTION_DAYS, {
     min: MIN_RETENTION_DAYS,
@@ -55,13 +55,17 @@ const serverEnvBaseSchema = z.object({
   }),
 });
 
+const serverEnvObjectSchema = z.object({
+  ...serverEnvBaseSchema.shape,
+  ...authEnvObjectSchema.shape,
+  ...legalEnvObjectSchema.shape,
+  ...mailEnvObjectSchema.shape,
+  ...rateLimitEnvObjectSchema.shape,
+  ...storageEnvObjectSchema.shape,
+});
+
 /** Everything the server schema validates, as one value: what the rules below read. */
-type ServerEnvShape = z.infer<typeof serverEnvBaseSchema> &
-  AuthEnv &
-  LegalEnv &
-  MailEnv &
-  RateLimitEnv &
-  StorageEnv;
+type ServerEnvShape = z.infer<typeof serverEnvObjectSchema>;
 
 const isProduction = (env: ServerEnvShape) => env.NODE_ENV === 'production';
 
@@ -102,9 +106,7 @@ const productionRules: ReadonlyArray<EnvRule<ServerEnvShape>> = [
     path: 'MAIL_API_URL',
     // Every request carries MAIL_API_KEY as a bearer credential.
     violated: (env) =>
-      isProduction(env) &&
-      env.MAIL_PROVIDER === 'resend' &&
-      new URL(env.MAIL_API_URL).protocol !== 'https:',
+      env.MAIL_PROVIDER === 'resend' && isPlainHttpInProduction(env, env.MAIL_API_URL),
     message: 'MAIL_API_URL must be an https URL in production.',
   },
   {
@@ -128,16 +130,13 @@ const productionRules: ReadonlyArray<EnvRule<ServerEnvShape>> = [
   {
     path: 'STORAGE_S3_ENDPOINT',
     // Signed upload and read URLs are bearer credentials: they must not travel over plain HTTP.
-    violated: (env) => isProduction(env) && new URL(env.STORAGE_S3_ENDPOINT).protocol !== 'https:',
+    violated: (env) => isPlainHttpInProduction(env, env.STORAGE_S3_ENDPOINT),
     message: 'STORAGE_S3_ENDPOINT must be an https URL in production.',
   },
   {
     path: 'STORAGE_PUBLIC_BASE_URL',
     // Unset only with a private bucket alone, when nothing is served publicly.
-    violated: (env) =>
-      isProduction(env) &&
-      env.STORAGE_PUBLIC_BASE_URL !== undefined &&
-      new URL(env.STORAGE_PUBLIC_BASE_URL).protocol !== 'https:',
+    violated: (env) => isPlainHttpInProduction(env, env.STORAGE_PUBLIC_BASE_URL),
     message: 'STORAGE_PUBLIC_BASE_URL must be an https URL in production.',
   },
   ...LEGAL_INFRASTRUCTURE_ENV_KEYS.map((key): EnvRule<ServerEnvShape> => ({
@@ -150,19 +149,20 @@ const productionRules: ReadonlyArray<EnvRule<ServerEnvShape>> = [
 /**
  * Server-only configuration.
  *
- * Authentication, mail, rate-limit and storage configuration are composed into the
- * server schema so the application has one validated server configuration
- * object. Rules internal to one domain live in that domain's file and are attached there with its
- * own `superRefine`; what production demands of them, which needs `NODE_ENV`, is
- * `productionRules`.
+ * Authentication, legal, mail, rate-limit and storage object schemas are merged once so shared
+ * variables are parsed once, and every domain's cross-variable rules run alongside
+ * `productionRules` in a single pass.
  */
-export const serverEnvSchema = serverEnvBaseSchema
-  .and(authEnvSchema)
-  .and(legalEnvSchema)
-  .and(mailEnvSchema)
-  .and(rateLimitEnvSchema)
-  .and(storageEnvSchema)
-  .superRefine(refineEnv<ServerEnvShape>(productionRules));
+export const serverEnvSchema = serverEnvObjectSchema.superRefine(
+  refineEnv<ServerEnvShape>(
+    authEnvRules,
+    legalEnvRules,
+    mailEnvRules,
+    rateLimitEnvRules,
+    storageEnvRules,
+    productionRules,
+  ),
+);
 
 /** Everything the server reads from the environment, secrets included. */
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

@@ -8,6 +8,8 @@ import {
   parseIp,
 } from './ip-address';
 
+import type { BlockList } from 'node:net';
+
 /** The part of `Headers` the resolver reads, so tests and adapters need not build a real one. */
 export interface HeaderReader {
   get(name: string): string | null;
@@ -44,11 +46,63 @@ const PLATFORM_HEADERS: Readonly<
 };
 const FORWARDED_FOR_HEADER = 'x-forwarded-for';
 
+function unresolved(reason: UnresolvedReason): ClientAddress {
+  return { status: 'unresolved', reason };
+}
+
 function splitHops(value: string): string[] {
   return value
     .split(',')
     .map((hop) => hop.trim())
     .filter((hop) => hop.length > 0);
+}
+
+function resolvePlatformHeader(headers: HeaderReader, headerName: string): ClientAddress {
+  const hops = splitHops(headers.get(headerName) ?? '');
+  const [only] = hops;
+  if (only === undefined) {
+    return unresolved('header_missing');
+  }
+  if (hops.length > 1) {
+    return unresolved('ambiguous_header');
+  }
+  const parsed = parseIp(only);
+  return parsed === null
+    ? unresolved('header_malformed')
+    : { status: 'resolved', address: normaliseAddress(parsed) };
+}
+
+function resolveForwardedFor(headers: HeaderReader, trusted: BlockList): ClientAddress {
+  const value = headers.get(FORWARDED_FOR_HEADER);
+  if (value === null) {
+    return unresolved('header_missing');
+  }
+
+  // Walk from the right end, one hop at a time, without splitting the rest. The left of this
+  // header is written by the client, so its length is the attacker's to choose: the cost here
+  // stays proportional to the trusted hops plus one. And never turn the length or content of
+  // the left into "unresolved": with the default `skip` mode that would mean "not limited".
+  let end = value.length;
+  let sawHop = false;
+  while (end > 0) {
+    const comma = value.lastIndexOf(',', end - 1);
+    const hop = value.slice(comma + 1, end).trim();
+    end = comma === -1 ? 0 : comma;
+    if (hop.length === 0) {
+      continue;
+    }
+    sawHop = true;
+
+    const parsed = parseHop(hop);
+    if (parsed === null) {
+      return unresolved('header_malformed');
+    }
+    if (isTrusted(trusted, parsed)) {
+      continue;
+    }
+    return { status: 'resolved', address: normaliseAddress(parsed) };
+  }
+  return unresolved(sawHop ? 'no_untrusted_hop' : 'header_missing');
 }
 
 /**
@@ -73,70 +127,14 @@ function splitHops(value: string): string[] {
 export function createClientAddressResolver(
   settings: ClientAddressSettings,
 ): (headers: HeaderReader) => ClientAddress {
-  const trusted =
-    settings.source === 'proxies' ? buildTrustedProxyList(settings.trustedProxies) : null;
-  if (settings.source === 'proxies' && settings.trustedProxies.length === 0) {
-    throw new Error('The "proxies" source needs at least one trusted proxy.');
+  if (settings.source === 'proxies') {
+    if (settings.trustedProxies.length === 0) {
+      throw new Error('The "proxies" source needs at least one trusted proxy.');
+    }
+    const trusted = buildTrustedProxyList(settings.trustedProxies);
+    return (headers) => resolveForwardedFor(headers, trusted);
   }
 
-  const unresolved = (reason: UnresolvedReason): ClientAddress => ({
-    status: 'unresolved',
-    reason,
-  });
-
-  function fromPlatformHeader(headerName: string) {
-    return (headers: HeaderReader): ClientAddress => resolvePlatformHeader(headers, headerName);
-  }
-
-  function resolvePlatformHeader(headers: HeaderReader, headerName: string): ClientAddress {
-    const hops = splitHops(headers.get(headerName) ?? '');
-    const [only] = hops;
-    if (only === undefined) {
-      return unresolved('header_missing');
-    }
-    if (hops.length > 1) {
-      return unresolved('ambiguous_header');
-    }
-    const parsed = parseIp(only);
-    return parsed === null
-      ? unresolved('header_malformed')
-      : { status: 'resolved', address: normaliseAddress(parsed) };
-  }
-
-  function fromForwardedFor(headers: HeaderReader): ClientAddress {
-    const value = headers.get(FORWARDED_FOR_HEADER);
-    if (value === null) {
-      return unresolved('header_missing');
-    }
-
-    // Walk from the right end, one hop at a time, without splitting the rest. The left of this
-    // header is written by the client, so its length is the attacker's to choose: the cost here
-    // stays proportional to the trusted hops plus one. And never turn the length or content of
-    // the left into "unresolved": with the default `skip` mode that would mean "not limited".
-    let end = value.length;
-    let sawHop = false;
-    while (end > 0) {
-      const comma = value.lastIndexOf(',', end - 1);
-      const hop = value.slice(comma + 1, end).trim();
-      end = comma === -1 ? 0 : comma;
-      if (hop.length === 0) {
-        continue;
-      }
-      sawHop = true;
-
-      const parsed = parseHop(hop);
-      if (parsed === null) {
-        return unresolved('header_malformed');
-      }
-      if (trusted !== null && isTrusted(trusted, parsed)) {
-        continue;
-      }
-      return { status: 'resolved', address: normaliseAddress(parsed) };
-    }
-    return unresolved(sawHop ? 'no_untrusted_hop' : 'header_missing');
-  }
-
-  return settings.source === 'proxies'
-    ? fromForwardedFor
-    : fromPlatformHeader(PLATFORM_HEADERS[settings.source]);
+  const headerName = PLATFORM_HEADERS[settings.source];
+  return (headers) => resolvePlatformHeader(headers, headerName);
 }

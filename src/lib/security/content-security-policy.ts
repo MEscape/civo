@@ -6,7 +6,7 @@ export interface ContentSecurityPolicyOptions {
   /**
    * The object storage URLs the browser itself talks to: the endpoint it uploads to through a
    * presigned address, and where the public bucket is served from (not every deployment has one).
-   * Only their origins are used.
+   * Only their `http(s)` origins are used.
    */
   readonly storageUrls: ReadonlyArray<string | undefined>;
   /** The pages draw Mapbox maps, so the browser fetches tiles, styles and fonts from Mapbox. */
@@ -50,10 +50,14 @@ const IMAGE_SOURCES = ["'self'", 'data:', 'blob:', 'https:'] as const;
  */
 const DEVELOPMENT_SOCKETS = ['ws:', 'wss:'] as const;
 
-/** The addresses an origin is made of; `null` for a value that is not a URL, so one bad variable cannot take every page down. */
+/**
+ * The origin of an `http(s)` URL, or `null` for malformed or non-HTTP(S) values (which would
+ * otherwise yield the literal `'null'` origin and weaken the CSP).
+ */
 function originOf(url: string): string | null {
   try {
-    return new URL(url).origin;
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.origin : null;
   } catch {
     return null;
   }

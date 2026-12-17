@@ -6,6 +6,18 @@
  */
 
 const PLACEHOLDER_ORIGIN = 'http://relative.invalid';
+const MAX_ASCII_CONTROL = 0x1f;
+const ASCII_DELETE = 0x7f;
+
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= MAX_ASCII_CONTROL || code === ASCII_DELETE) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
  * True when the string parses as an absolute URL whose protocol is on the allowlist (`http:` and
@@ -27,15 +39,20 @@ export function isValidUrl(
 }
 
 /**
- * True for same-origin paths such as `/news`; false for absolute or protocol-relative URLs. Guards
- * open redirects. The text is resolved the way a browser would: browsers drop tabs and line breaks
- * from a URL, so `"/\t/evil.com"` is `//evil.com` there, however harmless it looks as a string.
+ * True for same-origin paths such as `/news`; false for absolute URLs, protocol-relative URLs,
+ * backslashes, or strings containing ASCII control characters (tabs, CR/LF, NUL). Guards open
+ * redirects and header injection.
  *
  * @example isRelativePath('/news?page=2') // true
  * @example isRelativePath('//evil.com') // false
  */
 export function isRelativePath(value: string): boolean {
-  if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
+  if (
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.includes('\\') ||
+    hasControlCharacter(value)
+  ) {
     return false;
   }
   return (

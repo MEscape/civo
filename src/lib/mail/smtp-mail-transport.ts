@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 
 import type { InfrastructureAppError } from '@lib/errors';
-import { fromThrowableAsync, okAsync } from '@lib/result';
+import { fromThrowableAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { mailDeliveryFailed } from './mail-errors';
@@ -87,6 +87,6 @@ export class SmtpMailTransport implements MailTransport {
         });
       },
       (thrown) => mailDeliveryFailed(describeFailure(thrown)),
-    ).andThen(() => okAsync(undefined));
+    );
   }
 }

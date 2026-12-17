@@ -56,5 +56,5 @@ export const fontDMSans = localFont({
   display: 'swap',
 });
 
-/** Applied on `<html>` in the root layout so every route inherits both variables. */
+/** Applied on `<html>` in the root layout so every route inherits all four font variables. */
 export const fontVariables = `${fontSerif.variable} ${fontSans.variable} ${fontGeist.variable} ${fontDMSans.variable}`;
