@@ -32,11 +32,12 @@ const load = (
 
 describe('loadReleasePreview', () => {
   it('shows the first page when none is asked for, and who published the release', async () => {
-    const { queries, getReleasePreview } = readers();
+    const { queries, getReleasePreview, resolveMemberNames } = readers();
 
     const screen = await load({}, queries);
 
     expect(getReleasePreview).toHaveBeenCalledWith('w1', 'r2');
+    expect(resolveMemberNames).toHaveBeenCalledWith(['actor-anna'], 'w1');
     expect(screen.page.title).toBe('Start');
     expect(screen.authors).toEqual({ 'actor-anna': 'Anna Müller' });
   });

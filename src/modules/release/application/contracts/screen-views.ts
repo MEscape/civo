@@ -7,8 +7,11 @@ import type { PublicationStatusView } from './publication-views';
 import type { HistoryPageOptions } from './release-inputs';
 import type { ReleaseHistoryView } from './release-views';
 
-/** The people of a history by actor id, as the module that knows them answers. */
-export type MemberNamesResolver = (memberIds: readonly string[]) => AppResultAsync<{
+/** The people of a history by actor id, scoped explicitly to the website being viewed. */
+export type MemberNamesResolver = (
+  memberIds: readonly string[],
+  websiteId: string,
+) => AppResultAsync<{
   readonly names: ReadonlyArray<{ readonly id: string; readonly name: string }>;
 }>;
 

@@ -55,7 +55,8 @@ export async function loadReleasePreview({
     notFound();
   }
   const { publishedBy } = view.release;
-  const names = publishedBy === null ? null : await queries.resolveMemberNames([publishedBy]);
+  const names =
+    publishedBy === null ? null : await queries.resolveMemberNames([publishedBy], websiteId);
   const authors = names?.isOk()
     ? Object.fromEntries(names.value.names.map(({ id, name }) => [id, name]))
     : null;

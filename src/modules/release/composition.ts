@@ -181,7 +181,8 @@ export const loadPublicationStatus = cache((websiteId: string) =>
 export const getReleaseScreenQueries = once((): ReleaseReaders => ({
   ...getReleaseQueries(),
   getPublicationStatus: { execute: loadPublicationStatus },
-  resolveMemberNames: (memberIds) => getAuthQueries().resolveMemberNames.execute(memberIds),
+  resolveMemberNames: (memberIds, websiteId) =>
+    getAuthQueries().resolveMemberNames.execute(memberIds, { kind: 'website', websiteId }),
 }));
 
 /**

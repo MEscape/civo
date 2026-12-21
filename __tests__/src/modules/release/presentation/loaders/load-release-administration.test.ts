@@ -42,7 +42,7 @@ describe('loadReleaseAdministration', () => {
     });
 
     expect(view.kind).toBe('releases');
-    expect(resolveMemberNames).toHaveBeenCalledWith(['actor-anna']);
+    expect(resolveMemberNames).toHaveBeenCalledWith(['actor-anna'], 'w1');
     expect(view).toMatchObject({ authors: { 'actor-anna': 'Anna Müller' } });
   });
 

@@ -31,13 +31,14 @@ export type ReleaseAdministrationView =
 
 async function readAuthors(
   queries: ReleaseReaders,
+  websiteId: string,
   history: ReleaseHistoryView,
 ): Promise<Readonly<Record<string, string>> | null> {
   const memberIds = unique(history.items.flatMap(({ publishedBy }) => publishedBy ?? []));
   if (memberIds.length === 0) {
     return null;
   }
-  const resolved = await queries.resolveMemberNames(memberIds);
+  const resolved = await queries.resolveMemberNames(memberIds, websiteId);
   return resolved.isOk()
     ? Object.fromEntries(resolved.value.names.map(({ id, name }) => [id, name]))
     : null;
@@ -64,5 +65,5 @@ export async function loadReleaseAdministration({
   }
 
   const history = await orNotFound(queries.listReleases.execute(websiteId, page));
-  return { kind: 'releases', history, authors: await readAuthors(queries, history) };
+  return { kind: 'releases', history, authors: await readAuthors(queries, websiteId, history) };
 }
