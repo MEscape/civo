@@ -82,8 +82,8 @@ Run `npm exec -- vitest run __tests__/src/modules/audit __tests__/src/modules/au
 
 ## 10. Extension points and constraints
 
-Each entry is one compact row (event, area, actor, website in the platform-wide trail, time: relative on the day the trail was read, date and time before). Entry details use the shared responsive table's expandable row, spanning every column on desktop and the card width on narrow screens. The details control sits in the row's trailing actions cell, uses neutral text with an accessible expanded state; event severity keeps its separate indicator. Truncation notices sit above the entries panel; the filter form keeps the page size when applied.
+Each entry is one compact row (event, area, actor, website in the cross-website trail, time of day under its day heading). Entry details use the shared responsive table's expandable row, spanning every column on desktop and the card width on narrow screens. The details control sits in the row's trailing actions cell, uses neutral text with an accessible expanded state; event severity keeps its separate indicator. Truncation notices sit above the entries panel; the filter form keeps the page size when applied.
 
 Add event types to the owning module's exhaustive severity and trail policy tables. Wire `withAuditTrail` only in that module's composition root. Add permissions through auth's existing role vocabulary rather than duplicating role checks in audit.
 
-Trail writes remain best effort: process termination can lose an in-flight append. Transactional completeness would require a separate persistence/behavior decision. Name resolution remains current-tenant scoped; naming actors across multiple websites requires an explicit authorized scope contract rather than broadening identity lookups implicitly.
+Trail writes remain best effort: process termination can lose an in-flight append. Transactional completeness would require a separate persistence/behavior decision. Member-name enrichment accepts an explicit `MemberNamesScope` (`website`, `websites`, or `platform`) verified by auth's `ResolveMemberNames` query before any directory lookup.
