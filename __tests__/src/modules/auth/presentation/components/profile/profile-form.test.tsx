@@ -13,10 +13,12 @@ beforeEach(() => {
   vi.mocked(updateOwnProfileAction).mockReset();
 });
 
-function show() {
+function show(
+  profile: { readonly name: string; readonly image: string | null } = { name: 'Ada', image: null },
+) {
   render(
     <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-      <ProfileForm profile={{ name: 'Ada', image: null }} />
+      <ProfileForm profile={profile} />
     </NextIntlClientProvider>,
   );
 }
@@ -97,9 +99,59 @@ describe('ProfileForm', () => {
       target: { files: [new File([new Uint8Array(64)], 'avatar.png', { type: 'image/png' })] },
     });
     await waitFor(() => expect(save).toBeEnabled());
+    expect(screen.queryByRole('button', { name: 'Remove photo' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
     await waitFor(() => expect(save).toBeDisabled());
+    createUrl.mockRestore();
+    revokeUrl.mockRestore();
+  });
+
+  it('offers photo removal only when a persisted photo exists and submits removeImage=true', async () => {
+    vi.mocked(updateOwnProfileAction).mockResolvedValue({ ok: true, data: undefined });
+    show({ name: 'Ada', image: '/api/profile/avatar/ada/photo.png' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
+    expect(screen.queryByRole('button', { name: 'Remove photo' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Profile saved.');
+
+    const input = vi.mocked(updateOwnProfileAction).mock.calls[0]?.[0];
+    if (!(input instanceof FormData)) {
+      throw new Error('Expected FormData');
+    }
+    expect(input.get('removeImage')).toBe('true');
+  });
+
+  it('revokes the temporary committed preview URL once server props deliver the saved photo', async () => {
+    vi.mocked(updateOwnProfileAction).mockResolvedValue({ ok: true, data: undefined });
+    const createUrl = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValueOnce('blob:selected')
+      .mockReturnValueOnce('blob:committed');
+    const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+
+    const { rerender } = render(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <ProfileForm profile={{ name: 'Ada', image: null }} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('Profile photo'), {
+      target: { files: [new File([new Uint8Array(64)], 'avatar.png', { type: 'image/png' })] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Profile saved.');
+    expect(revokeUrl).toHaveBeenCalledWith('blob:selected');
+    expect(revokeUrl).not.toHaveBeenCalledWith('blob:committed');
+
+    rerender(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <ProfileForm profile={{ name: 'Ada', image: '/api/profile/avatar/ada/saved.png' }} />
+      </NextIntlClientProvider>,
+    );
+    await waitFor(() => {
+      expect(revokeUrl).toHaveBeenCalledWith('blob:committed');
+    });
     createUrl.mockRestore();
     revokeUrl.mockRestore();
   });

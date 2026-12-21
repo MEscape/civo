@@ -20,6 +20,7 @@ interface ProfilePhotoPickerProps {
   readonly fileName: string | undefined;
   readonly error: string | undefined;
   readonly hasSelection: boolean;
+  readonly canRemove: boolean;
   readonly imageField: Pick<ComponentProps<typeof Input>, 'name' | 'onBlur' | 'ref'>;
   readonly buttonRef: RefCallback<HTMLButtonElement>;
   readonly onPick: () => void;
@@ -36,6 +37,7 @@ export function ProfilePhotoPicker({
   fileName,
   error,
   hasSelection,
+  canRemove,
   imageField,
   buttonRef,
   onPick,
@@ -69,7 +71,7 @@ export function ProfilePhotoPicker({
               {t('profile.clearSelection')}
             </Button>
           )}
-          {image !== null && (
+          {canRemove && (
             <Button type="button" variant="destructive-ghost" size="sm" onClick={onRemove}>
               <Trash2 className="size-4" aria-hidden="true" />
               {t('profile.removePhoto')}

@@ -7,6 +7,7 @@ import { ResponsiveTable } from '@components/shared/responsive-table';
 import { buttonVariants } from '@components/ui/button';
 
 import { Link } from '@i18n';
+import type { Locale } from '@i18n';
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
@@ -22,6 +23,7 @@ import type { UsersScope } from '../../loaders/load-users-administration';
 import type { AuthTranslator } from '../../translation/translator';
 
 interface UsersTableProps {
+  readonly locale?: Locale | undefined;
   readonly users: readonly PlatformUserView[];
   readonly selfId: string;
   readonly scope: UsersScope['kind'];
@@ -83,6 +85,7 @@ function UsersEmptyState({ t, isFiltered, resetHref, inviteHref }: UsersEmptySta
 }
 
 export async function UsersTable({
+  locale,
   users,
   selfId,
   scope,
@@ -101,7 +104,10 @@ export async function UsersTable({
   resetHref,
   inviteHref,
 }: UsersTableProps) {
-  const [t, format] = await Promise.all([getTranslations('auth'), getAppFormatters()]);
+  const [t, format] = await Promise.all([
+    locale === undefined ? getTranslations('auth') : getTranslations({ locale, namespace: 'auth' }),
+    getAppFormatters(),
+  ]);
   const websiteNames = new Map(websites.map((website) => [website.id, website.name]));
 
   return (

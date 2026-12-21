@@ -10,6 +10,7 @@ import { buildQueryString } from '@lib/utils';
 
 import {
   INVITATION_PAGE_SIZE,
+  PLATFORM_ADMIN_ROLE,
   USER_SORT_FIELDS,
 } from '../../application/contracts/auth-constraints';
 import { userListParamsSchema } from '../schemas/user-admin-schema';
@@ -126,8 +127,8 @@ function readGlobalPeople(
     .execute({
       text,
       tenantId: websiteId,
-      role: role === 'platform_admin' ? null : role,
-      onlyPlatformAdmins: role === 'platform_admin',
+      role: role === PLATFORM_ADMIN_ROLE ? null : role,
+      onlyPlatformAdmins: role === PLATFORM_ADMIN_ROLE,
       sort,
       page,
     })
@@ -189,7 +190,10 @@ async function loadScopedDetails({
             tenantId,
           }),
         )
-      : { ...toPage([], 0, filters.invitationPage), isTruncated: false };
+      : {
+          ...toPage([], 0, { page: 1, pageSize: filters.invitationPage.pageSize }),
+          isTruncated: false,
+        };
     return {
       listing,
       websiteName,

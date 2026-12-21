@@ -264,6 +264,7 @@
       "global": {
         "title": "Users",
         "description": "People across websites you can manage. Filter by website or role, and manage each website independently.",
+        "platformDescription": "All accounts and platform administrators across every website. Filter by website or role, and manage access per website.",
         "metadata": {
           "title": "Users"
         }

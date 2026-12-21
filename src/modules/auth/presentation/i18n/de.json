@@ -264,6 +264,7 @@
       "global": {
         "title": "Benutzer",
         "description": "Personen auf Websites, die Sie verwalten dürfen. Filtern Sie nach Website oder Rolle und verwalten Sie jede Website einzeln.",
+        "platformDescription": "Alle Konten und Plattform-Administratoren über alle Websites hinweg. Filtern Sie nach Website oder Rolle und verwalten Sie Zugriffe pro Website.",
         "metadata": {
           "title": "Benutzer"
         }

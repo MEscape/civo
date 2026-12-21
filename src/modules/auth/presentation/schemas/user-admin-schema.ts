@@ -5,6 +5,7 @@ import { pageParamsSchema } from '@lib/pagination';
 import {
   AUTH_VALIDATION_CODES as CODES,
   CREDENTIAL_LIMITS,
+  PLATFORM_ADMIN_ROLE,
   PLATFORM_TENANT_ID,
   ROLES,
   isValidOpaqueId,
@@ -26,7 +27,7 @@ const invitationScopeTenantIdSchema = z
   .transform((value) => (value === PLATFORM_TENANT_ID ? value : value.toLowerCase()));
 
 const roleSchema = z.enum(ROLES, { message: CODES.roleInvalid });
-const filterRoleSchema = z.union([roleSchema, z.literal('platform_admin')]);
+const filterRoleSchema = z.union([roleSchema, z.literal(PLATFORM_ADMIN_ROLE)]);
 /** The roles the editor saw; an empty list means it saw no access. Required, so no write is a blind overwrite. */
 const expectedRolesSchema = z.array(roleSchema).max(ROLES.length);
 

@@ -9,7 +9,6 @@ import { getTranslations } from '@i18n/server';
 
 import { orNotFound } from '@lib/errors/or-not-found';
 
-import { actorHasPermission } from '../../../application/contracts/auth-constraints';
 import { getAuthQueries } from '../../../composition';
 import { invitePageParamsSchema } from '../../schemas/invite-user-form-schema';
 
@@ -42,15 +41,11 @@ async function readTargets(scope: InviteUserAdministrationProps['scope']) {
     } as const;
   }
 
-  const [options, actorResult] = await Promise.all([
-    queries.listManageableWebsites.execute(),
-    queries.getCurrentActor.execute(),
-  ]);
-  const { websites, isTruncated } = orNotFound(options);
-  const canInvitePlatformAdmin = actorHasPermission(
-    orNotFound(actorResult),
-    'platform.admin.manage',
-  );
+  const {
+    websites,
+    isTruncated,
+    isPlatform: canInvitePlatformAdmin,
+  } = await orNotFound(queries.listAccessibleWebsites.execute('user.manage'));
 
   return {
     initialTenantId: undefined,

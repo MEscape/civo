@@ -138,10 +138,17 @@ describe('user administration inside one website', () => {
       pathname: '/websites/one/users',
       scope: WEBSITE,
       queries: world.queries,
-      searchParams: {},
+      searchParams: { invitationsPage: '9' },
     });
     expect(view.canManage).toBe(false);
     expect(view.manageableTenantIds).toEqual([]);
+    expect(view.invitations.page).toBe(1);
+    expect(new URL(view.hrefFor(2), 'http://localhost').searchParams.has('invitationsPage')).toBe(
+      false,
+    );
+    expect(
+      new URL(view.sortHref('email'), 'http://localhost').searchParams.has('invitationsPage'),
+    ).toBe(false);
     expect(world.listInvitations).not.toHaveBeenCalled();
   });
 

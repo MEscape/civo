@@ -115,6 +115,29 @@ describe('useUserAccessEditor', () => {
     expect(result.current.addable).toEqual([{ id: 'web-3', name: 'Website Three' }]);
   });
 
+  it('preserves every batched website addition and role toggle in the same tick', () => {
+    const { result } = renderHook(
+      () => useUserAccessEditor({ userId: 'user-1', memberships, websites }),
+      { wrapper },
+    );
+
+    act(() => {
+      result.current.open();
+    });
+
+    act(() => {
+      result.current.addWebsite('web-2');
+      result.current.addWebsite('web-3');
+      result.current.toggleRole('web-1', 'editor', true);
+      result.current.toggleRole('web-1', 'viewer', true);
+    });
+
+    expect(result.current.draft.get('web-2')).toEqual(['viewer']);
+    expect(result.current.draft.get('web-3')).toEqual(['viewer']);
+    expect(result.current.draft.get('web-1')).toEqual(['admin', 'editor', 'viewer']);
+    expect(result.current.changeCount).toBe(3);
+  });
+
   it('toggles roles on an existing membership', () => {
     const { result } = renderHook(
       () => useUserAccessEditor({ userId: 'user-1', memberships, websites }),

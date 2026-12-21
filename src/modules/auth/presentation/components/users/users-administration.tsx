@@ -11,6 +11,7 @@ import { Link } from '@i18n';
 import type { Locale } from '@i18n';
 
 import { formatSort } from '@lib/pagination';
+import { unique } from '@lib/utils';
 
 import { getAuthQueries } from '../../../composition';
 import { loadUsersAdministration } from '../../loaders/load-users-administration';
@@ -32,20 +33,31 @@ interface UsersAdministrationProps {
   readonly searchParams: Readonly<Record<string, string | string[] | undefined>>;
 }
 
-/** The heading in either scope, with inviting someone as the main action for those who may. */
+function descriptionKeyOf(isWebsite: boolean, canManagePlatform: boolean) {
+  if (isWebsite) {
+    return 'users.description' as const;
+  }
+  return canManagePlatform
+    ? ('users.global.platformDescription' as const)
+    : ('users.global.description' as const);
+}
+
+/** The heading in either scope, distinguishing platform-wide reach from website-manager reach. */
 function UsersHeader({
   t,
   isWebsite,
+  canManagePlatform,
   inviteHref,
 }: {
   readonly t: AuthTranslator;
   readonly isWebsite: boolean;
+  readonly canManagePlatform: boolean;
   readonly inviteHref: string | undefined;
 }) {
   return (
     <AdminPageHeader
       title={t(isWebsite ? 'users.title' : 'users.global.title')}
-      description={t(isWebsite ? 'users.description' : 'users.global.description')}
+      description={t(descriptionKeyOf(isWebsite, canManagePlatform))}
       actions={
         inviteHref === undefined ? undefined : (
           <Link href={inviteHref} className={buttonVariants()}>
@@ -121,7 +133,12 @@ export async function UsersAdministration({
   return (
     <AdminPage>
       <I18nProvider locale={locale} namespaces={['auth']}>
-        <UsersHeader t={t} isWebsite={isWebsite} inviteHref={inviteHref} />
+        <UsersHeader
+          t={t}
+          isWebsite={isWebsite}
+          canManagePlatform={view.canManagePlatform}
+          inviteHref={inviteHref}
+        />
         <UsersNotices {...view} />
         <UnsavedChangesProvider
           title={t('users.access.unsavedTitle')}
@@ -130,6 +147,7 @@ export async function UsersAdministration({
           cancelLabel={t('users.access.keepEditing')}
         >
           <UsersTable
+            locale={locale}
             users={users.items}
             selfId={view.selfId}
             scope={scope.kind}
@@ -140,7 +158,14 @@ export async function UsersAdministration({
             websiteHrefs={
               isWebsite
                 ? undefined
-                : Object.fromEntries(websites.map(({ id }) => [id, scope.websiteUsersHref(id)]))
+                : Object.fromEntries(
+                    unique([
+                      ...websites.map(({ id }) => id),
+                      ...users.items.flatMap((user) =>
+                        user.memberships.map(({ tenantId }) => tenantId),
+                      ),
+                    ]).map((id) => [id, scope.websiteUsersHref(id)]),
+                  )
             }
             globalUsersHref={isWebsite ? scope.globalUsersHref : undefined}
             sort={sort}
@@ -151,6 +176,7 @@ export async function UsersAdministration({
             inviteHref={inviteHref}
             toolbar={
               <UsersFilters
+                locale={locale}
                 pathname={pathname}
                 text={text}
                 role={role}
@@ -173,6 +199,7 @@ export async function UsersAdministration({
         </UnsavedChangesProvider>
         {canManage && (
           <OpenInvitations
+            locale={locale}
             invitations={invitations.items}
             total={invitations.total}
             isGlobal={!isWebsite}

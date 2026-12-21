@@ -29,6 +29,30 @@ interface CommittedImageState {
   readonly url: string | null;
 }
 
+function resolveCommittedUrl(
+  committed: CommittedImageState | null,
+  current: string | null,
+): string | null {
+  return committed !== null && committed.base === current ? committed.url : null;
+}
+
+function resolvePersistedImage(
+  committed: CommittedImageState | null,
+  current: string | null,
+): string | null {
+  return committed !== null && committed.base === current ? committed.url : current;
+}
+
+function toProfileFormData(values: ProfileValues): FormData {
+  const data = new FormData();
+  data.set('name', values.name);
+  data.set('removeImage', String(values.removeImage));
+  if (values.image) {
+    data.set('image', values.image);
+  }
+  return data;
+}
+
 export function useProfileForm(profile: Pick<ProfileView, 'name' | 'image'>) {
   const errorText = useAuthErrorText();
   const form = useForm<ProfileValues>({
@@ -61,7 +85,7 @@ export function useProfileForm(profile: Pick<ProfileView, 'name' | 'image'>) {
     [selectedPreviewUrl],
   );
 
-  const committedUrl = committedImage?.url ?? null;
+  const committedUrl = resolveCommittedUrl(committedImage, profile.image);
   useEffect(
     () => () => {
       if (committedUrl !== null) {
@@ -94,9 +118,13 @@ export function useProfileForm(profile: Pick<ProfileView, 'name' | 'image'>) {
     }
   }
 
+  const persistedImage = resolvePersistedImage(committedImage, profile.image);
+
   function removePhoto() {
     clearPhotoSelection();
-    form.setValue('removeImage', true, { shouldDirty: true });
+    if (persistedImage !== null) {
+      form.setValue('removeImage', true, { shouldDirty: true });
+    }
   }
 
   function submit(values: ProfileValues) {
@@ -108,13 +136,7 @@ export function useProfileForm(profile: Pick<ProfileView, 'name' | 'image'>) {
     setIsSaved(false);
     startTransition(async () => {
       try {
-        const data = new FormData();
-        data.set('name', values.name);
-        data.set('removeImage', String(values.removeImage));
-        if (values.image) {
-          data.set('image', values.image);
-        }
-        const result = await updateOwnProfileAction(data);
+        const result = await updateOwnProfileAction(toProfileFormData(values));
         if (!result.ok) {
           setErrorCode(applyActionError(result.error, form.setError));
           return;
@@ -156,11 +178,6 @@ export function useProfileForm(profile: Pick<ProfileView, 'name' | 'image'>) {
     },
   };
 
-  const persistedImage =
-    committedImage !== null && committedImage.base === profile.image
-      ? committedImage.url
-      : profile.image;
-
   return {
     form,
     isPending,
@@ -176,6 +193,7 @@ export function useProfileForm(profile: Pick<ProfileView, 'name' | 'image'>) {
     clearPhotoSelection,
     fileName: selectedImage?.name,
     hasPhotoSelection: selectedImage !== undefined || imageErrorCode !== null,
+    canRemovePhoto: persistedImage !== null && !removeImage,
     imageError: errorText(imageErrorCode ?? form.formState.errors.image?.message),
     chooseImage,
     removePhoto,

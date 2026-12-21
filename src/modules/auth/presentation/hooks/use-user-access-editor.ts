@@ -105,9 +105,11 @@ export function useUserAccessEditor({
   }
 
   function toggleRole(tenantId: string, role: TenantRole, isChecked: boolean) {
-    const current = draft.get(tenantId) ?? [];
-    const next = isChecked ? unique([...current, role]) : current.filter((held) => held !== role);
-    setDraft(new Map(draft).set(tenantId, next));
+    setDraft((before) => {
+      const current = before.get(tenantId) ?? [];
+      const next = isChecked ? unique([...current, role]) : current.filter((held) => held !== role);
+      return new Map(before).set(tenantId, next);
+    });
   }
 
   function togglePlatformAdmin(checked: boolean) {
@@ -120,22 +122,29 @@ export function useUserAccessEditor({
   function toggleRemoved(tenantId: string) {
     if (!original.has(tenantId)) {
       // A website that was only just added has nothing stored to take away: drop the row.
-      const next = new Map(draft);
-      next.delete(tenantId);
-      setDraft(next);
+      setDraft((before) => {
+        const next = new Map(before);
+        next.delete(tenantId);
+        return next;
+      });
       return;
     }
-    const next = new Set(removed);
-    if (!next.delete(tenantId)) {
-      next.add(tenantId);
-    }
-    setRemoved(next);
+    setRemoved((before) => {
+      const next = new Set(before);
+      if (!next.delete(tenantId)) {
+        next.add(tenantId);
+      }
+      return next;
+    });
   }
 
   function addWebsite(tenantId: string) {
-    if (addable.some((website) => website.id === tenantId)) {
-      setDraft(new Map(draft).set(tenantId, [STARTING_ROLE]));
+    if (!websiteNames.has(tenantId)) {
+      return;
     }
+    setDraft((before) =>
+      before.has(tenantId) ? before : new Map(before).set(tenantId, [STARTING_ROLE]),
+    );
   }
 
   function applyMutationSuccess(tenantId: string, roles: readonly TenantRole[] | null) {

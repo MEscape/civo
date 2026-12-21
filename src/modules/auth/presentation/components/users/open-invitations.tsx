@@ -5,8 +5,11 @@ import { EmptyState } from '@components/layout/layout-primitives';
 import { DataPanel } from '@components/shared/data-panel';
 import { Badge } from '@components/ui/badge';
 
+import type { Locale } from '@i18n';
+
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
+import { PLATFORM_ADMIN_ROLE } from '../../../application/contracts/auth-constraints';
 import { ROLE_MESSAGE_KEYS } from '../../messages/message-keys';
 
 import { RevokeInvitationButton } from './revoke-invitation-button.client';
@@ -14,6 +17,7 @@ import { RevokeInvitationButton } from './revoke-invitation-button.client';
 import type { InvitationView } from '../../../application/contracts/user-views';
 
 interface OpenInvitationsProps {
+  readonly locale?: Locale | undefined;
   readonly invitations: readonly InvitationView[];
   readonly total: number;
   readonly pagination?: ReactNode;
@@ -23,12 +27,16 @@ interface OpenInvitationsProps {
 
 /** The invitations nobody has accepted yet, each with a way to withdraw it. */
 export async function OpenInvitations({
+  locale,
   invitations,
   total,
   pagination,
   isGlobal,
 }: OpenInvitationsProps) {
-  const [t, formats] = await Promise.all([getTranslations('auth'), getAppFormatters()]);
+  const [t, formats] = await Promise.all([
+    locale === undefined ? getTranslations('auth') : getTranslations({ locale, namespace: 'auth' }),
+    getAppFormatters(),
+  ]);
 
   return (
     <DataPanel
@@ -54,7 +62,7 @@ export async function OpenInvitations({
                     <Badge variant="outline">{t(ROLE_MESSAGE_KEYS[invitation.role])}</Badge>
                     {isGlobal && (
                       <span>
-                        {invitation.role === 'platform_admin'
+                        {invitation.role === PLATFORM_ADMIN_ROLE
                           ? t('users.invite.platformTarget')
                           : (invitation.websiteName ?? invitation.tenantId)}
                       </span>

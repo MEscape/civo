@@ -25,14 +25,16 @@ export async function updateOwnProfileAction(input: unknown): Promise<ActionResu
     return toActionResult(parsed.map(() => undefined));
   }
   const { name, image, removeImage } = parsed.value;
-  const photo =
-    image === undefined
-      ? undefined
-      : {
-          contentType: image.type,
-          bytes: new Uint8Array(await image.arrayBuffer()),
-        };
-  const selectedImage = removeImage ? null : photo;
+  let selectedImage:
+    { readonly contentType: string; readonly bytes: Uint8Array } | null | undefined;
+  if (removeImage) {
+    selectedImage = null;
+  } else if (image !== undefined) {
+    selectedImage = {
+      contentType: image.type,
+      bytes: new Uint8Array(await image.arrayBuffer()),
+    };
+  }
   const result = await getProfileCommands().updateOwnProfile.execute({
     name,
     ...(selectedImage === undefined ? {} : { image: selectedImage }),

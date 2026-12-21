@@ -87,7 +87,7 @@ export const ROLE_HINT_KEYS = {
 
 export const GENERIC_ERROR_MESSAGE_KEY = fieldPath('errors', 'unexpected');
 
-export type MessageKey = (typeof MESSAGE_KEY_BY_CODE)[AuthCode];
+type MessageKey = (typeof MESSAGE_KEY_BY_CODE)[AuthCode];
 
 function isAuthCode(code: string): code is AuthCode {
   return Object.hasOwn(MESSAGE_KEY_BY_CODE, code);

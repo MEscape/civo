@@ -37,6 +37,7 @@ export function ProfileForm({
     clearPhotoSelection,
     fileName,
     hasPhotoSelection,
+    canRemovePhoto,
     imageError,
   } = useProfileForm(profile);
 
@@ -55,6 +56,7 @@ export function ProfileForm({
               fileName={fileName}
               error={imageError}
               hasSelection={hasPhotoSelection}
+              canRemove={canRemovePhoto}
               onPick={openFilePicker}
               onChoose={chooseImage}
               onClear={clearPhotoSelection}

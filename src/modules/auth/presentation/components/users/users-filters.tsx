@@ -5,20 +5,23 @@ import {
   FilterSelect,
 } from '@components/shared/filter-bar';
 
+import type { Locale } from '@i18n';
+
 import { getTranslations } from '@i18n/server';
 
 import { PAGE_SIZE_OPTIONS } from '@lib/pagination';
 import { buildQueryString } from '@lib/utils';
 
-import { ROLES } from '../../../application/contracts/auth-constraints';
+import { PLATFORM_ADMIN_ROLE, ROLES } from '../../../application/contracts/auth-constraints';
 import { ROLE_MESSAGE_KEYS } from '../../messages/message-keys';
 
-import type { TenantRole } from '../../../application/contracts/auth-constraints';
+import type { PlatformRole, TenantRole } from '../../../application/contracts/auth-constraints';
 
 interface UsersFiltersProps {
+  readonly locale?: Locale | undefined;
   readonly pathname: string;
   readonly text: string | null;
-  readonly role: TenantRole | 'platform_admin' | null;
+  readonly role: TenantRole | PlatformRole | null;
   readonly pageSize: number;
   /** Kept across a new search, so filtering does not reset the sort. */
   readonly sort: string;
@@ -28,6 +31,7 @@ interface UsersFiltersProps {
 }
 
 export async function UsersFilters({
+  locale,
   pathname,
   text,
   role,
@@ -36,12 +40,14 @@ export async function UsersFilters({
   websites,
   websiteId,
 }: UsersFiltersProps) {
-  const t = await getTranslations('auth');
+  const t = await (locale === undefined
+    ? getTranslations('auth')
+    : getTranslations({ locale, namespace: 'auth' }));
 
   const roleOptions = [
     { value: ANY_FILTER_VALUE, label: t('users.filters.anyRole') },
     ...ROLES.map((candidate) => ({ value: candidate, label: t(ROLE_MESSAGE_KEYS[candidate]) })),
-    { value: 'platform_admin', label: t('users.roles.platformAdmin') },
+    { value: PLATFORM_ADMIN_ROLE, label: t('users.roles.platformAdmin') },
   ];
   const sizeOptions = PAGE_SIZE_OPTIONS.map((size) => ({
     value: String(size),
