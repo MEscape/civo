@@ -8,9 +8,14 @@ export type AuditPeriod = (typeof AUDIT_PERIODS)[number];
 
 export const DEFAULT_AUDIT_PERIOD: AuditPeriod = '30d';
 
-/** Event type constraints shared by domain/application validation and presentation schemas (matches DB `AuditEntry_label_rule`). */
-export const AUDIT_EVENT_TYPE_MAX_LENGTH = 128;
-export const AUDIT_EVENT_TYPE_PATTERN = /^[a-z_]+(?:\.[a-z_]+)+$/;
+/** Event type constraints matching DB `AuditEntry_label_rule`. */
+const AUDIT_EVENT_TYPE_MAX_LENGTH = 128;
+const AUDIT_EVENT_TYPE_PATTERN = /^[a-z_]+(?:\.[a-z_]+)+$/;
+
+/** Canonical event-type predicate shared by application queries and presentation schemas. */
+export function isValidEventType(raw: string): boolean {
+  return raw.length <= AUDIT_EVENT_TYPE_MAX_LENGTH && AUDIT_EVENT_TYPE_PATTERN.test(raw);
+}
 
 const PERIOD_DAYS = {
   '24h': 1,

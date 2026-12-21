@@ -1,20 +1,18 @@
 import type { AuditDetails } from './audit-entry';
 
 /** The kinds of things of a website an entry can name by id. Closed: a new one is added here on purpose. */
-export const AUDIT_SUBJECT_KINDS = [
-  'page',
-  'map',
-  'dataSource',
-  'dataset',
-  'release',
-  'migration',
-  'service',
-  'location',
-  'resource',
-  'booking',
-  'member',
-] as const;
-export type AuditSubjectKind = (typeof AUDIT_SUBJECT_KINDS)[number];
+export type AuditSubjectKind =
+  | 'page'
+  | 'map'
+  | 'dataSource'
+  | 'dataset'
+  | 'release'
+  | 'migration'
+  | 'service'
+  | 'location'
+  | 'resource'
+  | 'booking'
+  | 'member';
 
 /**
  * The detail fields that name a thing by id, and what they name. The modules

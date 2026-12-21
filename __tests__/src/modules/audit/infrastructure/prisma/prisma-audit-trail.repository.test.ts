@@ -40,6 +40,8 @@ vi.mock('@lib/db', () => {
       }),
     }),
     dateToInstant: (date: Date) => date.toISOString(),
+    instantToDate: (instant: { readonly epochMilliseconds: number }) =>
+      new Date(instant.epochMilliseconds),
     toJsonValue: (value: unknown) => value,
     db: {
       orm: { public: { AuditEntry: chain() } },
@@ -112,5 +114,49 @@ describe('PrismaAuditTrailRepository', () => {
     const repo = new PrismaAuditTrailRepository();
 
     expect((await repo.deleteOlderThan(new Date('2026-01-01T00:00:00Z')))._unsafeUnwrap()).toBe(7);
+  });
+
+  it('maps listed records into a page and fails when a matched row cannot be mapped', async () => {
+    const occurredAt = new Date('2026-10-29T12:00:00Z');
+    dbState.aggregateResult = { total: 1 };
+    dbState.allResult = [
+      {
+        id: '00000000-0000-4000-8000-000000000011',
+        websiteId: SITE,
+        source: 'auth',
+        type: 'membership.removed',
+        severity: 'INFO',
+        actorKind: 'MEMBER',
+        actorId: 'actor-1',
+        details: {},
+        occurredAt: { epochMilliseconds: occurredAt.getTime() },
+      },
+    ];
+    const repo = new PrismaAuditTrailRepository();
+
+    const okPage = (
+      await repo.list(
+        SCOPE,
+        { source: null, type: null, actor: null, since: null, onlyWarnings: false },
+        { page: 1, pageSize: 25 },
+      )
+    )._unsafeUnwrap();
+    expect(okPage.total).toBe(1);
+    expect(okPage.items).toHaveLength(1);
+    expect(okPage.items[0]?.occurredAt).toEqual(occurredAt);
+
+    dbState.allResult = [
+      {
+        ...(dbState.allResult[0] as Record<string, unknown>),
+        source: 'unknown_source',
+      },
+    ];
+    const failed = await repo.list(
+      SCOPE,
+      { source: null, type: null, actor: null, since: null, onlyWarnings: false },
+      { page: 1, pageSize: 25 },
+    );
+    expect(failed.isErr()).toBe(true);
+    expect(failed._unsafeUnwrapErr().code).toBe('audit.persistence_failed');
   });
 });

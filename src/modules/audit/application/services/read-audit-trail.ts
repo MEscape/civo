@@ -4,11 +4,7 @@ import { Result, ResultAsync, err, ok } from '@lib/result';
 import type { AppResult, AppResultAsync } from '@lib/result';
 
 import { AUDIT_VALIDATION_CODES, auditFieldInvalid } from '../../domain/errors/audit-errors';
-import {
-  AUDIT_EVENT_TYPE_MAX_LENGTH,
-  AUDIT_EVENT_TYPE_PATTERN,
-  sinceOf,
-} from '../../domain/models/audit-filter';
+import { isValidEventType, sinceOf } from '../../domain/models/audit-filter';
 import { parseActorId } from '../../domain/models/ids';
 import { AUDIT_PAGE_LIMITS, MAX_AUDIT_MEMBERS, MAX_AUDIT_TYPES } from '../audit-limits';
 import { toAuditEntryView } from '../audit-view-mappers';
@@ -34,7 +30,7 @@ function validateEventType(type: string | null): AppResult<string | null, Valida
   if (type === null) {
     return ok(null);
   }
-  return type.length <= AUDIT_EVENT_TYPE_MAX_LENGTH && AUDIT_EVENT_TYPE_PATTERN.test(type)
+  return isValidEventType(type)
     ? ok(type)
     : err(auditFieldInvalid('type', AUDIT_VALIDATION_CODES.idInvalid));
 }

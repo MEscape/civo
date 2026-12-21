@@ -2,6 +2,7 @@ import 'server-only';
 
 import { systemClock } from '@lib/clock';
 import { serverEnv } from '@lib/config/server';
+import { logger } from '@lib/logger';
 import { okAsync } from '@lib/result';
 import { MS_PER_DAY, once } from '@lib/utils';
 
@@ -10,6 +11,7 @@ import { GetAuditDigest } from './application/queries/get-audit-digest';
 import { GetAuditTrail } from './application/queries/get-audit-trail';
 import { GetAuditTrailAcrossWebsites } from './application/queries/get-audit-trail-across-websites';
 import { AuditTrailRecorder } from './application/services/audit-trail-recorder';
+import { isEventRetained } from './domain/models/audit-trail-source';
 import { loggerTrailAuditLog } from './infrastructure/audit/logger-trail-audit-log';
 import { PrismaAuditTrailRepository } from './infrastructure/prisma/prisma-audit-trail.repository';
 
@@ -43,7 +45,18 @@ export function withAuditTrail<E extends { readonly type: string }>(
   return {
     record(event) {
       log.record(event);
-      getRecorder().record(event, source);
+      if (!isEventRetained(source, event.type)) {
+        return;
+      }
+      try {
+        getRecorder().record(event, source);
+      } catch (error) {
+        // Contained on purpose: audit trail recording must never fail the business operation.
+        logger.error('audit.trail_record_failed', error, {
+          source: source.source,
+          type: event.type,
+        });
+      }
     },
   };
 }

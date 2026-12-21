@@ -23,7 +23,7 @@ export const MESSAGE_KEY_BY_CODE = {
 
 export const GENERIC_ERROR_MESSAGE_KEY = fieldPath('errors', 'unexpected');
 
-export type MessageKey = (typeof MESSAGE_KEY_BY_CODE)[AuditCode] | typeof GENERIC_ERROR_MESSAGE_KEY;
+type MessageKey = (typeof MESSAGE_KEY_BY_CODE)[AuditCode] | typeof GENERIC_ERROR_MESSAGE_KEY;
 
 function isAuditCode(code: string): code is AuditCode {
   return Object.hasOwn(MESSAGE_KEY_BY_CODE, code);

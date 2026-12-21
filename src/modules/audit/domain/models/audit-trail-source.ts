@@ -6,7 +6,7 @@ import { isValidActorId, toActorId, toWebsiteId } from './ids';
 import type {
   AuditActor,
   AuditActorKind,
-  AuditDetailValue,
+  AuditDetails,
   AuditSeverity,
   AuditSource,
   NewAuditEntry,
@@ -59,6 +59,34 @@ function severityOf<T extends string>(
   return typeof errorCode === 'string' && !isBlank(errorCode) ? 'warn' : levels[event.type];
 }
 
+function detailsOf<T extends string>(record: EventRecord<T>): AuditDetails {
+  return Object.fromEntries(
+    Object.entries(record).flatMap(([name, value]) => {
+      if (PLACEMENT_FIELDS.has(name) || !isAuditDetailValue(value)) {
+        return [];
+      }
+      // Snapshot string arrays so later caller mutations never alter the queued entry.
+      return [[name, typeof value === 'object' && value !== null ? [...value] : value] as const];
+    }),
+  );
+}
+
+function retainedActorKind<T extends string>(
+  source: AuditTrailSource<T>,
+  type: T,
+): AuditActorKind | null {
+  if (!Object.hasOwn(source.policy, type)) {
+    return null;
+  }
+  const kind = source.policy[type];
+  return kind === false ? null : kind;
+}
+
+/** Whether `source`'s policy retains `type` in the durable trail. */
+export function isEventRetained<T extends string>(source: AuditTrailSource<T>, type: T): boolean {
+  return retainedActorKind(source, type) !== null;
+}
+
 /**
  * The trail entry for one module event, or `null` when the trail does not
  * keep it: the policy leaves it out, or it belongs to no valid website. A tenant
@@ -71,8 +99,8 @@ export function toAuditEntry<T extends string>(
   source: AuditTrailSource<T>,
   occurredAt: Date,
 ): NewAuditEntry | null {
-  const kind = source.policy[event.type];
-  if (kind === false) {
+  const kind = retainedActorKind(source, event.type);
+  if (kind === null) {
     return null;
   }
 
@@ -83,20 +111,13 @@ export function toAuditEntry<T extends string>(
     return null;
   }
 
-  const details: Record<string, AuditDetailValue> = {};
-  for (const [name, value] of Object.entries(record)) {
-    if (!PLACEMENT_FIELDS.has(name) && isAuditDetailValue(value)) {
-      details[name] = value;
-    }
-  }
-
   return {
     websiteId: toWebsiteId(website),
     source: source.source,
     type: event.type,
     severity: severityOf(source.levels, record),
     actor: actorOf(record.actorId, kind),
-    details,
+    details: detailsOf(record),
     occurredAt,
   };
 }

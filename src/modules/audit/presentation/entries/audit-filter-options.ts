@@ -70,7 +70,10 @@ export function buildAuditFilterChoices({
     { value: ANY_FILTER_VALUE, label: t('filters.anyone') },
     { value: 'visitor', label: t('filters.visitors') },
     { value: 'system', label: t('filters.system') },
-    ...members.map((member) => ({ value: `member:${member.id}`, label: member.name })),
+    ...members.map((member) => ({
+      value: whoValueOf({ kind: 'member', id: member.id }),
+      label: member.name,
+    })),
   ];
   const who = whoValueOf(filter.actor);
   if (who !== undefined && !whoOptions.some((option) => option.value === who)) {

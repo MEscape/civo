@@ -87,11 +87,41 @@ describe('audit composition', () => {
       },
     );
     log.record({ type: 'noise', tenantId: SITE_A });
+    expect(state.stores).toEqual([]);
     log.record({ type: 'changed', tenantId: SITE_A });
     expect(recorded).toEqual(['noise', 'changed']);
     expect(state.stores[0]?.appended).toEqual([
       expect.objectContaining({ type: 'changed', websiteId: SITE_A }),
     ]);
+  });
+
+  it('contains unexpected synchronous failures in trail recording without failing the caller', async () => {
+    const { systemClock: clock } = await import('@lib/clock');
+    vi.spyOn(clock, 'now').mockImplementation(() => {
+      throw new Error('clock broken');
+    });
+    try {
+      const { withAuditTrail } = await import('@modules/audit/composition');
+      const recorded: string[] = [];
+      const log = withAuditTrail(
+        {
+          record: (event: { type: 'changed'; tenantId: string }) => {
+            recorded.push(event.type);
+          },
+        },
+        {
+          source: 'auth',
+          levels: { changed: 'info' },
+          policy: { changed: 'member' },
+        },
+      );
+      expect(() => {
+        log.record({ type: 'changed', tenantId: SITE_A });
+      }).not.toThrow();
+      expect(recorded).toEqual(['changed']);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('starts retention once, prunes immediately and leaves an unreferenced daily schedule', async () => {

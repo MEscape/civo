@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { toAuditEntry as ingestEvent } from '@modules/audit/domain/models/audit-trail-source';
 import { toAuditEntry } from '@modules/audit/infrastructure/prisma/audit-trail-record-mapper';
-import type { AuditEntryRecord } from '@modules/audit/infrastructure/prisma/audit-trail-record-mapper';
+
+type AuditEntryRecord = Parameters<typeof toAuditEntry>[0];
 
 // This mapper needs only the real timestamp conversion, not a database connection or generated contract.
 vi.mock('@lib/db', async () => import('@lib/db/temporal'));

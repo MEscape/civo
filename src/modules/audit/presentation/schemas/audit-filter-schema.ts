@@ -3,9 +3,8 @@ import { z } from 'zod';
 import { pageParamsSchema } from '@lib/pagination';
 
 import {
-  AUDIT_EVENT_TYPE_MAX_LENGTH,
-  AUDIT_EVENT_TYPE_PATTERN,
   isValidActorId,
+  isValidEventType,
   isValidWebsiteId,
 } from '../../application/contracts/audit-constraints';
 import {
@@ -31,12 +30,7 @@ const auditParamsSchema = pageParamsSchema.extend({
     .optional()
     .catch(undefined),
   area: z.enum(AUDIT_SOURCES).optional().catch(undefined),
-  event: z
-    .string()
-    .max(AUDIT_EVENT_TYPE_MAX_LENGTH)
-    .regex(AUDIT_EVENT_TYPE_PATTERN)
-    .optional()
-    .catch(undefined),
+  event: z.string().refine(isValidEventType).optional().catch(undefined),
   who: z
     .union([
       z.enum(['visitor', 'system']),
@@ -52,6 +46,8 @@ const auditParamsSchema = pageParamsSchema.extend({
 });
 
 /** The "who" choice as the address and the filter form carry it. */
+export function whoValueOf(actor: NonNullable<AuditFilter['actor']>): string;
+export function whoValueOf(actor: AuditFilter['actor']): string | undefined;
 export function whoValueOf(actor: AuditFilter['actor']): string | undefined {
   if (actor === null) {
     return undefined;
@@ -70,14 +66,17 @@ function actorOf(who: string | undefined): AuditFilter['actor'] {
 }
 
 /** The filter and the page an address asks for. */
-export function parseAuditParams(raw: Readonly<Record<string, string | string[] | undefined>>): {
+export function parseAuditParams(
+  raw: Readonly<Record<string, string | string[] | undefined>>,
+  options: { readonly allowWebsiteFilter?: boolean } = {},
+): {
   readonly filter: AuditFilter;
   readonly page: AuditPageOptions;
 } {
   const params = auditParamsSchema.parse(raw);
   return {
     filter: {
-      websiteId: params.website ?? null,
+      websiteId: options.allowWebsiteFilter === false ? null : (params.website ?? null),
       source: params.area ?? null,
       type: params.event ?? null,
       actor: actorOf(params.who),

@@ -16,7 +16,6 @@ export { AUDIT_SOURCES } from '../../domain/models/audit-entry';
 export type {
   AuditActorKind,
   AuditDetails,
-  AuditDetailValue,
   AuditSeverity,
   AuditSource,
 } from '../../domain/models/audit-entry';
@@ -25,19 +24,11 @@ export {
   DEFAULT_AUDIT_PERIOD,
   EMPTY_AUDIT_FILTER,
 } from '../../domain/models/audit-filter';
-export type { AuditActorFilter, AuditFilter, AuditPeriod } from '../../domain/models/audit-filter';
-export {
-  AUDIT_SUBJECT_KINDS,
-  subjectIdsOf,
-  subjectKindOf,
-} from '../../domain/models/audit-subject';
+export type { AuditFilter, AuditPeriod } from '../../domain/models/audit-filter';
+export { subjectIdsOf, subjectKindOf } from '../../domain/models/audit-subject';
 export type { AuditSubjectIds, AuditSubjectKind } from '../../domain/models/audit-subject';
 export type { AuditTrailPolicy, AuditTrailSource } from '../../domain/models/audit-trail-source';
-export type {
-  AuditAccess,
-  AuditAccessError,
-  ReadableWebsites,
-} from '../../domain/ports/audit-access.port';
+export type { AuditAccess } from '../../domain/ports/audit-access.port';
 
 export type AuditTypeCountView = AuditTypeCount;
 export type AuditDayView = AuditDayCount;

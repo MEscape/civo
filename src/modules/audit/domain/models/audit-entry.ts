@@ -1,3 +1,5 @@
+import { literalGuard } from '@lib/utils';
+
 import type { ActorId, AuditEntryId, WebsiteId } from './ids';
 
 /** The modules that keep a trail, as the areas a reader filters by. Closed: a new one is added here on purpose. */
@@ -14,6 +16,9 @@ export const AUDIT_SOURCES = [
 ] as const;
 export type AuditSource = (typeof AUDIT_SOURCES)[number];
 
+/** True when a stored or external string matches one of the recognized audit sources. */
+export const isAuditSource = literalGuard(AUDIT_SOURCES);
+
 /** `warn` marks failures, denials and security signals, as each module's log levels already do. */
 export type AuditSeverity = 'info' | 'warn';
 
@@ -29,7 +34,7 @@ export type AuditActor =
 export type AuditActorKind = AuditActor['kind'];
 
 /** What an event carries besides its type: ids, finite counts, codes and lists of field names; never content. */
-export type AuditDetailValue = string | number | boolean | null | readonly string[];
+type AuditDetailValue = string | number | boolean | null | readonly string[];
 export type AuditDetails = Readonly<Record<string, AuditDetailValue>>;
 
 /** Event ingestion and persistence reads accept the same plain JSON-safe detail values. */

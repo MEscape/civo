@@ -4,10 +4,10 @@ import { offsetOf, toPage } from '@lib/pagination';
 import type { Page, PageRequest } from '@lib/pagination';
 import { err, fromThrowableAsync, ok } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
-import { isDefined, literalGuard } from '@lib/utils';
+import { isDefined } from '@lib/utils';
 
 import { AUDIT_ERROR_CODES } from '../../domain/errors/audit-errors';
-import { AUDIT_SOURCES } from '../../domain/models/audit-entry';
+import { AUDIT_SOURCES, isAuditSource } from '../../domain/models/audit-entry';
 import { isValidActorId, toActorId } from '../../domain/models/ids';
 
 import {
@@ -35,7 +35,7 @@ const failures = createPersistenceFailures({
   subject: 'AuditEntry',
 });
 
-const isSource = literalGuard(AUDIT_SOURCES);
+const KNOWN_SOURCES = [...AUDIT_SOURCES];
 
 /** The equality part of a filter on the actor. */
 function actorWhere(actor: AuditActor | null) {
@@ -47,6 +47,13 @@ function actorWhere(actor: AuditActor | null) {
     : { actorKind: ACTOR_KIND_RECORD[actor.kind] };
 }
 
+function toTruncatedList<T>(items: readonly T[], limit: number): TruncatedAuditList<T> {
+  return {
+    items: items.slice(0, limit),
+    isTruncated: items.length > limit,
+  };
+}
+
 /**
  * The entries a scope covers: one website, an authorized allowlist, or (the platform's scope) every
  * website, restricted to sources this build recognizes so every read describes the same rows.
@@ -54,19 +61,14 @@ function actorWhere(actor: AuditActor | null) {
  * @owner-scope platform The platform scope reads every website and can only be named, never defaulted to: `AuditScope` has no absent value, a website scope pins `websiteId`, and an allowlist pins `websiteId IN (...)` and cannot be empty.
  */
 function knownEntriesInScope(scope: AuditScope) {
-  const entries = db.orm.public.AuditEntry;
-  const knownSources = [...AUDIT_SOURCES];
+  const known = db.orm.public.AuditEntry.where((entry) => entry.source.in(KNOWN_SOURCES));
   switch (scope.kind) {
     case 'platform':
-      return entries.where({}).where((entry) => entry.source.in(knownSources));
+      return known;
     case 'website':
-      return entries
-        .where({ websiteId: scope.websiteId })
-        .where((entry) => entry.source.in(knownSources));
+      return known.where({ websiteId: scope.websiteId });
     case 'websites':
-      return entries
-        .where((entry) => entry.websiteId.in([...scope.websiteIds]))
-        .where((entry) => entry.source.in(knownSources));
+      return known.where((entry) => entry.websiteId.in([...scope.websiteIds]));
   }
 }
 
@@ -128,19 +130,20 @@ export class PrismaAuditTrailRepository implements AuditTrailRepository {
           .offset(offsetOf(page))
           .all(),
       ]);
+      return { total: counted.total, records };
+    }, failures.infraOnly('list')).andThen(({ total, records }) => {
       const entries = records.map(toAuditEntry).filter(isDefined);
-      // `matching` excludes the areas the mapper cannot name, so a shorter page would mean the two
+      // `matching` excludes the areas the mapper cannot name, so a shorter page means the two
       // disagree: fail instead of showing fewer entries than the total promises.
-      return { entries, total: counted.total, isMapped: entries.length === records.length };
-    }, failures.infraOnly('list')).andThen(({ entries, total, isMapped }) =>
-      isMapped
-        ? ok(toPage(entries, total, page))
-        : err(
-            failures.infraOnly('list')(
-              new Error('An audit entry matched the query but could not be mapped.'),
-            ),
+      if (entries.length !== records.length) {
+        return err(
+          failures.infraOnly('list')(
+            new Error('An audit entry matched the query but could not be mapped.'),
           ),
-    );
+        );
+      }
+      return ok(toPage(entries, total, page));
+    });
   }
 
   countByType(
@@ -157,18 +160,16 @@ export class PrismaAuditTrailRepository implements AuditTrailRepository {
           .limit(limit + 1)
           .aggregate((aggregate) => ({ count: aggregate.count() })),
       failures.infraOnly('countByType'),
-    ).map((rows) => {
-      const valid = rows.flatMap(({ source, type, count }) =>
-        isSource(source) ? [{ source, type, count }] : [],
-      );
-      return {
-        items: valid.slice(0, limit),
-        isTruncated: valid.length > limit,
-      };
-    });
+    ).map((rows) =>
+      toTruncatedList(
+        rows.flatMap(({ source, type, count }) =>
+          isAuditSource(source) ? [{ source, type, count }] : [],
+        ),
+        limit,
+      ),
+    );
   }
 
-  /** @owner-scope platform The scope names the website, an authorized allowlist, or the platform's own: see `knownEntriesInScope`. */
   listMemberIds(
     scope: AuditScope,
     limit: number,
@@ -183,15 +184,14 @@ export class PrismaAuditTrailRepository implements AuditTrailRepository {
           .limit(limit + 1)
           .aggregate((aggregate) => ({ count: aggregate.count() })),
       failures.infraOnly('listMemberIds'),
-    ).map((rows) => {
-      const valid = rows.flatMap(({ actorId }) =>
-        actorId !== null && isValidActorId(actorId) ? [toActorId(actorId)] : [],
-      );
-      return {
-        items: valid.slice(0, limit),
-        isTruncated: valid.length > limit,
-      };
-    });
+    ).map((rows) =>
+      toTruncatedList(
+        rows.flatMap(({ actorId }) =>
+          actorId !== null && isValidActorId(actorId) ? [toActorId(actorId)] : [],
+        ),
+        limit,
+      ),
+    );
   }
 
   countPerDay(

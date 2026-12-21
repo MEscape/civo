@@ -123,4 +123,26 @@ describe('a module event in the trail', () => {
       ),
     ).toBeNull();
   });
+
+  it('snapshots string array details so caller mutations do not alter the entry', () => {
+    const fields = ['name'];
+    const entry = toAuditEntry(
+      event({ type: 'thing.changed', tenantId: SITE_1, actorId: 'actor-1', fields }),
+      SOURCE,
+      AT,
+    );
+    fields.push('slug');
+
+    expect(entry?.details['fields']).toEqual(['name']);
+  });
+
+  it('ignores inherited prototype keys as event types', () => {
+    expect(
+      toAuditEntry(
+        { type: 'toString' as EventName, tenantId: SITE_1 } as { readonly type: EventName },
+        SOURCE,
+        AT,
+      ),
+    ).toBeNull();
+  });
 });

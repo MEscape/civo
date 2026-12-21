@@ -1,8 +1,8 @@
 import { instantToDate } from '@lib/db';
 import type { InstantRecord } from '@lib/db';
-import { isJsonRecord, literalGuard } from '@lib/utils';
+import { isJsonRecord } from '@lib/utils';
 
-import { AUDIT_SOURCES, isAuditDetailValue } from '../../domain/models/audit-entry';
+import { isAuditDetailValue, isAuditSource } from '../../domain/models/audit-entry';
 import { isValidActorId, toActorId, toAuditEntryId, toWebsiteId } from '../../domain/models/ids';
 
 import type {
@@ -14,7 +14,7 @@ import type {
 } from '../../domain/models/audit-entry';
 
 /** The columns the module reads, and nothing else, so no generated database type leaves this layer. */
-export interface AuditEntryRecord {
+interface AuditEntryRecord {
   readonly id: string;
   readonly websiteId: string;
   readonly source: string;
@@ -50,8 +50,6 @@ export const ACTOR_KIND_RECORD = {
   system: 'SYSTEM',
 } as const satisfies Record<AuditActorKind, string>;
 
-const isSource = literalGuard(AUDIT_SOURCES);
-
 /** An actor whose stored kind or id does not add up reads as the system: an entry is never dropped for it. */
 function toActor(record: Pick<AuditEntryRecord, 'actorKind' | 'actorId'>): AuditActor {
   if (
@@ -78,7 +76,7 @@ function toDetails(stored: unknown): AuditDetails {
 
 /** `null` for an entry of an area this build no longer knows: it cannot be filtered or named. */
 export function toAuditEntry(record: AuditEntryRecord): AuditEntry | null {
-  if (!isSource(record.source)) {
+  if (!isAuditSource(record.source)) {
     return null;
   }
   return {

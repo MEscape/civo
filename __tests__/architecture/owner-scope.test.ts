@@ -108,7 +108,6 @@ describe('the ways data is reached without a pinned tenant', () => {
       // Across tenants on purpose, for the platform administrator or the retention job.
       'audit/prisma-audit-trail.repository.ts :: platform',
       'audit/prisma-audit-trail.repository.ts :: platform',
-      'audit/prisma-audit-trail.repository.ts :: platform',
       'auth/prisma-membership.repository.ts :: platform',
       'auth/prisma-invitation.repository.ts :: platform',
       'auth/prisma-tenant.repository.ts :: platform',
