@@ -34,7 +34,7 @@ export async function WebsiteNav({
     <>
       <I18nProvider locale={locale} namespaces={['website']}>
         <WebsiteSwitcher
-          current={{ id: websiteId, name: website.name }}
+          current={{ id: website.id, name: website.name }}
           websites={switchable.websites}
           keepSection={access.may('website.list.all')}
           offerList

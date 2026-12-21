@@ -14,6 +14,7 @@ import { requireLocale } from '@i18n';
 import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
+import { normalizeUuid } from '@lib/utils';
 
 import { auditSubjectResolver } from '@/app/_lib/audit-subjects';
 import { requireWebsiteAccess } from '@/app/_lib/website-access';
@@ -38,16 +39,18 @@ async function AuditContent({ params, searchParams }: RouteProps) {
     searchParams,
   ]);
 
+  const canonicalWebsiteId = normalizeUuid(websiteId) ?? websiteId;
+
   return (
     <AdminPage>
       <AdminPageHeader title={t('page.title')} description={t('page.description')} />
       <AuditAdministration
         locale={locale}
-        pathname={websiteRoutes.audit(websiteId)}
-        scope={{ kind: 'website', websiteId }}
+        pathname={websiteRoutes.audit(canonicalWebsiteId)}
+        scope={{ kind: 'website', websiteId: canonicalWebsiteId }}
         searchParams={query}
         queries={getAuditQueries()}
-        resolveSubjects={auditSubjectResolver(websiteId, access)}
+        resolveSubjects={auditSubjectResolver(canonicalWebsiteId, access)}
       />
     </AdminPage>
   );

@@ -17,6 +17,7 @@ import { releaseRoutes } from '@modules/release/client';
 
 import { orNull } from '@lib/errors/or-null';
 import { DEFAULT_PAGE_LIMITS } from '@lib/pagination';
+import { normalizeUuid } from '@lib/utils';
 
 import type { WebsiteAccess } from './website-access';
 
@@ -166,8 +167,12 @@ export function auditSubjectResolver(
   websiteId: string,
   access: WebsiteAccess,
 ): ResolveAuditSubjects {
+  const canonicalWebsiteId = normalizeUuid(websiteId) ?? websiteId;
   return async (subjectIds: AuditSubjectIds): Promise<AuditSubjects> => {
-    const lookup: Lookup = { websiteId, ids: (kind) => subjectIds.get(kind) ?? [] };
+    const lookup: Lookup = {
+      websiteId: canonicalWebsiteId,
+      ids: (kind) => subjectIds.get(kind) ?? [],
+    };
     const [pagesAndMaps, data, booking] = await Promise.all([
       access.may('page.read') ? resolvePagesAndMaps(lookup) : {},
       access.may('datasource.read') ? resolveSourcesAndDatasets(lookup) : {},

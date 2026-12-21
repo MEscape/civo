@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import type { ReactNode } from 'react';
 
 import { getAuthQueries, isAuthEnabled } from '@modules/auth';
+import type { Permission } from '@modules/auth';
 import { websiteRoutes } from '@modules/website/client';
 
 import { AppNav } from '@components/layout/app-nav';
@@ -19,28 +20,32 @@ interface LayoutProps {
   readonly params: Promise<{ locale: string }>;
 }
 
+const PLATFORM_NAV_PERMISSIONS: readonly Permission[] = isAuthEnabled
+  ? ['website.read', 'audit.read', 'user.manage']
+  : ['website.read', 'audit.read'];
+
 /**
  * Top-level navigation across platform screens (websites, global audit log, global users).
- * Each link follows the actor's reach across memberships independently of the selected website.
+ * Checks capability reach without triggering access-denial audit events or fetching website names.
  */
 async function PlatformNav({ params }: Pick<LayoutProps, 'params'>) {
   const locale = requireLocale((await params).locale);
-  const queries = getAuthQueries();
-  const [t, readable, auditable, managed] = await Promise.all([
+  const [t, reachable] = await Promise.all([
     getTranslations({ locale, namespace: 'website' }),
-    orNull(queries.listAccessibleWebsites.execute('website.read')),
-    orNull(queries.listAccessibleWebsites.execute('audit.read')),
-    isAuthEnabled ? orNull(queries.listManageableWebsites.execute()) : null,
+    orNull(getAuthQueries().listReachablePermissions.execute(PLATFORM_NAV_PERMISSIONS)),
   ]);
+  if (reachable === null) {
+    return null;
+  }
 
   const links: Array<{ href: string; label: string; isExact?: boolean }> = [];
-  if (readable !== null) {
+  if (reachable.has('website.read')) {
     links.push({ href: websiteRoutes.list(), label: t('platformNav.websites'), isExact: true });
   }
-  if (auditable !== null) {
+  if (reachable.has('audit.read')) {
     links.push({ href: websiteRoutes.platformAudit(), label: t('platformNav.audit') });
   }
-  if (managed !== null) {
+  if (isAuthEnabled && reachable.has('user.manage')) {
     links.push({ href: websiteRoutes.platformUsers(), label: t('platformNav.users') });
   }
   if (links.length === 0) {

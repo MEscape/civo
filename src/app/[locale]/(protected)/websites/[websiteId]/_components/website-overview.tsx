@@ -26,6 +26,7 @@ import { redirect } from '@i18n';
 import type { Locale } from '@i18n';
 
 import { orNull } from '@lib/errors/or-null';
+import { normalizeUuid } from '@lib/utils';
 
 import { orFail } from '@/app/_lib/or-fail';
 import { requireWebsiteAccess } from '@/app/_lib/website-access';
@@ -38,7 +39,7 @@ interface OverviewProps {
 }
 
 async function MemberMetricTile({ websiteId, locale }: OverviewProps) {
-  const summary = await orNull(getAuthQueries().getMemberSummary.execute());
+  const summary = await orNull(getAuthQueries().getMemberSummary.execute(websiteId));
   return summary === null ? null : (
     <MemberOverviewTile
       locale={locale}
@@ -54,7 +55,10 @@ async function ReleaseActivitySection({
   status,
   linkToReleases,
 }: OverviewProps & { readonly status: PublicationStatusView; readonly linkToReleases: boolean }) {
-  const authors = await loadMemberNames(status.recent.map((release) => release.publishedBy));
+  const authors = await loadMemberNames(
+    status.recent.map((release) => release.publishedBy),
+    { kind: 'website', websiteId },
+  );
   return (
     <ReleaseActivityCard
       locale={locale}
@@ -85,19 +89,22 @@ function buildMetricTiles(
 /** Composes cross-module overview tiles; each capability owns its own query and presentation. */
 export async function WebsiteOverview({ websiteId, locale }: OverviewProps) {
   const access = await requireWebsiteAccess(websiteId);
+  const canonicalWebsiteId = normalizeUuid(websiteId) ?? websiteId;
   if (!access.maySection('overview')) {
-    const landing = access.sections(websiteId)[0];
+    const landing = access.sections(canonicalWebsiteId)[0];
     return landing === undefined ? notFound() : redirect({ href: landing.href, locale });
   }
 
-  const status = access.may('release.read') ? await orFail(loadPublicationStatus(websiteId)) : null;
-  const props = { websiteId, locale };
+  const status = access.may('release.read')
+    ? await orFail(loadPublicationStatus(canonicalWebsiteId))
+    : null;
+  const props = { websiteId: canonicalWebsiteId, locale };
 
   return (
     <WebsiteOverviewScreen
       {...props}
       isLive={status === null ? null : status.live !== null}
-      editHref={access.maySection('builder') ? builderRoutes.pages(websiteId) : null}
+      editHref={access.maySection('builder') ? builderRoutes.pages(canonicalWebsiteId) : null}
       publicSiteHref={releaseRoutes.publicSite}
       sections={{
         publication:
@@ -116,7 +123,7 @@ export async function WebsiteOverview({ websiteId, locale }: OverviewProps) {
         activity: access.maySection('audit') ? (
           <AuditOverview
             {...props}
-            auditHref={websiteRoutes.audit(websiteId)}
+            auditHref={websiteRoutes.audit(canonicalWebsiteId)}
             queries={getAuditQueries()}
           />
         ) : null,

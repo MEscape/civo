@@ -14,6 +14,7 @@ import type { OnboardingStep } from '@modules/website';
 import type { Locale } from '@i18n';
 
 import { orNull } from '@lib/errors/or-null';
+import { normalizeUuid } from '@lib/utils';
 
 import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
@@ -28,22 +29,26 @@ function startHref(isAllowed: boolean, href: string): string | null {
 
 /**
  * Computes the onboarding checklist in dependency order (content, data, maps,
- * bookings, legal compliance, publishing), offering only steps the actor can read.
+ * bookings, legal compliance, publishing), checking exact read permissions before each
+ * query so overview loads never emit spurious authorization-denial audit entries.
  */
 export async function OverviewOnboarding({ websiteId, locale }: OverviewOnboardingProps) {
   const access = await requireWebsiteAccess(websiteId);
+  const canonicalWebsiteId = normalizeUuid(websiteId) ?? websiteId;
   const [status, setup, sources, maps] = await Promise.all([
-    access.may('release.read') ? orNull(loadPublicationStatus(websiteId)) : null,
-    access.maySection('bookings')
-      ? orNull(getBookingQueries().getBookingSetup.execute({ websiteId }))
+    access.may('release.read') ? orNull(loadPublicationStatus(canonicalWebsiteId)) : null,
+    access.may('booking.read')
+      ? orNull(getBookingQueries().getBookingSetup.execute({ websiteId: canonicalWebsiteId }))
       : null,
-    access.maySection('data')
+    access.may('datasource.read') && access.may('dataset.read')
       ? orNull(
-          getDataSourceQueries().listDataSourcesWithDatasets.execute(websiteId, { pageSize: 1 }),
+          getDataSourceQueries().listDataSourcesWithDatasets.execute(canonicalWebsiteId, {
+            pageSize: 1,
+          }),
         )
       : null,
-    access.maySection('maps')
-      ? orNull(getMapQueries().listSavedMaps.execute(websiteId, { page: 1, pageSize: 1 }))
+    access.may('page.read')
+      ? orNull(getMapQueries().listSavedMaps.execute(canonicalWebsiteId, { page: 1, pageSize: 1 }))
       : null,
   ]);
 
@@ -52,14 +57,17 @@ export async function OverviewOnboarding({ websiteId, locale }: OverviewOnboardi
     steps.push({
       id: 'page',
       isDone: status.draft.pageCount > 0,
-      href: startHref(access.may('page.create'), builderRoutes.create(websiteId)),
+      href: startHref(access.may('page.create'), builderRoutes.create(canonicalWebsiteId)),
     });
   }
   if (sources !== null) {
     steps.push({
       id: 'dataSource',
       isDone: sources.total > 0,
-      href: startHref(access.may('datasource.create'), dataSourceRoutes.sourceNew(websiteId)),
+      href: startHref(
+        access.may('datasource.create'),
+        dataSourceRoutes.sourceNew(canonicalWebsiteId),
+      ),
     });
   }
   if (maps !== null) {
@@ -67,14 +75,14 @@ export async function OverviewOnboarding({ websiteId, locale }: OverviewOnboardi
       id: 'map',
       isDone: maps.total > 0,
       // Saving a map requires `page.update`, so creation is offered only to actors who can save.
-      href: startHref(access.may('page.update'), mapRoutes.create(websiteId)),
+      href: startHref(access.may('page.update'), mapRoutes.create(canonicalWebsiteId)),
     });
   }
   if (setup !== null) {
     steps.push({
       id: 'booking',
       isDone: isBookingSetupComplete(setup),
-      href: bookingRoutes.admin(websiteId),
+      href: bookingRoutes.admin(canonicalWebsiteId),
     });
   }
   if (status !== null) {
@@ -82,12 +90,12 @@ export async function OverviewOnboarding({ websiteId, locale }: OverviewOnboardi
       {
         id: 'legal',
         isDone: !status.draft.legalBlocked,
-        href: startHref(access.may('website.update'), legalRoutes.admin(websiteId)),
+        href: startHref(access.may('website.update'), legalRoutes.admin(canonicalWebsiteId)),
       },
       {
         id: 'publish',
         isDone: status.live !== null,
-        href: startHref(access.maySection('releases'), releaseRoutes.releases(websiteId)),
+        href: startHref(access.maySection('releases'), releaseRoutes.releases(canonicalWebsiteId)),
       },
     );
   }

@@ -14,6 +14,7 @@ import { requireLocale } from '@i18n';
 import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
+import { normalizeUuid } from '@lib/utils';
 
 import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
@@ -32,11 +33,17 @@ async function WebsiteUsersContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId } = await params;
   const [, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
 
+  const canonicalWebsiteId = normalizeUuid(websiteId) ?? websiteId;
+
   return (
     <UsersAdministration
       locale={requireLocale(rawLocale)}
-      pathname={websiteRoutes.users(websiteId)}
-      scope={{ kind: 'website', websiteId, globalUsersHref: websiteRoutes.platformUsers() }}
+      pathname={websiteRoutes.users(canonicalWebsiteId)}
+      scope={{
+        kind: 'website',
+        websiteId: canonicalWebsiteId,
+        globalUsersHref: websiteRoutes.platformUsers(),
+      }}
       searchParams={query}
     />
   );

@@ -100,4 +100,21 @@ describe('auditSubjectResolver', () => {
 
     expect(subjects.map?.['m1']).toEqual({ state: 'found', name: null, href: null });
   });
+
+  it('normalizes uppercase website UUIDs before querying domain modules and building links', async () => {
+    const upper = '00000000-0000-4000-8000-0000000000AB';
+    const lower = upper.toLowerCase();
+
+    const subjects = await auditSubjectResolver(upper, everything)(ids as never);
+
+    expect(queries.pageTitles).toHaveBeenCalledWith(lower, ['p1', 'p2']);
+    expect(queries.maps).toHaveBeenCalledWith(lower, expect.anything());
+    expect(queries.dataNames).toHaveBeenCalledWith(lower, expect.anything());
+    expect(queries.bookingNames).toHaveBeenCalledWith({ websiteId: lower });
+    expect(subjects.page?.['p1']).toEqual({
+      state: 'found',
+      name: 'Home',
+      href: `/b/${lower}/p1`,
+    });
+  });
 });

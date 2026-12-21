@@ -9,6 +9,8 @@ import { SectionBarSkeleton } from '@components/skeletons/section-bar-skeleton';
 
 import { requireLocale } from '@i18n';
 
+import { normalizeUuid } from '@lib/utils';
+
 import { getWebsiteAccess, requireWebsiteAccess } from '@/app/_lib/website-access';
 
 interface LayoutProps {
@@ -22,14 +24,17 @@ async function WorkspaceBar({ params }: Pick<LayoutProps, 'params'>) {
     loadBookingWorkspaces(),
     requireWebsiteAccess(websiteId),
   ]);
-  const workspace = workspaces.websites.find(({ id }) => id === websiteId);
+  const canonicalWebsiteId = normalizeUuid(websiteId) ?? websiteId;
+  const workspace = workspaces.websites.find(({ id }) => id === canonicalWebsiteId);
 
   return (
     <BookingWorkspaceNav
       locale={requireLocale(locale)}
-      websiteId={websiteId}
+      websiteId={canonicalWebsiteId}
       websiteName={workspace?.name ?? ''}
-      websiteHref={access.maySection('overview') ? websiteRoutes.detail(websiteId) : undefined}
+      websiteHref={
+        access.maySection('overview') ? websiteRoutes.detail(canonicalWebsiteId) : undefined
+      }
       workspaces={workspaces.websites}
       isWorkspacesTruncated={workspaces.isTruncated}
       may={access.may}
@@ -41,10 +46,11 @@ async function WorkspaceBar({ params }: Pick<LayoutProps, 'params'>) {
 async function CoverStrip({ params }: Pick<LayoutProps, 'params'>) {
   const { locale, websiteId } = await params;
   const access = await getWebsiteAccess();
-  if (access.tenantId !== websiteId || !access.may('booking.profile.own')) {
+  if (!access.matchesWebsite(websiteId) || !access.may('booking.profile.own')) {
     return null;
   }
-  return <BookingCoverStrip locale={requireLocale(locale)} websiteId={websiteId} />;
+  const canonicalWebsiteId = normalizeUuid(websiteId) ?? websiteId;
+  return <BookingCoverStrip locale={requireLocale(locale)} websiteId={canonicalWebsiteId} />;
 }
 
 export default function BookingWorkspaceLayout({ params, children }: LayoutProps) {

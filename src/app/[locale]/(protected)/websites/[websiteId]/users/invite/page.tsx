@@ -14,6 +14,7 @@ import { requireLocale } from '@i18n';
 import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
+import { normalizeUuid } from '@lib/utils';
 
 import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
@@ -36,11 +37,13 @@ async function WebsiteInviteContent({ params, searchParams }: RouteProps) {
     notFound();
   }
 
+  const canonicalWebsiteId = normalizeUuid(websiteId) ?? websiteId;
+
   return (
     <InviteUserAdministration
       locale={requireLocale(locale)}
-      scope={{ kind: 'website', websiteId }}
-      listHref={websiteRoutes.users(websiteId)}
+      scope={{ kind: 'website', websiteId: canonicalWebsiteId }}
+      listHref={websiteRoutes.users(canonicalWebsiteId)}
       searchParams={query}
     />
   );

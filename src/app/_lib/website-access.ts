@@ -2,8 +2,9 @@ import { cache } from 'react';
 
 import { notFound } from 'next/navigation';
 
-import { getCurrentTenantId, getHeldPermissions, isAuthEnabled, PERMISSIONS } from '@modules/auth';
+import { actorHasPermission, getAuthQueries, isAuthEnabled, PERMISSIONS } from '@modules/auth';
 import type { Permission } from '@modules/auth';
+import { authRoutes } from '@modules/auth/client';
 import { bookingRoutes } from '@modules/booking/client';
 import { builderRoutes } from '@modules/builder/client';
 import { dataSourceRoutes } from '@modules/data-sources/client';
@@ -12,6 +13,13 @@ import { mapRoutes } from '@modules/map/client';
 import { mediaRoutes } from '@modules/media/client';
 import { releaseRoutes } from '@modules/release/client';
 import { websiteRoutes } from '@modules/website/client';
+
+import { redirect } from '@i18n';
+
+import { getLocale } from '@i18n/server';
+
+import { escalate } from '@lib/errors/escalate';
+import { normalizeUuid } from '@lib/utils';
 
 /**
  * Website sections in display order. An actor sees a section when they hold
@@ -113,9 +121,13 @@ const SECTION_LIST = [
   readonly isAdministration: boolean;
 }>;
 
-export type WebsiteSectionKey = (typeof SECTION_LIST)[number]['key'];
+type WebsiteSectionKey = (typeof SECTION_LIST)[number]['key'];
 
-export interface WebsiteSection {
+const SECTION_BY_KEY = new Map<WebsiteSectionKey, (typeof SECTION_LIST)[number]>(
+  SECTION_LIST.map((section) => [section.key, section]),
+);
+
+interface WebsiteSection {
   readonly key: WebsiteSectionKey;
   readonly href: string;
   readonly label: (typeof SECTION_LIST)[number]['label'];
@@ -135,10 +147,20 @@ export interface WebsiteAccess {
   /** Accessible sections of a website, in display order. */
   readonly sections: (websiteId: string) => readonly WebsiteSection[];
   /**
+   * Whether the request's active tenant matches `websiteId` (case-insensitive for canonical UUIDs).
+   * Prevents uppercase UUID URL segments from failing closed against normalized lowercase tenant IDs.
+   */
+  readonly matchesWebsite: (websiteId: string) => boolean;
+  /**
    * The request's selected membership scope, or `null` for platform/unassigned scope.
    * Memberships in other websites remain available through auth's accessible-website query.
    */
   readonly tenantId: string | null;
+}
+
+interface ResolvedAccess {
+  readonly access: WebsiteAccess;
+  readonly isUnauthenticated: boolean;
 }
 
 function createWebsiteAccess(
@@ -152,8 +174,7 @@ function createWebsiteAccess(
     if (key === 'users' && !isSignInEnabled) {
       return false;
     }
-    const section = SECTION_LIST.find((candidate) => candidate.key === key);
-    return section?.permissions.some(may) ?? false;
+    return SECTION_BY_KEY.get(key)?.permissions.some(may) ?? false;
   };
 
   const sections = (websiteId: string): readonly WebsiteSection[] =>
@@ -164,35 +185,69 @@ function createWebsiteAccess(
       isAdministration: section.isAdministration,
     }));
 
+  const matchesWebsite = (websiteId: string): boolean => {
+    if (tenantId === null) {
+      return false;
+    }
+    return tenantId === (normalizeUuid(websiteId) ?? websiteId);
+  };
+
   return {
     may,
     maySection,
     sections,
+    matchesWebsite,
     tenantId,
   };
 }
+
+/**
+ * Resolves the actor once per request. Infrastructure failures escalate to `error.tsx`
+ * instead of being swallowed into empty permissions or a false 404.
+ */
+const resolveActorAccess = cache(async (): Promise<ResolvedAccess> => {
+  const result = await getAuthQueries().getCurrentActor.execute();
+  if (result.isErr()) {
+    if (result.error.kind === 'unauthorized') {
+      return {
+        access: createWebsiteAccess(new Set(), isAuthEnabled, null),
+        isUnauthenticated: true,
+      };
+    }
+    escalate(result.error);
+  }
+
+  const actor = result.value;
+  const held = new Set(PERMISSIONS.filter((permission) => actorHasPermission(actor, permission)));
+  // Reserved scopes (`platform`, `unassigned`) are not UUIDs and resolve to `null`.
+  const tenantId = normalizeUuid(actor.tenantId);
+
+  return {
+    access: createWebsiteAccess(held, isAuthEnabled, tenantId),
+    isUnauthenticated: false,
+  };
+});
 
 /**
  * Resolved once per request so layouts and pages share one session lookup.
  * Use this for platform-level routes without a `[websiteId]` segment; use
  * `requireWebsiteAccess(websiteId)` inside any website- or booking-workspace route.
  */
-export const getWebsiteAccess = cache(async (): Promise<WebsiteAccess> => {
-  const [held, tenantId] = await Promise.all([
-    getHeldPermissions(PERMISSIONS),
-    getCurrentTenantId(),
-  ]);
-  return createWebsiteAccess(held, isAuthEnabled, tenantId);
-});
+export async function getWebsiteAccess(): Promise<WebsiteAccess> {
+  return (await resolveActorAccess()).access;
+}
 
 /**
  * Resolves `WebsiteAccess` and enforces that the request's active tenant scope
- * matches the route's `websiteId`. Prevents child pages from evaluating session
- * permissions against a mismatched URL segment during concurrent or soft renders.
+ * matches the route's `websiteId`. Redirects unauthenticated requests to sign-in,
+ * escalates infrastructure failures, and returns 404 on scope mismatch.
  */
 export async function requireWebsiteAccess(websiteId: string): Promise<WebsiteAccess> {
-  const access = await getWebsiteAccess();
-  if (access.tenantId !== websiteId) {
+  const { access, isUnauthenticated } = await resolveActorAccess();
+  if (isUnauthenticated) {
+    redirect({ href: authRoutes.signIn(), locale: await getLocale() });
+  }
+  if (!access.matchesWebsite(websiteId)) {
     notFound();
   }
   return access;

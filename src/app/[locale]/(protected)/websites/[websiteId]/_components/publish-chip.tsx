@@ -5,6 +5,7 @@ import { I18nProvider } from '@components/providers/i18n-provider';
 import { requireLocale } from '@i18n';
 
 import { orNull } from '@lib/errors/or-null';
+import { normalizeUuid } from '@lib/utils';
 
 import { getWebsiteAccess } from '@/app/_lib/website-access';
 
@@ -21,11 +22,12 @@ export async function PublishChip({
   const { locale: rawLocale, websiteId } = await params;
   const locale = requireLocale(rawLocale);
   const access = await getWebsiteAccess();
-  if (access.tenantId !== websiteId || !access.may('release.read')) {
+  if (!access.matchesWebsite(websiteId) || !access.may('release.read')) {
     return null;
   }
 
-  const status = await orNull(loadPublicationStatus(websiteId));
+  const canonicalWebsiteId = normalizeUuid(websiteId) ?? websiteId;
+  const status = await orNull(loadPublicationStatus(canonicalWebsiteId));
   if (status === null) {
     return null;
   }
@@ -34,7 +36,7 @@ export async function PublishChip({
     <I18nProvider locale={locale} namespaces={['release']}>
       <PublishStatus
         locale={locale}
-        websiteId={websiteId}
+        websiteId={canonicalWebsiteId}
         status={status}
         mayPublish={access.may('release.publish')}
       />
