@@ -1,5 +1,5 @@
 import type { InfrastructureAppError } from '@lib/errors';
-import { ResultAsync, okAsync } from '@lib/result';
+import { okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { isValidOpaqueId, toActorId } from '../../domain/models/ids';
@@ -66,14 +66,20 @@ export class ResolveMemberNames {
     if (hasPlatformAuthority(actor)) {
       return this.lookupNames(wantedIds, isTruncated);
     }
+    if (tenantIds !== null && tenantIds.length === 0) {
+      return okAsync({ names: [], isTruncated });
+    }
 
-    return ResultAsync.combine([
-      this.deps.members.findMembersAmong(wantedIds, tenantIds),
-      listPlatformAdministratorIds(this.deps),
-    ] as const).andThen(([memberIds, platformAdmins]) => {
-      const allowedIds = new Set<ActorId>([...memberIds, ...platformAdmins.ids]);
-      const allowed = wantedIds.filter((id) => allowedIds.has(id));
-      return this.lookupNames(allowed, isTruncated || platformAdmins.isTruncated);
+    return this.deps.members.findMembersAmong(wantedIds, tenantIds).andThen((memberIds) => {
+      const memberSet = new Set<ActorId>(memberIds);
+      if (memberSet.size === wantedIds.length) {
+        return this.lookupNames(wantedIds, isTruncated);
+      }
+      return listPlatformAdministratorIds(this.deps).andThen((platformAdmins) => {
+        const allowedIds = new Set<ActorId>([...memberIds, ...platformAdmins.ids]);
+        const allowed = wantedIds.filter((id) => allowedIds.has(id));
+        return this.lookupNames(allowed, isTruncated || platformAdmins.isTruncated);
+      });
     });
   }
 

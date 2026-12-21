@@ -10,7 +10,7 @@ import type { ActorId } from '../../domain/models/ids';
 import type { DirectoryUser } from '../../domain/ports/user-directory.port';
 import type { UserAdministrationDependencies } from '../auth-dependencies';
 
-export interface PlatformAdministrators {
+interface PlatformAdministrators {
   readonly ids: readonly ActorId[];
   /** True when more stored administrators exist than one listing reads. */
   readonly isTruncated: boolean;

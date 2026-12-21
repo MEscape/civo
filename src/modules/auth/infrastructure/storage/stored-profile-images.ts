@@ -3,6 +3,7 @@ import { logger } from '@lib/logger';
 import { errAsync, fromThrowableAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 import type { ObjectStore } from '@lib/storage';
+import { isUuid } from '@lib/utils';
 
 import { AUTH_ERROR_CODES, providerFailed } from '../../domain/errors/auth-errors';
 
@@ -78,7 +79,7 @@ export class StoredProfileImages implements ProfileImages {
       return okAsync(undefined);
     }
     const suffix = url.slice(baseUrl.length + 1);
-    if (!/^[a-f0-9-]+$/.test(suffix)) {
+    if (!isUuid(suffix)) {
       return okAsync(undefined);
     }
     return store.delete({ visibility: 'public', key: `${prefix}/${suffix}` }).mapErr((cause) => {

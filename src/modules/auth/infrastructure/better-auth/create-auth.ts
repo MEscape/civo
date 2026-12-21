@@ -29,7 +29,7 @@ export interface AuthSettings {
   };
 }
 
-export interface AuthDeps {
+interface AuthDeps {
   readonly pool: Pool;
   readonly mailer: AuthMailer;
   readonly audit: SecurityAuditLog;

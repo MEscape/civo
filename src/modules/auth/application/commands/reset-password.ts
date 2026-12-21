@@ -9,7 +9,7 @@ import type { AuthenticationDependencies } from '../auth-dependencies';
 import type { PasswordResetInput } from '../contracts/auth-inputs';
 import type { RateLimitError } from '../services/enforce-rate-limit';
 
-export type ResetPasswordError = AuthenticatorError | RateLimitError;
+type ResetPasswordError = AuthenticatorError | RateLimitError;
 
 /**
  * Sets a new password from an emailed token. The token is single-use,

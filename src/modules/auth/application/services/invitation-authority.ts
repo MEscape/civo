@@ -2,22 +2,23 @@ import type { InfrastructureAppError } from '@lib/errors';
 import { okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
+import { isConfiguredPlatformAdmin } from '../../domain/models/actor';
 import { normalizeEmail } from '../../domain/models/credentials';
 import { BOOTSTRAP_INVITER_ID } from '../../domain/models/invitation';
 import { PLATFORM_ADMIN_ROLE, permissionsForRole } from '../../domain/models/role';
 
 import { findAccount } from './find-account';
-import { isConfiguredPlatformAdmin } from './is-platform-administrator';
 
 import type { Invitation } from '../../domain/models/invitation';
+import type { DirectoryUser } from '../../domain/ports/user-directory.port';
 import type { UserAdministrationDependencies } from '../auth-dependencies';
 
-export type InvitationAuthorityDependencies = Pick<
+type InvitationAuthorityDependencies = Pick<
   UserAdministrationDependencies,
   'directory' | 'members' | 'bootstrapAdminEmails'
 >;
 
-export interface InvitationAuthority {
+interface InvitationAuthority {
   readonly isAllowed: boolean;
   /** The inviter's authority comes from verified deployment configuration, not from a stored membership. */
   readonly bootstrapAuthority: boolean;
@@ -52,10 +53,15 @@ function hasStoredAuthority(
     );
 }
 
-/** Recheck before previewing or account setup as well as inside the grant transaction; revoked offers are inert. */
+/**
+ * Recheck before previewing or account setup as well as inside the grant transaction; revoked
+ * offers are inert. Skips the directory lookup when no bootstrap admin emails are configured, or
+ * reuses `preloadedInviter` when the caller already fetched it.
+ */
 export function resolveInvitationAuthority(
   deps: InvitationAuthorityDependencies,
   invitation: Invitation,
+  preloadedInviter?: DirectoryUser | null,
 ): AppResultAsync<InvitationAuthority, InfrastructureAppError> {
   if (invitation.invitedBy === BOOTSTRAP_INVITER_ID) {
     const isCurrentBootstrap =
@@ -64,14 +70,22 @@ export function resolveInvitationAuthority(
     return okAsync(isCurrentBootstrap ? BOOTSTRAP : DENIED);
   }
 
-  return findAccount(deps.directory, invitation.invitedBy).andThen(
-    (inviter): AppResultAsync<InvitationAuthority, InfrastructureAppError> => {
-      if (inviter !== null && isConfiguredPlatformAdmin(deps.bootstrapAdminEmails, inviter)) {
-        return okAsync(BOOTSTRAP);
-      }
-      return hasStoredAuthority(deps, invitation).map((isAllowed) =>
-        isAllowed ? GRANTED : DENIED,
-      );
-    },
+  const checkStored = () =>
+    hasStoredAuthority(deps, invitation).map((isAllowed) => (isAllowed ? GRANTED : DENIED));
+
+  if ((deps.bootstrapAdminEmails?.size ?? 0) === 0) {
+    return checkStored();
+  }
+
+  const inviterLookup =
+    preloadedInviter !== undefined
+      ? okAsync(preloadedInviter)
+      : findAccount(deps.directory, invitation.invitedBy);
+
+  return inviterLookup.andThen(
+    (inviter): AppResultAsync<InvitationAuthority, InfrastructureAppError> =>
+      inviter !== null && isConfiguredPlatformAdmin(deps.bootstrapAdminEmails, inviter)
+        ? okAsync(BOOTSTRAP)
+        : checkStored(),
   );
 }

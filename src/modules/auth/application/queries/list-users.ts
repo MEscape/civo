@@ -64,22 +64,19 @@ export class ListUsers {
           (id) => options.role !== 'platform_admin' || adminIds.has(id),
         );
         if (ids.length === 0) {
-          return okAsync(toListing(toPage([], 0, options.page)));
+          return okAsync(toListing(toPage([], 0, { ...options.page, page: 1 })));
         }
         const search = (page: PageRequest) =>
           directory.search({ ids, text: options.text, sort: options.sort, page });
 
         return loadClampedPage(options.page, search).map((found) =>
-          toListing(
-            toPage(
-              found.items.map((user): UserView => ({
-                ...toAccountView(user, adminIds.has(user.id)),
-                roles: roster.members.get(user.id) ?? [],
-              })),
-              found.total,
-              found,
-            ),
-          ),
+          toListing({
+            ...found,
+            items: found.items.map((user): UserView => ({
+              ...toAccountView(user, adminIds.has(user.id)),
+              roles: roster.members.get(user.id) ?? [],
+            })),
+          }),
         );
       },
     );

@@ -12,7 +12,7 @@ import type { Permission } from '../../domain/models/permission';
 import type { WebsiteAccessDependencies } from '../auth-dependencies';
 import type { AuthorizedScope, ScopeError } from '../services/load-authorized-user-management';
 
-export type AuthorizeWebsiteAccessError = ScopeError;
+type AuthorizeWebsiteAccessError = ScopeError;
 
 /**
  * Authorizes the signed-in actor for `permission` in the named website and returns the target-scoped

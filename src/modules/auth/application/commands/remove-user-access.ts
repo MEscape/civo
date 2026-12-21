@@ -5,9 +5,10 @@ import { loadAuthorizedManagedWebsite } from '../services/load-authorized-user-m
 import { resolveAccessChange, toMembershipWriteError } from '../services/resolve-access-target';
 
 import type { PlatformAccessDependencies } from '../auth-dependencies';
+import type { AuthorizedScope } from '../services/load-authorized-user-management';
 import type { AccessTargetError } from '../services/resolve-access-target';
 
-export interface RemoveUserAccessInput {
+interface RemoveUserAccessInput {
   readonly userId: string;
   readonly tenantId: string;
   readonly expectedRoles?: readonly string[] | undefined;
@@ -19,13 +20,18 @@ export class RemoveUserAccess {
 
   execute(input: RemoveUserAccessInput): AppResultAsync<undefined, AccessTargetError> {
     return loadAuthorizedManagedWebsite(this.deps, input.tenantId).andThen((website) =>
-      resolveAccessChange(this.deps, website, input)
-        .andThen(({ subject, options }) =>
-          this.deps.members
-            .removeMemberKeepingAdministrator(subject, website.tenantId, options)
-            .map((outcome) => ({ outcome, subject, options })),
-        )
-        .andThen(({ outcome, subject, options }): AppResultAsync<undefined, AccessTargetError> => {
+      this.applyRemoval(website, input),
+    );
+  }
+
+  private applyRemoval(
+    website: AuthorizedScope,
+    input: RemoveUserAccessInput,
+  ): AppResultAsync<undefined, AccessTargetError> {
+    return resolveAccessChange(this.deps, website, input).andThen(({ subject, options }) =>
+      this.deps.members
+        .removeMemberKeepingAdministrator(subject, website.tenantId, options)
+        .andThen((outcome): AppResultAsync<undefined, AccessTargetError> => {
           if (outcome !== 'updated') {
             return errAsync(toMembershipWriteError(outcome));
           }

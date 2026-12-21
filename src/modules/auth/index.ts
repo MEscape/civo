@@ -15,14 +15,7 @@ export { actorHasPermission } from './domain/models/authorize';
 
 /** Authorization: every protected use case of every module receives this. */
 export type { AuthorizationError, AuthorizationService } from './application/authorization-service';
-export {
-  getAccessControl,
-  getAuditQueries,
-  getAuthQueries,
-  getCurrentTenantId,
-  getHeldPermissions,
-  isAuthEnabled,
-} from './composition';
+export { getAccessControl, getAuditQueries, getAuthQueries, isAuthEnabled } from './composition';
 export type {
   AccessibleWebsites,
   EmployeeListing,

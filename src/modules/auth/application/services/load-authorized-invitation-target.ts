@@ -35,23 +35,28 @@ export function loadAuthorizedInvitationTarget(
 ): AppResultAsync<InvitationTarget, ScopeError> {
   const { scope } = input;
   if (scope.kind === 'platform') {
-    return loadAuthorizedPlatform(deps).andThen(
-      ({ actor, tenantId }): AppResultAsync<InvitationTarget, ScopeError> =>
-        createPlatformInvitationOffer(input.email).asyncAndThen((offer) =>
-          okAsync({ actor, tenantId, websiteName: null, ...offer }),
-        ),
+    return loadAuthorizedPlatform(deps).andThen(({ actor, tenantId }) =>
+      createPlatformInvitationOffer(input.email).map((offer) => ({
+        actor,
+        tenantId,
+        websiteName: null,
+        ...offer,
+      })),
     );
   }
-  return loadAuthorizedManagedWebsite(deps, scope.tenantId).andThen(
-    ({ actor, tenantId }): AppResultAsync<InvitationTarget, ScopeError> =>
-      createInvitationOffer({ email: input.email, role: scope.role }).asyncAndThen((offer) =>
-        deps.tenants
-          .findName(tenantId)
-          .andThen((websiteName) =>
-            websiteName !== null
-              ? okAsync({ actor, tenantId, websiteName, ...offer })
-              : errAsync(tenantInvalid()),
-          ),
-      ),
-  );
+  return loadAuthorizedManagedWebsite(deps, scope.tenantId)
+    .andThen(({ actor, tenantId }) =>
+      createInvitationOffer({ email: input.email, role: scope.role }).map((offer) => ({
+        actor,
+        tenantId,
+        ...offer,
+      })),
+    )
+    .andThen((target) =>
+      deps.tenants
+        .findName(target.tenantId)
+        .andThen((websiteName) =>
+          websiteName !== null ? okAsync({ ...target, websiteName }) : errAsync(tenantInvalid()),
+        ),
+    );
 }

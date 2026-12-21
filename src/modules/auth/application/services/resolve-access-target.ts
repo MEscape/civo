@@ -39,7 +39,7 @@ export type AccessTargetError =
   | ConflictAppError;
 
 /** A validated access change, ready for the membership store. `options` carries the locked-write checks. */
-export interface AccessChange {
+interface AccessChange {
   readonly subject: ActorId;
   readonly options: MembershipWriteOptions;
 }
@@ -92,26 +92,28 @@ function resolveAccessTarget(
     rawUserId,
     requireVerified,
   } = target;
-  return parseActorId(rawUserId).asyncAndThen((subject) =>
-    ResultAsync.combine([
-      deps.tenants.exists(tenantId),
-      findAccount(deps.directory, subject),
-      isVisibleTo(deps, actor, subject),
-    ] as const).andThen(
-      ([isWebsite, account, isVisible]): AppResultAsync<
-        { readonly subject: ActorId; readonly email: string },
-        AccessTargetError
-      > => {
-        if (!isWebsite) {
-          return errAsync(tenantInvalid());
-        }
-        if (account === null || !isVisible || (requireVerified && !account.emailVerified)) {
-          return errAsync(userNotFound());
-        }
-        return okAsync({ subject, email: account.email });
-      },
-    ),
-  );
+  return parseActorId(rawUserId)
+    .asyncAndThen((subject) =>
+      ResultAsync.combine([
+        deps.tenants.exists(tenantId),
+        findAccount(deps.directory, subject),
+        isVisibleTo(deps, actor, subject),
+      ] as const).map(([isWebsite, account, isVisible]) => ({
+        subject,
+        isWebsite,
+        account,
+        isVisible,
+      })),
+    )
+    .andThen(({ subject, isWebsite, account, isVisible }) => {
+      if (!isWebsite) {
+        return errAsync(tenantInvalid());
+      }
+      if (account === null || !isVisible || (requireVerified && !account.emailVerified)) {
+        return errAsync(userNotFound());
+      }
+      return okAsync({ subject, email: account.email });
+    });
 }
 
 /**
@@ -128,19 +130,16 @@ export function resolveAccessChange(
     readonly requireVerified?: boolean | undefined;
   },
 ): AppResultAsync<AccessChange, AccessTargetError> {
-  const writeOptions = membershipWriteOptions(scope.actor, input.expectedRoles);
-  if (writeOptions.isErr()) {
-    return errAsync(writeOptions.error);
-  }
-
-  return resolveAccessTarget(deps, {
-    scope,
-    rawUserId: input.userId,
-    requireVerified: input.requireVerified ?? false,
-  }).andThen(({ subject, email }): AppResultAsync<AccessChange, AccessTargetError> => {
-    if (scope.actor.id === subject && !hasPlatformAuthority(scope.actor)) {
-      return errAsync(lastAdmin());
-    }
-    return okAsync({ subject, options: { ...writeOptions.value, subjectEmail: email } });
-  });
+  return membershipWriteOptions(scope.actor, input.expectedRoles).asyncAndThen((writeOptions) =>
+    resolveAccessTarget(deps, {
+      scope,
+      rawUserId: input.userId,
+      requireVerified: input.requireVerified ?? false,
+    }).andThen(({ subject, email }): AppResultAsync<AccessChange, AccessTargetError> => {
+      if (scope.actor.id === subject && !hasPlatformAuthority(scope.actor)) {
+        return errAsync(lastAdmin());
+      }
+      return okAsync({ subject, options: { ...writeOptions, subjectEmail: email } });
+    }),
+  );
 }

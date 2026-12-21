@@ -17,7 +17,7 @@ import type {
 } from '../../domain/models/credentials';
 import type { Authenticator, AuthenticatorError } from '../../domain/ports/authenticator.port';
 
-export interface BetterAuthAuthenticatorDeps {
+interface BetterAuthAuthenticatorDeps {
   readonly api: AuthenticationApi;
   /** Supplies the incoming request headers. Injected because `next/headers` is a framework import. */
   readonly getHeaders: () => Promise<Headers>;

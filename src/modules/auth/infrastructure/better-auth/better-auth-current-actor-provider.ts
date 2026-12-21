@@ -31,7 +31,7 @@ import type {
 } from '../../domain/ports/current-actor-provider.port';
 import type { MembershipRepository } from '../../domain/ports/membership.repository';
 
-export interface BetterAuthCurrentActorProviderDeps {
+interface BetterAuthCurrentActorProviderDeps {
   readonly sessions: SessionSource;
   readonly memberships: MembershipRepository;
   /** Supplies the incoming request headers. Injected because `next/headers` is a framework import. */

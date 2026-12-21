@@ -79,8 +79,8 @@ export const AUTH_VALIDATION_CODES = {
   profileImageInvalid: 'auth.validation.profile_image_invalid',
 } as const;
 
-export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
-export type AuthValidationCode = (typeof AUTH_VALIDATION_CODES)[keyof typeof AUTH_VALIDATION_CODES];
+type AuthErrorCode = (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
+type AuthValidationCode = (typeof AUTH_VALIDATION_CODES)[keyof typeof AUTH_VALIDATION_CODES];
 export type AuthCode = AuthErrorCode | AuthValidationCode;
 
 /** No valid session: the caller is simply not signed in. */
@@ -141,7 +141,7 @@ export function permissionDenied(): ForbiddenAppError {
 }
 
 /** Too many attempts for one subject in the current window; `retryAfterSeconds` says how long to wait. */
-export function rateLimited(retryAfterSeconds: number): RateLimitedAppError {
+function rateLimited(retryAfterSeconds: number): RateLimitedAppError {
   return rateLimitedError(
     AUTH_ERROR_CODES.rateLimited,
     'Too many attempts. Try again later.',
@@ -208,7 +208,7 @@ export function providerFailed(cause: unknown): InfrastructureAppError {
   );
 }
 
-export function rateLimiterFailed(cause: unknown): InfrastructureAppError {
+function rateLimiterFailed(cause: unknown): InfrastructureAppError {
   return infrastructureError(
     AUTH_ERROR_CODES.rateLimiterFailed,
     'The rate limit could not be checked.',

@@ -1,4 +1,3 @@
-import type { InfrastructureAppError } from '@lib/errors';
 import { okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
@@ -19,9 +18,7 @@ import type { ScopeError } from '../services/load-authorized-user-management';
 export class ListEmployees {
   constructor(private readonly deps: UserAdministrationDependencies) {}
 
-  execute(
-    rawWebsiteId: string,
-  ): AppResultAsync<EmployeeListing, ScopeError | InfrastructureAppError> {
+  execute(rawWebsiteId: string): AppResultAsync<EmployeeListing, ScopeError> {
     const { members, directory } = this.deps;
 
     return loadAuthorizedWebsite(this.deps, {

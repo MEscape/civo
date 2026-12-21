@@ -1,6 +1,6 @@
 import type { InfrastructureAppError } from '@lib/errors';
 import { loadClampedPage } from '@lib/pagination';
-import { ResultAsync, errAsync, okAsync } from '@lib/result';
+import { ResultAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { MAX_PLATFORM_FILTERED_PEOPLE } from '../auth-limits';
@@ -36,48 +36,46 @@ export class ListPlatformUsers {
   constructor(private readonly deps: PlatformUserListDependencies) {}
 
   execute(options: ListPlatformUsersOptions): AppResultAsync<PlatformUserListing, ScopeError> {
-    return loadAuthorizedUserManagementScope(this.deps).andThen(
-      (scope): AppResultAsync<PlatformUserListing, ScopeError> => {
-        if (options.tenantId === null) {
-          return this.list(options, scope, null);
-        }
-        const selected = selectWebsiteInScope(scope.tenantIds, options.tenantId, {
-          audit: this.deps.audit,
-          actor: scope.actor,
-          permission: 'user.manage',
-        });
-        return selected.isErr()
-          ? errAsync(selected.error)
-          : this.list(options, scope, selected.value);
-      },
-    );
+    return loadAuthorizedUserManagementScope(this.deps).andThen((scope) => {
+      if (options.tenantId === null) {
+        return this.list(options, scope, null);
+      }
+      return selectWebsiteInScope(scope.tenantIds, options.tenantId, {
+        audit: this.deps.audit,
+        actor: scope.actor,
+        permission: 'user.manage',
+      }).asyncAndThen((selected) => this.list(options, scope, selected));
+    });
   }
 
   private list(
     options: ListPlatformUsersOptions,
-    { actor, tenantIds, isTruncated: isScopeTruncated }: UserManagementScope,
+    scope: UserManagementScope,
     selectedTenantId: TenantId | null,
   ): AppResultAsync<PlatformUserListing, ScopeError> {
     const { members, directory } = this.deps;
+    const { actor, tenantIds, isTruncated: isScopeTruncated } = scope;
 
     return ResultAsync.combine([
       listPlatformAdministratorIds(this.deps),
       this.narrow(options, tenantIds, selectedTenantId),
-    ] as const).andThen(([{ ids: admins, isTruncated: isAdminListTruncated }, narrowed]) => {
-      const adminIds = new Set(admins);
-      const ids = options.onlyPlatformAdmins
-        ? administratorsAmong(narrowed.ids, admins)
-        : narrowed.ids;
-
-      return loadClampedPage(options.page, (page) =>
-        directory.search({ ids, text: options.text, sort: options.sort, page }),
-      ).andThen((found) =>
+    ] as const)
+      .andThen(([platformAdmins, narrowed]) => {
+        const ids = options.onlyPlatformAdmins
+          ? administratorsAmong(narrowed.ids, platformAdmins.ids)
+          : narrowed.ids;
+        return loadClampedPage(options.page, (page) =>
+          directory.search({ ids, text: options.text, sort: options.sort, page }),
+        ).map((found) => ({ found, platformAdmins, narrowed }));
+      })
+      .andThen(({ found, platformAdmins, narrowed }) =>
         members
           .listMembershipsOf(
             found.items.map((user) => user.id),
             tenantIds ?? undefined,
           )
-          .map((memberships) => {
+          .map((memberships): PlatformUserListing => {
+            const adminIds = new Set(platformAdmins.ids);
             const allowedTenants = tenantIds === null ? null : new Set(tenantIds);
             return {
               canManagePlatform: tenantIds === null,
@@ -94,12 +92,11 @@ export class ListPlatformUsers {
                     .map(({ tenantId, roles }) => ({ tenantId, roles })),
                 })),
               },
-              isTruncated: narrowed.isTruncated || isScopeTruncated || isAdminListTruncated,
+              isTruncated: narrowed.isTruncated || isScopeTruncated || platformAdmins.isTruncated,
               selfId: actor.id,
             };
           }),
       );
-    });
   }
 
   /** The people a website or role filter leaves, or `null` when neither is set: everyone. */

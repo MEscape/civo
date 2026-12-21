@@ -41,17 +41,17 @@ export interface Invitation {
   readonly createdAt: Date;
 }
 
-export interface InvitationInput {
+interface InvitationInput {
   readonly email: string;
   readonly role: string;
 }
 
-export interface InvitationOffer {
+interface InvitationOffer {
   readonly email: string;
   readonly role: TenantRole;
 }
 
-export interface PlatformInvitationOffer {
+interface PlatformInvitationOffer {
   readonly email: string;
   readonly role: PlatformRole;
 }

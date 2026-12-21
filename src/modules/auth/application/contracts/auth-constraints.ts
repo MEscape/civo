@@ -11,6 +11,7 @@ export {
   CREDENTIAL_LIMITS,
   EMAIL_PATTERN,
 } from '../../domain/models/credentials';
+export { actorHasPermission } from '../../domain/models/authorize';
 export { ROLES } from '../../domain/models/role';
 export type { Role, TenantRole } from '../../domain/models/role';
 export { isInvitationToken } from '../../domain/models/invitation';

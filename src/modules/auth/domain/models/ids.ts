@@ -1,5 +1,5 @@
 import { createIdParser } from '@lib/result';
-import { isOpaqueId, isUuid, normalizeUuid } from '@lib/utils';
+import { isOpaqueId, isUuid } from '@lib/utils';
 import type { Brand } from '@lib/utils';
 
 import { AUTH_VALIDATION_CODES, authValidationFailed, userNotFound } from '../errors/auth-errors';
@@ -53,6 +53,6 @@ export const parseActorId = createIdParser({
 /** Brands and normalizes an invitation UUID that arrived from a request. */
 export const parseInvitationId = createIdParser({
   isValid: isUuid,
-  brand: (raw) => toInvitationId(normalizeUuid(raw) ?? raw),
+  brand: (raw) => toInvitationId(raw.toLowerCase()),
   mapError: () => authValidationFailed({ invitationId: [AUTH_VALIDATION_CODES.tokenInvalid] }),
 });

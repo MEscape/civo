@@ -29,14 +29,19 @@ export interface AuthenticationApi {
   resetPassword(input: { token: string; newPassword: string; headers: Headers }): Promise<unknown>;
 }
 
-/** Adapts a Better Auth instance to the narrow `AuthenticationApi`. */
-export function authenticationApiFrom(instance: BetterAuthInstance): AuthenticationApi {
+/**
+ * Adapts Better Auth to the narrow `AuthenticationApi` lazily, matching `sessionSourceFrom`.
+ * Obtaining the instance on first call keeps `getAuthCommands()` safe to construct without
+ * initializing Better Auth eagerly.
+ */
+export function authenticationApiFrom(getInstance: () => BetterAuthInstance): AuthenticationApi {
   return {
-    signInEmail: async ({ headers, ...body }) => instance.api.signInEmail({ body, headers }),
-    signUpEmail: async ({ headers, ...body }) => instance.api.signUpEmail({ body, headers }),
-    signOut: async ({ headers }) => instance.api.signOut({ headers }),
+    signInEmail: async ({ headers, ...body }) => getInstance().api.signInEmail({ body, headers }),
+    signUpEmail: async ({ headers, ...body }) => getInstance().api.signUpEmail({ body, headers }),
+    signOut: async ({ headers }) => getInstance().api.signOut({ headers }),
     requestPasswordReset: async ({ headers, ...body }) =>
-      instance.api.requestPasswordReset({ body, headers }),
-    resetPassword: async ({ headers, ...body }) => instance.api.resetPassword({ body, headers }),
+      getInstance().api.requestPasswordReset({ body, headers }),
+    resetPassword: async ({ headers, ...body }) =>
+      getInstance().api.resetPassword({ body, headers }),
   };
 }

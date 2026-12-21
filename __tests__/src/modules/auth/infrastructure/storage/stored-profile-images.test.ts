@@ -52,13 +52,27 @@ describe('StoredProfileImages', () => {
     expect((await store.head(location))._unsafeUnwrap()).toBeNull();
   });
 
-  it('refuses foreign-owner, external and traversal addresses without deleting stored images', async () => {
+  it('refuses foreign-owner, external, non-UUID and traversal addresses without deleting stored images', async () => {
     const { images, store } = world();
     const url = (await images.upload(actorId, image))._unsafeUnwrap();
+    const nonUuidLocation = { visibility: 'public', key: `profiles/${actorId}/deadbeef` } as const;
+    const target = (
+      await store.createUploadTarget({
+        location: nonUuidLocation,
+        contentType: image.contentType,
+        byteSize: image.bytes.byteLength,
+        cacheControl: 'public, max-age=60',
+        expiresInSeconds: 60,
+      })
+    )._unsafeUnwrap();
+    store.simulateClientUpload(target, { body: image.bytes, headers: target.headers });
+
     await images.remove(toActorId('account-2'), url);
     await images.remove(actorId, `https://external.example/profiles/${actorId}/${imageId}`);
     await images.remove(actorId, `${url}/../other`);
+    await images.remove(actorId, store.publicUrl(nonUuidLocation.key) ?? '');
     expect((await store.head(location))._unsafeUnwrap()).not.toBeNull();
+    expect((await store.head(nonUuidLocation))._unsafeUnwrap()).not.toBeNull();
   });
 
   it('returns a stable failure when transport rejects or is unavailable', async () => {

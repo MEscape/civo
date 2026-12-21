@@ -22,14 +22,14 @@ import type { AcceptInvitationDependencies } from '../auth-dependencies';
 import type { AcceptInvitationOutcome } from '../contracts/invitation-views';
 import type { RateLimitError } from '../services/enforce-rate-limit';
 
-export type AcceptInvitationError =
+type AcceptInvitationError =
   | AuthenticatorError
   | RateLimitError
   | InfrastructureAppError
   | UnauthorizedAppError
   | ValidationAppError;
 
-export interface AcceptInvitationInput {
+interface AcceptInvitationInput {
   readonly token: string;
   readonly name?: string | undefined;
   readonly password?: string | undefined;

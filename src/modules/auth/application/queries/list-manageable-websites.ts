@@ -9,7 +9,7 @@ import type { WebsiteAccessDependencies } from '../auth-dependencies';
 import type { WebsiteOptions } from '../contracts/user-views';
 import type { ScopeError } from '../services/load-authorized-user-management';
 
-export type ListManageableWebsitesError = ScopeError;
+type ListManageableWebsitesError = ScopeError;
 
 /** Website names for management selectors obey exactly the same scope as users and mutations. */
 export class ListManageableWebsites {

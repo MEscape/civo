@@ -11,7 +11,7 @@ import type { DirectoryUser } from '../../domain/ports/user-directory.port';
 import type { UserAdministrationDependencies } from '../auth-dependencies';
 import type { AuthorizationError } from '../authorization-service';
 
-export type GrantPlatformAdminError =
+type GrantPlatformAdminError =
   AuthorizationError | InfrastructureAppError | NotFoundAppError | ConflictAppError;
 
 /**

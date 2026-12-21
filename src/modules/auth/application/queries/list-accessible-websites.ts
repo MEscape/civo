@@ -10,7 +10,7 @@ import type { WebsiteAccessDependencies } from '../auth-dependencies';
 import type { AccessibleWebsites } from '../contracts/user-views';
 import type { ScopeError } from '../services/load-authorized-user-management';
 
-export type ListAccessibleWebsitesError = ScopeError;
+type ListAccessibleWebsitesError = ScopeError;
 
 /**
  * @authorization system Called only by internal composition adapters to discover tenant reach for an actor.

@@ -6,7 +6,7 @@ import { enforceClientLimit } from '../services/enforce-rate-limit';
 import type { AuthenticationDependencies } from '../auth-dependencies';
 import type { RateLimitError } from '../services/enforce-rate-limit';
 
-export type AdmitLinkRequestError = RateLimitError;
+type AdmitLinkRequestError = RateLimitError;
 
 /**
  * Whether the emailed link being opened over HTTP (verifying an address, starting a password reset) may

@@ -9,7 +9,7 @@ import type { AuthenticationDependencies } from '../auth-dependencies';
 import type { SignInInput } from '../contracts/auth-inputs';
 import type { RateLimitError } from '../services/enforce-rate-limit';
 
-export type SignInError = AuthenticatorError | RateLimitError;
+type SignInError = AuthenticatorError | RateLimitError;
 
 /**
  * Signs a user in by email and password. Intentionally unauthenticated.

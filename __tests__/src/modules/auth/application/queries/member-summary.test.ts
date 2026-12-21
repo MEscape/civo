@@ -4,12 +4,15 @@ import type { Actor, AuthorizationService } from '@modules/auth';
 import { GetMemberSummary } from '@modules/auth/application/queries/get-member-summary';
 import { actorHasPermission } from '@modules/auth/domain/models/authorize';
 import { toActorId, toTenantId } from '@modules/auth/domain/models/ids';
-import type { TenantRole } from '@modules/auth/domain/models/role';
+import type { Role, TenantRole } from '@modules/auth/domain/models/role';
+import { PLATFORM_TENANT_ID } from '@modules/auth/domain/models/tenant';
 
 import { forbiddenError } from '@lib/errors';
 import { errAsync, okAsync } from '@lib/result';
 
 const NOW = new Date('2026-10-16T12:00:00Z');
+const SITE_1 = '00000000-0000-4000-8000-000000000001';
+const SITE_2 = '00000000-0000-4000-8000-000000000002';
 
 const authorizationFor = (actor: Actor): AuthorizationService => ({
   requireActor: () => okAsync(actor),
@@ -20,15 +23,28 @@ const authorizationFor = (actor: Actor): AuthorizationService => ({
   requireOnResource: () => errAsync(forbiddenError('auth.permission_denied', 'Not allowed.')),
 });
 
-function run(role: TenantRole) {
+function run({
+  actorTenantId = toTenantId(SITE_1),
+  actorRoles = ['admin'] as readonly Role[],
+  rolesByTenant = new Map<string, readonly TenantRole[]>([[SITE_1, ['admin']]]),
+  targetTenantId,
+}: {
+  actorTenantId?: ReturnType<typeof toTenantId>;
+  actorRoles?: readonly Role[];
+  rolesByTenant?: ReadonlyMap<string, readonly TenantRole[]>;
+  targetTenantId?: string;
+} = {}) {
   const asked: string[] = [];
+  const auditEvents: Array<{ readonly type: string }> = [];
   const deps = {
     authorization: authorizationFor({
       id: toActorId('actor-1'),
-      tenantId: toTenantId('site-1'),
-      roles: [role],
+      tenantId: actorTenantId,
+      roles: actorRoles,
     }),
+    audit: { record: (event: { readonly type: string }) => auditEvents.push(event) },
     members: {
+      findRoles: (_actorId: string, tenantId: string) => okAsync(rolesByTenant.get(tenantId) ?? []),
       countMembers: (tenantId: string) => {
         asked.push(tenantId);
         return okAsync({
@@ -49,12 +65,16 @@ function run(role: TenantRole) {
     },
     clock: { now: () => NOW },
   };
-  return { result: new GetMemberSummary(deps as never).execute(), asked };
+  return {
+    result: new GetMemberSummary(deps as never).execute(targetTenantId),
+    asked,
+    auditEvents,
+  };
 }
 
 describe('the member summary', () => {
   it('counts the people of the actor’s own tenant, every role listed, and the open invitations', async () => {
-    const { result, asked } = run('admin');
+    const { result, asked } = run();
 
     expect((await result)._unsafeUnwrap()).toEqual({
       members: 3,
@@ -67,11 +87,35 @@ describe('the member summary', () => {
       ],
       openInvitations: 2,
     });
-    expect(asked).toEqual(['site-1', `site-1@${NOW.toISOString()}`]);
+    expect(asked).toEqual([SITE_1, `${SITE_1}@${NOW.toISOString()}`]);
+  });
+
+  it('authorizes an explicit website target independently of the ambient tenant scope', async () => {
+    const { result, asked } = run({
+      actorTenantId: PLATFORM_TENANT_ID,
+      actorRoles: ['platform_admin'],
+      targetTenantId: SITE_2.toUpperCase(),
+    });
+
+    expect((await result).isOk()).toBe(true);
+    expect(asked).toEqual([SITE_2, `${SITE_2}@${NOW.toISOString()}`]);
+  });
+
+  it('refuses reserved platform scope when no website target is given', async () => {
+    const { result, asked } = run({
+      actorTenantId: PLATFORM_TENANT_ID,
+      actorRoles: ['platform_admin'],
+    });
+
+    expect((await result)._unsafeUnwrapErr().kind).toBe('validation');
+    expect(asked).toEqual([]);
   });
 
   it('is refused to someone who may not see the members', async () => {
-    const { result, asked } = run('editor');
+    const { result, asked } = run({
+      actorRoles: ['editor'],
+      rolesByTenant: new Map([[SITE_1, ['editor']]]),
+    });
 
     expect((await result)._unsafeUnwrapErr().kind).toBe('forbidden');
     expect(asked).toEqual([]);

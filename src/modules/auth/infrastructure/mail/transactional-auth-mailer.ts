@@ -9,7 +9,7 @@ import { renderAuthEmail } from './auth-email-templates';
 import type { MailLocale } from './auth-email-templates';
 import type { AuthLinkMessage, AuthMailer } from '../../domain/ports/auth-mailer.port';
 
-export interface TransactionalAuthMailerSettings {
+interface TransactionalAuthMailerSettings {
   readonly appName: string;
   /** The address a person opens to accept an invitation, in their language. Built by the composition root. */
   readonly invitationLink: (locale: MailLocale, token: string) => string;

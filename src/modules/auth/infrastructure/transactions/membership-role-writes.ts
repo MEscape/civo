@@ -2,8 +2,9 @@ import { advisoryLock, advisorySharedLock, db, retryTransient } from '@lib/db';
 import type { Transaction } from '@lib/db';
 
 import { actorHasPermission } from '../../domain/models/authorize';
-import { PLATFORM_ADMIN_ROLE, ROLES, isRole, rolesWithPermission } from '../../domain/models/role';
+import { PLATFORM_ADMIN_ROLE, isRole, rolesWithPermission } from '../../domain/models/role';
 import { PLATFORM_TENANT_ID } from '../../domain/models/tenant';
+import { MAX_MEMBERSHIP_ROWS } from '../prisma/membership-record-mapper';
 
 import {
   invalidateInvitationsIssuedBy,
@@ -24,9 +25,6 @@ import type {
 
 const ADMINISTRATOR: TenantRole = 'admin';
 const MANAGEMENT_ROLES = rolesWithPermission('user.manage');
-
-/** Every known role, plus headroom for stored rows whose role this code does not know. */
-const MAX_ROLE_ROWS = ROLES.length * 2;
 
 /** Every grant, role replacement and removal shares this lock, so their effects cannot interleave. */
 export async function lockTenantRoster(tx: Transaction, tenantId: TenantId): Promise<void> {
@@ -119,14 +117,18 @@ async function writeRoles(
   },
 ): Promise<void> {
   const { held, roles } = input;
+  const heldRoles = new Set(held.map((row) => row.role));
   for (const role of roles) {
-    await addMembership(tx, { actorId, tenantId, role });
-  }
-  const wanted: readonly string[] = roles;
-  for (const { id, role } of held) {
-    if (!wanted.includes(role)) {
-      await tx.orm.public.Membership.where({ id, actorId, tenantId }).deleteAndCount();
+    if (!heldRoles.has(role)) {
+      await addMembership(tx, { actorId, tenantId, role });
     }
+  }
+  const wanted = new Set<string>(roles);
+  const removedIds = held.flatMap(({ id, role }) => (wanted.has(role) ? [] : [id]));
+  if (removedIds.length > 0) {
+    await tx.orm.public.Membership.where({ actorId, tenantId })
+      .where((membership) => membership.id.in(removedIds))
+      .deleteAndCount();
   }
 }
 
@@ -187,10 +189,9 @@ export function replaceMembershipRoles(
   const { actor } = options;
   return retryTransient(() =>
     db.transaction(async (tx): Promise<MembershipWriteOutcome> => {
-      // Shared platform lock first, then exclusive website lock: matches website invitation acceptance.
-      if (actor !== undefined) {
-        await lockPlatformRosterShared(tx);
-      }
+      // Shared platform lock first, then exclusive website lock: matches website invitation acceptance
+      // and protects both `mayWriteMembership` and `revokeLostInviterAuthority`'s platform-admin read.
+      await lockPlatformRosterShared(tx);
       await lockTenantRoster(tx, tenantId);
       if (!(await lockWebsite(tx, tenantId))) {
         return 'tenant_not_found';
@@ -200,7 +201,7 @@ export function replaceMembershipRoles(
       }
       const heldRows = await tx.orm.public.Membership.where({ actorId, tenantId })
         .select('id', 'role')
-        .limit(MAX_ROLE_ROWS)
+        .limit(MAX_MEMBERSHIP_ROWS)
         .all();
       const held = heldRows.map((record) => record.role);
       if (!matchesBaseline(held, options.expectedRoles)) {

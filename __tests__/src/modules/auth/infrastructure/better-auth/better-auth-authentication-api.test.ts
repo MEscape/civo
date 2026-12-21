@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { authenticationApiFrom } from '@modules/auth/infrastructure/better-auth/better-auth-authentication-api';
 
 describe('Better Auth API boundary', () => {
-  it('separates trusted request headers from every provider request body and preserves provider failures', async () => {
+  it('separates trusted request headers from every provider request body and resolves the instance lazily', async () => {
     const provider = {
       api: {
         signInEmail: vi.fn(async () => undefined),
@@ -13,8 +13,11 @@ describe('Better Auth API boundary', () => {
         resetPassword: vi.fn(async () => undefined),
       },
     };
+    const getInstance = vi.fn(() => provider as never);
     // The provider fixture implements only the five capabilities this adapter is permitted to call.
-    const api = authenticationApiFrom(provider as never);
+    const api = authenticationApiFrom(getInstance);
+    expect(getInstance).not.toHaveBeenCalled();
+
     const headers = new Headers({ 'x-test-request': 'request-1' });
     const credentials = {
       email: 'person@example.org',

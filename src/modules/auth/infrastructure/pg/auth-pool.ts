@@ -5,7 +5,7 @@ import { logger } from '@lib/logger';
 const poolLogger = logger.withContext({ module: 'auth.pg' });
 const IDLE_TIMEOUT_MS = 30_000;
 
-export interface AuthPoolSettings {
+interface AuthPoolSettings {
   readonly databaseUrl: string;
   readonly maxConnections: number;
   readonly connectionTimeoutMs: number;

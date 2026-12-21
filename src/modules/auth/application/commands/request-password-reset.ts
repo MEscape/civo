@@ -9,7 +9,7 @@ import type { AuthenticationDependencies } from '../auth-dependencies';
 import type { PasswordResetRequestInput } from '../contracts/auth-inputs';
 import type { RateLimitError } from '../services/enforce-rate-limit';
 
-export type RequestPasswordResetError = AuthenticatorError | RateLimitError;
+type RequestPasswordResetError = AuthenticatorError | RateLimitError;
 
 /**
  * Sends a reset link if the address has an account. Succeeds either way, so

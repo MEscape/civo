@@ -1,6 +1,7 @@
 import type { InfrastructureAppError, ValidationAppError } from '@lib/errors';
 import { loadClampedPage } from '@lib/pagination';
 import type { PageRequest } from '@lib/pagination';
+import { okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 import { unique } from '@lib/utils';
 
@@ -29,14 +30,21 @@ export class ListInvitations {
   > {
     const { invitations, tenants, clock } = this.deps;
 
-    return loadAuthorizedInvitationScope(this.deps, scope).andThen(({ tenantIds, isTruncated }) =>
-      loadClampedPage(page, (selectedPage) =>
-        invitations.listOpenForTenants(tenantIds, clock.now(), selectedPage),
-      ).andThen((found) => {
+    return loadAuthorizedInvitationScope(this.deps, scope)
+      .andThen(({ tenantIds, isTruncated }) =>
+        loadClampedPage(page, (selectedPage) =>
+          invitations.listOpenForTenants(tenantIds, clock.now(), selectedPage),
+        ).map((found) => ({ found, isTruncated })),
+      )
+      .andThen(({ found, isTruncated }) => {
         const websiteIds = unique(found.items.map(({ tenantId }) => tenantId)).filter(
           (id) => id !== PLATFORM_TENANT_ID,
         );
-        return tenants.listNames(websiteIds, MAX_WEBSITE_OPTIONS).map(({ websites }) => {
+        const namesLookup =
+          websiteIds.length === 0
+            ? okAsync({ websites: [], isTruncated: false })
+            : tenants.listNames(websiteIds, MAX_WEBSITE_OPTIONS);
+        return namesLookup.map(({ websites }) => {
           const websiteNames = new Map(websites.map((website) => [website.id, website.name]));
           return {
             ...found,
@@ -52,7 +60,6 @@ export class ListInvitations {
             })),
           };
         });
-      }),
-    );
+      });
   }
 }

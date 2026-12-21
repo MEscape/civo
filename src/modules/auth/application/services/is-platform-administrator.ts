@@ -7,8 +7,6 @@ import { isConfiguredPlatformAdmin } from '../../domain/models/actor';
 import type { DirectoryUser } from '../../domain/ports/user-directory.port';
 import type { UserAdministrationDependencies } from '../auth-dependencies';
 
-export { isConfiguredPlatformAdmin };
-
 /** One account's platform role, by membership or by verified operator configuration, without reading the whole list. */
 export function isPlatformAdministrator(
   deps: Pick<UserAdministrationDependencies, 'members' | 'bootstrapAdminEmails'>,

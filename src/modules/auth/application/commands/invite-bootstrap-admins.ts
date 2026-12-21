@@ -4,23 +4,25 @@ import type { AppResult, AppResultAsync } from '@lib/result';
 import { unique } from '@lib/utils';
 
 import { AUTH_ERROR_CODES, invitationFailed } from '../../domain/errors/auth-errors';
-import { CREDENTIAL_LIMITS, EMAIL_PATTERN, normalizeEmail } from '../../domain/models/credentials';
-import { BOOTSTRAP_INVITER_ID } from '../../domain/models/invitation';
-import { PLATFORM_ADMIN_ROLE } from '../../domain/models/role';
+import { normalizeEmail } from '../../domain/models/credentials';
+import {
+  BOOTSTRAP_INVITER_ID,
+  createPlatformInvitationOffer,
+} from '../../domain/models/invitation';
 import { PLATFORM_TENANT_ID } from '../../domain/models/tenant';
 import { issueInvitation } from '../services/issue-invitation';
 
 import type { MailLocale } from '../../domain/ports/auth-mailer.port';
 import type { BootstrapDependencies } from '../auth-dependencies';
 
-export interface InviteBootstrapAdminsInput {
+interface InviteBootstrapAdminsInput {
   /** The deployment's own list of platform administrators (`AUTH_PLATFORM_ADMIN_EMAILS`). */
   readonly emails: readonly string[];
   readonly locale: MailLocale;
 }
 
 /** What one start did, per address, so the caller can log it without naming anyone. */
-export interface BootstrapOutcome {
+interface BootstrapOutcome {
   readonly invited: number;
   /** Already has an account, or already holds an open invitation. */
   readonly skipped: number;
@@ -67,9 +69,7 @@ export class InviteBootstrapAdmins {
   execute(
     input: InviteBootstrapAdminsInput,
   ): AppResultAsync<BootstrapOutcome, InfrastructureAppError> {
-    const addresses = unique(input.emails.map((email) => normalizeEmail(email))).filter(
-      (email) => email !== '',
-    );
+    const addresses = unique(input.emails.map(normalizeEmail)).filter((email) => email !== '');
     // One address at a time: the number is tiny and the mail relay should not be hit in parallel.
     return ResultAsync.fromSafePromise(
       (async () => {
@@ -82,34 +82,36 @@ export class InviteBootstrapAdmins {
     );
   }
 
-  /** `email` is already normalised. */
   private inviteOne(
-    email: string,
+    rawEmail: string,
     locale: MailLocale,
   ): AppResultAsync<InviteOutcome, InviteOneError> {
-    if (email.length > CREDENTIAL_LIMITS.emailMax || !EMAIL_PATTERN.test(email)) {
+    const offer = createPlatformInvitationOffer(rawEmail);
+    if (offer.isErr()) {
       return errAsync(
         invitationFailed('an address in the platform administrator list is not valid'),
       );
     }
+    const { email, role } = offer.value;
     return this.deps.directory
       .findByEmail(email)
       .andThen((existing): AppResultAsync<InviteOutcome, InviteOneError> =>
         existing === null
-          ? this.inviteUnlessOpen(email, locale)
+          ? this.inviteUnlessOpen(email, role, locale)
           : okAsync<InviteOutcome>('skipped'),
       );
   }
 
   private inviteUnlessOpen(
     email: string,
+    role: 'platform_admin',
     locale: MailLocale,
   ): AppResultAsync<InviteOutcome, InviteOneError> {
     return (
       issueInvitation(this.deps, {
         tenantId: PLATFORM_TENANT_ID,
         email,
-        role: PLATFORM_ADMIN_ROLE,
+        role,
         invitedBy: BOOTSTRAP_INVITER_ID,
         locale,
       })

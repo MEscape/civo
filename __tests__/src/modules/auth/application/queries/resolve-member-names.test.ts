@@ -17,6 +17,8 @@ const ADMIN = toActorId('admin');
 
 function world(role: Role = 'viewer', platformAuthority?: 'membership') {
   const searched: Array<readonly string[]> = [];
+  const recordedDenials: unknown[] = [];
+  let platformAdminCalls = 0;
   const actor = {
     id: toActorId('me'),
     tenantId: TENANT,
@@ -31,6 +33,11 @@ function world(role: Role = 'viewer', platformAuthority?: 'membership') {
         decide(actor, permission).isAllowed ? okAsync(actor) : errAsync(permissionDenied()),
       requireOnResource: () => errAsync(permissionDenied()),
     },
+    audit: {
+      record: (event: unknown) => {
+        recordedDenials.push(event);
+      },
+    },
     members: {
       listMembers: () =>
         okAsync({
@@ -40,9 +47,17 @@ function world(role: Role = 'viewer', platformAuthority?: 'membership') {
           ]),
           isTruncated: false,
         }),
-      findMembersAmong: (actorIds: readonly string[]) =>
-        okAsync(actorIds.filter((id) => id === ANNA || id === BEN)),
-      listPlatformAdmins: () => okAsync({ ids: [ADMIN], isTruncated: false }),
+      findTenantIdsWithRoles: () => okAsync({ tenantIds: [TENANT], isTruncated: false }),
+      findMembersAmong: (actorIds: readonly string[], tenantIds: readonly string[] | null) =>
+        okAsync(
+          tenantIds !== null && tenantIds.length === 0
+            ? []
+            : actorIds.filter((id) => id === ANNA || id === BEN),
+        ),
+      listPlatformAdmins: () => {
+        platformAdminCalls += 1;
+        return okAsync({ ids: [ADMIN], isTruncated: false });
+      },
     },
     directory: {
       search: (query: { ids: readonly string[]; page: { page: number; pageSize: number } }) => {
@@ -63,11 +78,21 @@ function world(role: Role = 'viewer', platformAuthority?: 'membership') {
       },
     },
   };
-  return { deps, searched };
+  return {
+    deps,
+    searched,
+    recordedDenials,
+    get platformAdminCalls() {
+      return platformAdminCalls;
+    },
+  };
 }
 
-const run = (w: ReturnType<typeof world>, ids: readonly string[]) =>
-  new ResolveMemberNames(w.deps as never).execute(ids);
+const run = (
+  w: ReturnType<typeof world>,
+  ids: readonly string[],
+  scope?: Parameters<ResolveMemberNames['execute']>[1],
+) => new ResolveMemberNames(w.deps as never).execute(ids, scope);
 
 describe('resolving the names of members', () => {
   it('names the members asked for, and only their names', async () => {
@@ -80,6 +105,7 @@ describe('resolving the names of members', () => {
       { id: 'ben', name: 'Ben Koch' },
     ]);
     expect(result.isTruncated).toBe(false);
+    expect(w.platformAdminCalls).toBe(0);
   });
 
   it('counts distinct names toward the limit, so duplicates do not hide later people', async () => {
@@ -130,5 +156,31 @@ describe('resolving the names of members', () => {
     const result = await run(world('employee'), ['anna']);
 
     expect(result.isErr()).toBe(true);
+  });
+
+  it('refuses explicit platform scope for non-platform callers and records the denial', async () => {
+    const w = world('admin');
+
+    const result = await run(w, ['anna'], { kind: 'platform' });
+
+    expect(result.isErr()).toBe(true);
+    expect(result._unsafeUnwrapErr().kind).toBe('forbidden');
+    expect(w.recordedDenials).toHaveLength(1);
+    expect(w.searched).toEqual([]);
+  });
+
+  it('returns no names (including platform admins) when requested websites have no authorized intersection', async () => {
+    const w = world('viewer');
+
+    const result = (
+      await run(w, [ANNA, ADMIN], {
+        kind: 'websites',
+        websiteIds: ['00000000-0000-4000-8000-000000000099'],
+      })
+    )._unsafeUnwrap();
+
+    expect(result).toEqual({ names: [], isTruncated: false });
+    expect(w.platformAdminCalls).toBe(0);
+    expect(w.searched).toEqual([]);
   });
 });

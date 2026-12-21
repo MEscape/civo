@@ -2,7 +2,11 @@ import type { InfrastructureAppError } from '@lib/errors';
 import { okAsync, ResultAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
-import { isInvitationOpen, isInvitationToken } from '../../domain/models/invitation';
+import {
+  BOOTSTRAP_INVITER_ID,
+  isInvitationOpen,
+  isInvitationToken,
+} from '../../domain/models/invitation';
 import { PLATFORM_ADMIN_ROLE } from '../../domain/models/role';
 import { findAccount } from '../services/find-account';
 import { findSignedInActor } from '../services/find-signed-in-actor';
@@ -37,27 +41,34 @@ export class PreviewInvitation {
         }
         const isPlatformInvitation = found.role === PLATFORM_ADMIN_ROLE;
         const websiteName = isPlatformInvitation ? okAsync(null) : tenants.findName(found.tenantId);
+        // Bootstrap invitations come from configuration, never a directory account.
+        const inviterLookup =
+          found.invitedBy === BOOTSTRAP_INVITER_ID
+            ? okAsync(null)
+            : findAccount(directory, found.invitedBy);
+
         return ResultAsync.combine([
-          resolveInvitationAuthority(this.deps, found),
           websiteName,
           directory.findByEmail(found.email),
-          findAccount(directory, found.invitedBy),
+          inviterLookup,
           findSignedInActor(currentActor),
-        ] as const).map(([authority, organisation, account, inviter, actor]) => {
-          if (!authority.isAllowed || (organisation === null && !isPlatformInvitation)) {
-            return null;
-          }
-          return {
-            email: found.email,
-            role: found.role,
-            organisation,
-            expiresAt: found.expiresAt,
-            requiresExistingAccount: account !== null,
-            canAcceptExistingAccount:
-              account !== null && account.emailVerified && actor?.id === account.id,
-            invitedBy: inviter?.name ?? null,
-          };
-        });
+        ] as const).andThen(([organisation, account, inviter, actor]) =>
+          resolveInvitationAuthority(this.deps, found, inviter).map((authority) => {
+            if (!authority.isAllowed || (organisation === null && !isPlatformInvitation)) {
+              return null;
+            }
+            return {
+              email: found.email,
+              role: found.role,
+              organisation,
+              expiresAt: found.expiresAt,
+              requiresExistingAccount: account !== null,
+              canAcceptExistingAccount:
+                account !== null && account.emailVerified && actor?.id === account.id,
+              invitedBy: inviter?.name ?? null,
+            };
+          }),
+        );
       });
   }
 }

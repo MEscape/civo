@@ -45,16 +45,11 @@ import { ListEmployees } from './application/queries/list-employees';
 import { ListInvitations } from './application/queries/list-invitations';
 import { ListManageableWebsites } from './application/queries/list-manageable-websites';
 import { ListPlatformUsers } from './application/queries/list-platform-users';
+import { ListReachablePermissions } from './application/queries/list-reachable-permissions';
 import { ListUsers } from './application/queries/list-users';
 import { PreviewInvitation } from './application/queries/preview-invitation';
 import { ResolveMemberNames } from './application/queries/resolve-member-names';
 import { unauthenticated } from './domain/errors/auth-errors';
-import { actorHasPermission } from './domain/models/authorize';
-import {
-  PLATFORM_TENANT_ID,
-  UNASSIGNED_TENANT_ID,
-  isValidWebsiteTenantId,
-} from './domain/models/tenant';
 import { AuthAuditAccess } from './infrastructure/access/auth-audit-access';
 import {
   LEVEL_BY_EVENT,
@@ -88,20 +83,27 @@ import { authRoutes } from './presentation/routes';
 import type { AuthenticationDependencies } from './application/auth-dependencies';
 import type { AuthorizationService } from './application/authorization-service';
 import type { ProfileDependencies } from './application/profile-dependencies';
-import type { Permission } from './domain/models/permission';
 import type { AuthMailer } from './domain/ports/auth-mailer.port';
+import type { Authenticator } from './domain/ports/authenticator.port';
 import type { CurrentActorProvider } from './domain/ports/current-actor-provider.port';
 import type { MembershipRepository } from './domain/ports/membership.repository';
 import type { BetterAuthInstance } from './infrastructure/better-auth/create-auth';
 
 /**
- * The website a request is about, as `proxy.ts` set it from the address.
- * Checked against the canonical website-tenant id validator: the reader never trusts the header.
+ * The raw website hint header set by `proxy.ts`. `domain/models/tenant.ts` (`readTenantHint`)
+ * validates and normalizes it once, so the composition root never duplicates tenant-id parsing.
  */
-async function readTenantHint(): Promise<string | null> {
-  const raw = (await headers()).get(TENANT_HINT_HEADER);
-  return raw !== null && isValidWebsiteTenantId(raw) ? raw : null;
+async function readTenantHintHeader(): Promise<string | null> {
+  return (await headers()).get(TENANT_HINT_HEADER);
 }
+
+const DISABLED_AUTHENTICATOR: Authenticator = {
+  signIn: () => errAsync(unauthenticated()),
+  signUp: () => errAsync(unauthenticated()),
+  signOut: () => errAsync(unauthenticated()),
+  requestPasswordReset: () => errAsync(unauthenticated()),
+  resetPassword: () => errAsync(unauthenticated()),
+};
 
 function buildMailer(): AuthMailer {
   const transport = getMailTransport();
@@ -165,13 +167,13 @@ function buildCurrentActorProvider(): CurrentActorProvider {
         sessionMaxLifetimeMs: serverEnv.AUTH_SESSION_MAX_LIFETIME_SECONDS * MS_PER_SECOND,
         clock: systemClock,
         platformAdminEmails: new Set(serverEnv.AUTH_PLATFORM_ADMIN_EMAILS),
-        getTenantHint: readTenantHint,
+        getTenantHint: readTenantHintHeader,
       })
     : requestScoped(
         () =>
           new DevCurrentActorProvider({
             role: serverEnv.AUTH_DEV_ACTOR_ROLE,
-            getTenantHint: readTenantHint,
+            getTenantHint: readTenantHintHeader,
             nodeEnv: serverEnv.NODE_ENV,
             appUrl: publicEnv.NEXT_PUBLIC_APP_URL,
           }),
@@ -204,34 +206,6 @@ export const getProfileCommands = once(() => ({
   updateOwnProfile: new UpdateOwnProfile(getProfileDependencies()),
 }));
 
-/**
- * Which of `candidates` the signed-in actor holds, for screens that show only
- * what the actor may use (the section tabs). Display only: every use case still authorizes on its own.
- */
-export async function getHeldPermissions(
-  candidates: readonly Permission[],
-): Promise<ReadonlySet<Permission>> {
-  const actor = await getCurrentActorProvider().getCurrentActor();
-  return new Set(
-    actor.isOk()
-      ? candidates.filter((permission) => actorHasPermission(actor.value, permission))
-      : [],
-  );
-}
-
-/**
- * The tenant the signed-in actor is working in, or `null` when nobody is signed in or the actor
- * stands in a reserved scope (`platform` / `unassigned`). Display/routing helper only.
- */
-export async function getCurrentTenantId(): Promise<string | null> {
-  const actor = await getCurrentActorProvider().getCurrentActor();
-  if (actor.isErr()) {
-    return null;
-  }
-  const { tenantId } = actor.value;
-  return tenantId === PLATFORM_TENANT_ID || tenantId === UNASSIGNED_TENANT_ID ? null : tenantId;
-}
-
 const getAdministrationDependencies = once(() => ({
   bootstrapAdminEmails: new Set(serverEnv.AUTH_PLATFORM_ADMIN_EMAILS),
   authorization: getAccessControl(),
@@ -252,7 +226,12 @@ export const getAuthQueries = once(() => {
     getCurrentActor: new GetCurrentActor({ currentActor }),
     getOwnProfile: new GetOwnProfile(getProfileDependencies()),
     listUsers: new ListUsers(admin),
-    resolveMemberNames: new ResolveMemberNames(admin),
+    resolveMemberNames: serverEnv.AUTH_ENABLED
+      ? new ResolveMemberNames(admin)
+      : ({ execute: () => errAsync(unauthenticated()) } satisfies Pick<
+          ResolveMemberNames,
+          'execute'
+        >),
     listEmployees: new ListEmployees(admin),
     listInvitations: new ListInvitations(admin),
     getMemberSummary: new GetMemberSummary(admin),
@@ -260,6 +239,7 @@ export const getAuthQueries = once(() => {
     listPlatformUsers: new ListPlatformUsers(admin),
     listManageableWebsites: new ListManageableWebsites(admin),
     listAccessibleWebsites: new ListAccessibleWebsites(admin),
+    listReachablePermissions: new ListReachablePermissions(admin),
     authorizeWebsiteAccess: new AuthorizeWebsiteAccess(admin),
   } as const;
 });
@@ -275,14 +255,16 @@ export const getAuditQueries = once<AuditQueries>(() =>
 );
 
 const getAuthenticationDependencies = once((): AuthenticationDependencies => ({
-  authenticator: new BetterAuthAuthenticator({
-    api: authenticationApiFrom(getAuth()),
-    getHeaders: () => headers(),
-    paths: {
-      afterEmailVerification: authRoutes.emailVerified(),
-      passwordReset: authRoutes.resetPassword(),
-    },
-  }),
+  authenticator: serverEnv.AUTH_ENABLED
+    ? new BetterAuthAuthenticator({
+        api: authenticationApiFrom(getAuth),
+        getHeaders: () => headers(),
+        paths: {
+          afterEmailVerification: authRoutes.emailVerified(),
+          passwordReset: authRoutes.resetPassword(),
+        },
+      })
+    : DISABLED_AUTHENTICATOR,
   rateLimiter: getRateLimiter(),
   clientAddress: getClientAddressProvider(() => headers()),
   audit: auditLog,

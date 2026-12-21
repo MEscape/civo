@@ -46,6 +46,18 @@ describe('auth composition with AUTH_ENABLED=false', () => {
     IMPORT_TIMEOUT_MS,
   );
   it(
+    'builds auth commands without crashing and refuses disabled authentication flows',
+    async () => {
+      const { getAuthCommands, getAuthQueries } = await import('@modules/auth/composition');
+      const commands = getAuthCommands();
+      expect((await commands.signOut.execute())._unsafeUnwrapErr().kind).toBe('unauthorized');
+      expect(
+        (await getAuthQueries().resolveMemberNames.execute(['user-1']))._unsafeUnwrapErr().kind,
+      ).toBe('unauthorized');
+    },
+    IMPORT_TIMEOUT_MS,
+  );
+  it(
     'resolves the dev actor only at request time',
     async () => {
       const { getAuthQueries } = await import('@modules/auth/composition');

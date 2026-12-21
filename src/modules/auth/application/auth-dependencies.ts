@@ -70,6 +70,12 @@ export type WebsiteAccessDependencies = Pick<
   'authorization' | 'members' | 'tenants' | 'audit'
 >;
 
+/** What capability discovery across websites needs: the signed-in actor and membership existence checks. */
+export type ReachablePermissionsDependencies = Pick<
+  UserAdministrationDependencies,
+  'authorization' | 'members'
+>;
+
 /** What changing a person's access to a website from outside it is built from: also whether the website exists. */
 export interface PlatformAccessDependencies {
   readonly authorization: AuthorizationService;

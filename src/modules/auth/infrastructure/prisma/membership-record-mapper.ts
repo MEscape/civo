@@ -14,7 +14,7 @@ import type { MemberRoster, TenantMembership } from '../../domain/ports/membersh
  *
  * Generated Prisma contract types never leave the persistence layer.
  */
-export interface MembershipRecord {
+interface MembershipRecord {
   readonly role: string;
 }
 

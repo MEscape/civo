@@ -266,7 +266,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
               .where((m) => m.actorId.in([...ids]))
               .select('actorId', 'role')
               .orderBy([(m) => m.actorId.asc(), (m) => m.role.asc()])
-              .limit(ids.length * ROLES.length)
+              .limit(ids.length * MAX_MEMBERSHIP_ROWS)
               .all(),
           failures.infraOnly('listMembers'),
         ).map((records) => toMemberRoster(records, isTruncated));

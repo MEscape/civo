@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { PreviewInvitationDependencies } from '@modules/auth/application/auth-dependencies';
 import { PreviewInvitation } from '@modules/auth/application/queries/preview-invitation';
@@ -212,6 +212,89 @@ describe('looking at an invitation before accepting it', () => {
         (await query(entry, { websiteDown: true }).execute('token'))._unsafeUnwrap(),
       ).toBeNull();
     }
+  });
+
+  it('skips inviter directory lookups for bootstrap offers and avoids duplicate inviter lookups', async () => {
+    const search = vi.fn((request: { readonly page: { page: number; pageSize: number } }) =>
+      okAsync(
+        toPage(
+          [
+            {
+              id: toActorId('admin-1'),
+              email: 'admin@example.org',
+              name: 'Admin Ada',
+              emailVerified: true,
+              createdAt: NOW,
+            },
+          ],
+          1,
+          request.page,
+        ),
+      ),
+    );
+    const baseDeps = (stored: Invitation): PreviewInvitationDependencies => ({
+      invitations: {
+        createPending: () => errAsync(infrastructureError('auth.persistence_failed', 'not used')),
+        accept: () => okAsync('unavailable'),
+        revoke: () => okAsync(false),
+        countOpen: () => okAsync(0),
+        listOpenForTenants: (_tenantIds, _now, page) => okAsync(toPage([], 0, page)),
+        findByTokenHash: () => okAsync(stored),
+      },
+      tokens: {
+        hash: (token) => Array.from(token).reverse().join(''),
+        issue: () => ({ token: 'token', hash: 'nekot' }),
+      },
+      clock: { now: () => NOW },
+      currentActor: { getCurrentActor: () => errAsync(unauthenticated()) },
+      directory: {
+        findByEmail: () => okAsync(null),
+        findByEmails: () => okAsync([]),
+        search,
+      },
+      members: {
+        isPlatformAdmin: () => okAsync(false),
+        listPlatformAdmins: () => okAsync({ ids: [], isTruncated: false }),
+        grantPlatformAdmin: () => okAsync('granted'),
+        revokePlatformAdmin: () => okAsync('revoked'),
+        findFirstTenant: () => okAsync(null),
+        findRoles: () => okAsync(['admin']),
+        countMembers: () => okAsync({ members: 0, byRole: new Map() }),
+        findMemberIds: () => okAsync({ ids: [], isTruncated: false }),
+        findTenantIdsWithRoles: () => okAsync({ tenantIds: [], isTruncated: false }),
+        listMembershipsOf: () => okAsync(new Map()),
+        listMembers: () => okAsync({ members: new Map(), isTruncated: false }),
+        replaceRolesKeepingAdministrator: () => okAsync('updated'),
+        removeMemberKeepingAdministrator: () => okAsync('updated'),
+        findMembersAmong: () => okAsync([]),
+      },
+      bootstrapAdminEmails: new Set(['admin@example.org', 'ada@example.org']),
+      tenants: {
+        listNames: () => okAsync({ websites: [], isTruncated: false }),
+        exists: () => okAsync(true),
+        findName: () => okAsync('Ada Town'),
+      },
+    });
+
+    const bootstrapResult = (
+      await new PreviewInvitation(
+        baseDeps(
+          invitation({
+            tenantId: toTenantId('platform'),
+            role: 'platform_admin',
+            invitedBy: BOOTSTRAP_INVITER_ID,
+          }),
+        ),
+      ).execute('token')
+    )._unsafeUnwrap();
+    expect(bootstrapResult?.invitedBy).toBeNull();
+    expect(search).not.toHaveBeenCalled();
+
+    const humanResult = (
+      await new PreviewInvitation(baseDeps(invitation())).execute('token')
+    )._unsafeUnwrap();
+    expect(humanResult?.invitedBy).toBe('Admin Ada');
+    expect(search).toHaveBeenCalledTimes(1);
   });
 
   it('rejects malformed or oversized tokens without reaching persistence and never changes token meaning', async () => {

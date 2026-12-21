@@ -8,7 +8,7 @@ import type { BetterAuthInstance } from './create-auth';
 
 type RouteHandler = (request: Request) => Promise<Response>;
 
-export interface AuthRouteHandlers {
+interface AuthRouteHandlers {
   readonly GET: RouteHandler;
   readonly POST: RouteHandler;
 }
