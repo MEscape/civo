@@ -16,6 +16,15 @@ export interface NewInvitation {
 }
 
 /**
+ * Explicit outcome of creating a pending invitation under its scope lock.
+ * `tenant_not_found`: the target website was deleted before the offer could be written.
+ */
+export type InvitationCreationOutcome =
+  | { readonly kind: 'created'; readonly invitation: Invitation }
+  | { readonly kind: 'pending' }
+  | { readonly kind: 'tenant_not_found' };
+
+/**
  * `accepted`: access was granted. `already_member`: the account already held access in the offer's scope
  * (an existing role is never overwritten), or the offer was consumed earlier and the account still holds it.
  * `unavailable`: the offer cannot be used, with no further distinction.
@@ -24,11 +33,11 @@ export type InvitationAcceptance = 'accepted' | 'already_member' | 'unavailable'
 
 /** Persistence for invitations. Tenant-owned reads and writes match on the tenant. */
 export interface InvitationRepository {
-  /** Creates only when no unexpired pending offer exists for this scope and address. */
+  /** Creates only when the target scope exists and no unexpired pending offer exists for this scope and address. */
   createPending(
     invitation: NewInvitation,
     now: Date,
-  ): AppResultAsync<Invitation | null, InfrastructureAppError>;
+  ): AppResultAsync<InvitationCreationOutcome, InfrastructureAppError>;
 
   /**
    * Checks live scope and inviter authority, grants access, and consumes the offer in one transaction.

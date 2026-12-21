@@ -198,6 +198,13 @@ describe('who the actor is, and in which tenant', () => {
 
       expect(actor.roles).toEqual(['viewer']);
     });
+
+    it('falls back to unassigned when the oldest membership disappears before its roles are read', async () => {
+      const actor = await actorOf(providerFor({ memberships: [[T1, []]] }, null));
+
+      expect(actor.tenantId).toBe(UNASSIGNED_TENANT_ID);
+      expect(actor.roles).toEqual([]);
+    });
   });
 
   it('holds nothing, anywhere, without a membership', async () => {

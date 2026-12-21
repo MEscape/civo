@@ -359,7 +359,7 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     const email = `${person}@example.org`;
     const tokenHash = createHash('sha256').update(`${site}:${person}`).digest('hex');
     const invitations = new PrismaInvitationRepository();
-    const invitation = (
+    const outcome = (
       await invitations.createPending(
         {
           tenantId: site,
@@ -372,9 +372,10 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
         now,
       )
     )._unsafeUnwrap();
-    if (invitation === null) {
-      throw new Error('Expected a pending invitation.');
+    if (outcome.kind !== 'created') {
+      throw new Error(`Expected a pending invitation, got ${outcome.kind}.`);
     }
+    const { invitation } = outcome;
     (
       await members.replaceRolesKeepingAdministrator(person, site, { roles: ['editor'] })
     )._unsafeUnwrap();

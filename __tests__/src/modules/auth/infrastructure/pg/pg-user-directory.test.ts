@@ -118,15 +118,54 @@ describe('PgUserDirectory', () => {
     });
   });
 
-  it('keeps supplied identifiers and search text in bound parameters', async () => {
+  it('normalizes whitespace and casing in findByEmail and skips blank queries', async () => {
+    const { directory, query } = world([]);
+    expect((await directory.findByEmail('   '))._unsafeUnwrap()).toBeNull();
+    expect(query).not.toHaveBeenCalled();
+
+    await directory.findByEmail('  Ada@Example.ORG  ');
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('lower("email")'), [
+      'ada@example.org',
+    ]);
+  });
+
+  it('normalizes findByEmails with Postgres lower(entry) and fails closed on duplicates', async () => {
+    const { directory, query } = world([
+      {
+        id: 'first',
+        email: 'ADA@example.org',
+        name: 'A',
+        image: null,
+        emailVerified: true,
+        createdAt: new Date(0),
+      },
+      {
+        id: 'second',
+        email: 'ada@example.org',
+        name: 'B',
+        image: null,
+        emailVerified: true,
+        createdAt: new Date(0),
+      },
+    ]);
+    const result = await directory.findByEmails(['  Ada@Example.ORG ', '']);
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('SELECT lower(entry) FROM unnest'), [
+      ['ada@example.org'],
+    ]);
+    expect(result._unsafeUnwrapErr().code).toBe('auth.directory_failed');
+  });
+
+  it('keeps supplied identifiers and search text in bound parameters and treats blank text as unfiltered', async () => {
     const { directory, query } = world([]);
     const id = toActorId('user-1');
     await directory.search({ ...request, ids: [id], text: '100%_\\' });
-    expect(query).toHaveBeenCalledWith(expect.stringContaining('LEFT JOIN LATERAL'), [
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("ESCAPE '\\'"), [
       [id],
       '%100\\%\\_\\\\%',
       2,
       38,
     ]);
+    await directory.search({ ...request, ids: [id], text: '   ' });
+    expect(query).toHaveBeenLastCalledWith(expect.any(String), [[id], null, 2, 38]);
   });
 });

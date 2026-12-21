@@ -1,4 +1,9 @@
-import type { ConflictAppError, InfrastructureAppError, RateLimitedAppError } from '@lib/errors';
+import type {
+  ConflictAppError,
+  InfrastructureAppError,
+  RateLimitedAppError,
+  ValidationAppError,
+} from '@lib/errors';
 import { errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
@@ -69,7 +74,7 @@ export class InviteUser {
   private issue(
     { actor, tenantId, email, role, websiteName }: InvitationTarget,
     locale: InviteUserInput['locale'],
-  ): AppResultAsync<undefined, InfrastructureAppError | ConflictAppError> {
+  ): AppResultAsync<undefined, InfrastructureAppError | ConflictAppError | ValidationAppError> {
     return findAccount(this.deps.directory, actor.id)
       .andThen((inviter) =>
         issueInvitation(this.deps, {

@@ -2,6 +2,8 @@ import { Pool } from 'pg';
 
 import { logger } from '@lib/logger';
 
+import { AUTH_ERROR_CODES } from '../../domain/errors/auth-errors';
+
 const poolLogger = logger.withContext({ module: 'auth.pg' });
 const IDLE_TIMEOUT_MS = 30_000;
 
@@ -28,9 +30,13 @@ function createAuthPool(settings: AuthPoolSettings): Pool {
   });
   // An idle client can error after the request that used it is gone. Without
   // a listener that is an unhandled 'error' event and crashes the process.
-  // The connection string is never logged: it can embed credentials.
-  pool.on('error', (error) => {
-    poolLogger.error('auth.pool_error', error);
+  // Driver messages can embed credentials or account data; log only stable codes.
+  pool.on('error', (error: Error & { readonly code?: unknown }) => {
+    poolLogger.error(
+      'auth.pool_error',
+      { kind: 'infrastructure', code: AUTH_ERROR_CODES.directoryFailed },
+      typeof error.code === 'string' ? { pgCode: error.code } : undefined,
+    );
   });
   return pool;
 }

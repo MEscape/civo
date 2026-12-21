@@ -116,3 +116,14 @@ export function toManagedTenants(
     isTruncated: records.length > rowLimit || tenants.length > limit,
   };
 }
+
+/** Slices a `limit + 1` actor-id read into bounded branded ids and its truncation signal. */
+export function toTruncatedActorIds(
+  rows: ReadonlyArray<{ readonly actorId: string }>,
+  limit: number,
+): { readonly ids: readonly ActorId[]; readonly isTruncated: boolean } {
+  return {
+    ids: rows.slice(0, limit).map((row) => toActorId(row.actorId)),
+    isTruncated: rows.length > limit,
+  };
+}

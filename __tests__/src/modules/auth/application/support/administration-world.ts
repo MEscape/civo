@@ -172,7 +172,7 @@ export function administrationWorld(options: { readonly actorRoles?: readonly Ro
       tokenHash: draft.tokenHash,
     };
     invitations.set(invitation.id, invitation);
-    return okAsync(invitation);
+    return okAsync({ kind: 'created' as const, invitation });
   }
 
   function hasInvitationAuthority(entry: Invitation, isBootstrap: boolean): boolean {
@@ -217,6 +217,9 @@ export function administrationWorld(options: { readonly actorRoles?: readonly Ro
 
   const repository: InvitationRepository = {
     createPending: (draft, now) => {
+      if (draft.role !== 'platform_admin' && !websites.has(draft.tenantId)) {
+        return okAsync({ kind: 'tenant_not_found' });
+      }
       const pending = [...invitations.values()].some(
         (entry) =>
           entry.tenantId === draft.tenantId &&
@@ -224,7 +227,7 @@ export function administrationWorld(options: { readonly actorRoles?: readonly Ro
           entry.acceptedAt === null &&
           entry.expiresAt > now,
       );
-      return pending ? okAsync(null) : storeInvitation(draft);
+      return pending ? okAsync({ kind: 'pending' }) : storeInvitation(draft);
     },
     accept: ({ id, actorId, now, bootstrapAuthority }) => {
       const entry = invitations.get(id);

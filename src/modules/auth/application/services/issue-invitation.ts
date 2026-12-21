@@ -1,8 +1,8 @@
-import type { ConflictAppError, InfrastructureAppError } from '@lib/errors';
+import type { ConflictAppError, InfrastructureAppError, ValidationAppError } from '@lib/errors';
 import { errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
-import { invitationPending } from '../../domain/errors/auth-errors';
+import { invitationPending, tenantInvalid } from '../../domain/errors/auth-errors';
 import { INVITATION_LIFETIME_MS } from '../../domain/models/invitation';
 
 import type { Invitation } from '../../domain/models/invitation';
@@ -42,7 +42,7 @@ function deliverOrRevoke(
 export function issueInvitation(
   deps: IssuanceDependencies,
   { locale, inviterName, websiteName, ...offer }: InvitationRequest,
-): AppResultAsync<void, InfrastructureAppError | ConflictAppError> {
+): AppResultAsync<void, InfrastructureAppError | ConflictAppError | ValidationAppError> {
   const { invitations, tokens, audit, clock } = deps;
   const issued = tokens.issue();
   const now = clock.now();
@@ -56,9 +56,16 @@ export function issueInvitation(
       },
       now,
     )
-    .andThen((invitation) =>
-      invitation === null ? errAsync(invitationPending()) : okAsync(invitation),
-    )
+    .andThen((outcome) => {
+      switch (outcome.kind) {
+        case 'pending':
+          return errAsync(invitationPending());
+        case 'tenant_not_found':
+          return errAsync(tenantInvalid());
+        case 'created':
+          return okAsync(outcome.invitation);
+      }
+    })
     .andThen((invitation) =>
       deliverOrRevoke(deps, invitation, {
         to: offer.email,

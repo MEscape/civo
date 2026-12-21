@@ -56,18 +56,18 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
     };
   }
   async function pending(draft: NewInvitation) {
-    const created = (await repository.createPending(draft, NOW))._unsafeUnwrap();
-    if (created === null) {
-      throw new Error('Expected a new pending invitation');
+    const outcome = (await repository.createPending(draft, NOW))._unsafeUnwrap();
+    if (outcome.kind !== 'created') {
+      throw new Error(`Expected a new pending invitation, got ${outcome.kind}`);
     }
-    return created;
+    return outcome.invitation;
   }
 
   it('preserves the original link when a second offer is already pending, regardless of role', async () => {
     const original = await pending(offer('original'));
     expect(
       (await repository.createPending({ ...offer('new'), role: 'admin' }, NOW))._unsafeUnwrap(),
-    ).toBeNull();
+    ).toEqual({ kind: 'pending' });
     expect(
       (await repository.findByTokenHash(offer('original').tokenHash))._unsafeUnwrap()?.id,
     ).toBe(original.id);
@@ -80,14 +80,16 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
       repository.createPending({ ...offer('b'), role: 'editor' }, NOW),
     ]);
     expect(
-      results.map((result) => result._unsafeUnwrap()).filter((entry) => entry !== null),
+      results.map((result) => result._unsafeUnwrap()).filter((entry) => entry.kind === 'created'),
     ).toHaveLength(1);
     expect((await repository.countOpen(tenantId, NOW))._unsafeUnwrap()).toBe(1);
   });
 
   it('allows a fresh invitation after expiry while preserving the expired history', async () => {
     const expired = await pending({ ...offer('expired'), expiresAt: NOW });
-    expect((await repository.createPending(offer('fresh'), NOW))._unsafeUnwrap()).not.toBeNull();
+    expect((await repository.createPending(offer('fresh'), NOW))._unsafeUnwrap().kind).toBe(
+      'created',
+    );
     expect((await repository.findByTokenHash(offer('expired').tokenHash))._unsafeUnwrap()?.id).toBe(
       expired.id,
     );
@@ -345,6 +347,13 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
     });
     expect(replaced._unsafeUnwrap()).toBe('tenant_not_found');
     expect((await members.findRoles(recipient, tenantId))._unsafeUnwrap()).toEqual([]);
+  });
+
+  it('refuses creating a website invitation after the website is deleted, leaving no orphan offer', async () => {
+    await db.orm.public.Website.where({ id: tenantId }).deleteAndCount();
+    const created = await repository.createPending(offer('gone'), NOW);
+    expect(created._unsafeUnwrap()).toEqual({ kind: 'tenant_not_found' });
+    expect((await repository.countOpen(tenantId, NOW))._unsafeUnwrap()).toBe(0);
   });
 
   it('uses the same scope for invitation totals, rows and pages', async () => {

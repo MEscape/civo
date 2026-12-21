@@ -2,7 +2,7 @@ import { db, retryTransient } from '@lib/db';
 import type { Transaction } from '@lib/db';
 
 import { isInvitationOpen } from '../../domain/models/invitation';
-import { PLATFORM_ADMIN_ROLE } from '../../domain/models/role';
+import { PLATFORM_ADMIN_ROLE, ROLES } from '../../domain/models/role';
 import { PLATFORM_TENANT_ID } from '../../domain/models/tenant';
 import { INVITATION_SELECT, toInvitation } from '../prisma/invitation-record-mapper';
 
@@ -17,6 +17,7 @@ import {
 
 import type { InvitationId } from '../../domain/models/ids';
 import type { Invitation } from '../../domain/models/invitation';
+import type { Role } from '../../domain/models/role';
 import type {
   InvitationAcceptance,
   InvitationRepository,
@@ -36,7 +37,10 @@ async function holdsAccess(
   actorId: Acceptance['actorId'],
   invitation: Invitation,
 ): Promise<boolean> {
+  const recognizedRoles: Role[] =
+    invitation.role === PLATFORM_ADMIN_ROLE ? [PLATFORM_ADMIN_ROLE] : [...ROLES];
   const held = await tx.orm.public.Membership.where({ actorId, tenantId: invitation.tenantId })
+    .where((membership) => membership.role.in(recognizedRoles))
     .select('actorId')
     .first();
   return held !== null;

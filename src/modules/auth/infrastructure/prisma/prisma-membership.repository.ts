@@ -22,6 +22,7 @@ import {
   toMemberRoster,
   toMembershipsByActor,
   toRoles,
+  toTruncatedActorIds,
 } from './membership-record-mapper';
 
 import type { ActorId, TenantId } from '../../domain/models/ids';
@@ -47,6 +48,7 @@ const failures = createPersistenceFailures({
 
 /** More tenants than this for one person is a data error, not a case to serve. */
 const MAX_TENANTS_PER_ACTOR = 50;
+const KNOWN_TENANT_ROLES: readonly TenantRole[] = [...ROLES];
 
 export class PrismaMembershipRepository implements MembershipRepository {
   isPlatformAdmin(actorId: ActorId): AppResultAsync<boolean, InfrastructureAppError> {
@@ -77,10 +79,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
           .limit(limit + 1)
           .all(),
       failures.infraOnly('listPlatformAdmins'),
-    ).map((records) => ({
-      ids: records.slice(0, limit).map((record) => toActorId(record.actorId)),
-      isTruncated: records.length > limit,
-    }));
+    ).map((records) => toTruncatedActorIds(records, limit));
   }
 
   grantPlatformAdmin(
@@ -109,6 +108,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
       async () =>
         db.orm.public.Membership.where({ actorId })
           .where((m) => m.tenantId.neq(PLATFORM_TENANT_ID))
+          .where((m) => m.role.in([...KNOWN_TENANT_ROLES]))
           .select('tenantId')
           .orderBy([(m) => m.createdAt.asc(), (m) => m.id.asc()])
           .first(),
@@ -142,12 +142,15 @@ export class PrismaMembershipRepository implements MembershipRepository {
   countMembers(tenantId: TenantId): AppResultAsync<MemberCounts, InfrastructureAppError> {
     return fromThrowableAsync(async () => {
       const distinctMembers = db.raw
-        .sql`SELECT count(DISTINCT "actorId")::int AS members FROM "Membership" WHERE "tenantId" = ${tenantId}`
+        .sql`SELECT count(DISTINCT "actorId")::int AS members FROM "Membership"
+             WHERE "tenantId" = ${tenantId}
+               AND "role"::text = ANY(string_to_array(${KNOWN_TENANT_ROLES.join(',')}, ','))`
         .returnsRow({ members: { codecId: 'pg/int4@1', nullable: false } })
         .build();
       const [people, roles] = await Promise.all([
         db.runtime().query(distinctMembers).firstOrThrow(),
         db.orm.public.Membership.where({ tenantId })
+          .where((m) => m.role.in([...KNOWN_TENANT_ROLES]))
           .groupBy('role')
           .aggregate((aggregate) => ({ count: aggregate.count() })),
       ]);
@@ -180,20 +183,17 @@ export class PrismaMembershipRepository implements MembershipRepository {
       const members = db.orm.public.Membership.where({
         ...(filter.tenantId === null ? {} : { tenantId: filter.tenantId }),
         ...(filter.role === null ? {} : { role: filter.role }),
-      }).where((membership) => membership.tenantId.neq(PLATFORM_TENANT_ID));
+      })
+        .where((m) => m.tenantId.neq(PLATFORM_TENANT_ID))
+        .where((m) => m.role.in(filter.role === null ? [...KNOWN_TENANT_ROLES] : [filter.role]));
       const scoped =
-        tenantIds === undefined
-          ? members
-          : members.where((membership) => membership.tenantId.in([...tenantIds]));
+        tenantIds === undefined ? members : members.where((m) => m.tenantId.in([...tenantIds]));
       return scoped
         .groupBy('actorId')
-        .orderBy([(membership) => membership.actorId.asc()])
+        .orderBy([(m) => m.actorId.asc()])
         .limit(limit + 1)
         .aggregate((aggregate) => ({ count: aggregate.count() }));
-    }, failures.infraOnly('findMemberIds')).map((rows) => {
-      const ids = rows.map((row) => toActorId(row.actorId));
-      return { ids: ids.slice(0, limit), isTruncated: ids.length > limit };
-    });
+    }, failures.infraOnly('findMemberIds')).map((rows) => toTruncatedActorIds(rows, limit));
   }
 
   /** @owner-scope actor The websites the person holds one of the roles in: bound to the person's own id. */
@@ -232,9 +232,9 @@ export class PrismaMembershipRepository implements MembershipRepository {
     }
     const rowLimit = actorIds.length * MAX_TENANTS_PER_ACTOR * ROLES.length;
     return fromThrowableAsync(async () => {
-      const memberships = db.orm.public.Membership.where((m) => m.actorId.in([...actorIds])).where(
-        (m) => m.tenantId.neq(PLATFORM_TENANT_ID),
-      );
+      const memberships = db.orm.public.Membership.where((m) => m.actorId.in([...actorIds]))
+        .where((m) => m.tenantId.neq(PLATFORM_TENANT_ID))
+        .where((m) => m.role.in([...KNOWN_TENANT_ROLES]));
       const scoped =
         tenantIds === undefined
           ? memberships
@@ -264,6 +264,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
           async () =>
             db.orm.public.Membership.where({ tenantId })
               .where((m) => m.actorId.in([...ids]))
+              .where((m) => m.role.in([...KNOWN_TENANT_ROLES]))
               .select('actorId', 'role')
               .orderBy([(m) => m.actorId.asc(), (m) => m.role.asc()])
               .limit(ids.length * MAX_MEMBERSHIP_ROWS)
@@ -302,16 +303,13 @@ export class PrismaMembershipRepository implements MembershipRepository {
       return okAsync([]);
     }
     return fromThrowableAsync(async () => {
-      const base = db.orm.public.Membership.where((membership) =>
-        membership.actorId.in([...actorIds]),
-      ).where((membership) => membership.tenantId.neq(PLATFORM_TENANT_ID));
-      const scoped =
-        tenantIds === null
-          ? base
-          : base.where((membership) => membership.tenantId.in([...tenantIds]));
+      const base = db.orm.public.Membership.where((m) => m.actorId.in([...actorIds]))
+        .where((m) => m.tenantId.neq(PLATFORM_TENANT_ID))
+        .where((m) => m.role.in([...KNOWN_TENANT_ROLES]));
+      const scoped = tenantIds === null ? base : base.where((m) => m.tenantId.in([...tenantIds]));
       return scoped
         .groupBy('actorId')
-        .orderBy([(membership) => membership.actorId.asc()])
+        .orderBy([(m) => m.actorId.asc()])
         .limit(actorIds.length)
         .aggregate((aggregate) => ({ count: aggregate.count() }));
     }, failures.infraOnly('findMembersAmong')).map((rows) =>

@@ -77,4 +77,19 @@ describe('the authentication e-mails', () => {
     expect(renderAuthEmail({ ...base, locale: 'en' }).text).not.toMatch(/^Hello/u);
     expect(renderAuthEmail({ ...base, locale: 'en', name: '  ' }).text).not.toMatch(/^Hello/u);
   });
+
+  it('falls back cleanly when invitation inviter or website names are blank', () => {
+    const mail = renderAuthEmail({
+      kind: 'invitation',
+      locale: 'en',
+      appName: 'Civo',
+      url: URL,
+      inviterName: '   ',
+      websiteName: '   ',
+    });
+
+    expect(mail.text).toContain('Civo');
+    expect(mail.text).not.toMatch(/Invited by:\s*\./u);
+    expect(mail.html).not.toMatch(/Invited by:\s*\./u);
+  });
 });

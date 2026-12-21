@@ -17,6 +17,7 @@ import type { InvitationId, TenantId } from '../../domain/models/ids';
 import type { Invitation, InvitationRole } from '../../domain/models/invitation';
 import type {
   InvitationAcceptance,
+  InvitationCreationOutcome,
   InvitationRepository,
   NewInvitation,
 } from '../../domain/ports/invitation.repository';
@@ -46,11 +47,24 @@ export class PrismaInvitationRepository implements InvitationRepository {
   createPending(
     invitation: NewInvitation,
     now: Date,
-  ): AppResultAsync<Invitation | null, InfrastructureAppError> {
+  ): AppResultAsync<InvitationCreationOutcome, InfrastructureAppError> {
     return fromThrowableAsync(
       () => insertPendingInvitation(invitation, now),
       failures.infraOnly('createPending'),
-    ).map((record) => (record === null ? null : toInvitation(record)));
+    ).andThen((outcome) => {
+      if (outcome.kind !== 'created') {
+        return ok(outcome);
+      }
+      const mapped = toInvitation(outcome.record);
+      if (mapped === null) {
+        return err(
+          failures.infraOnly('createPending')(
+            new Error('A created invitation could not be mapped.'),
+          ),
+        );
+      }
+      return ok({ kind: 'created' as const, invitation: mapped });
+    });
   }
 
   /** @owner-scope capability The hash of a single-use secret that only the invited person has; the invitation names the tenant. */
@@ -106,17 +120,18 @@ export class PrismaInvitationRepository implements InvitationRepository {
           .offset(offsetOf(page))
           .all(),
       ]);
+      return { total: counted.total, rows };
+    }, failures.infraOnly('listOpen')).andThen(({ total, rows }) => {
       const items = rows.map(toInvitation).filter(isDefined);
-      return { items, total: counted.total, isMapped: items.length === rows.length };
-    }, failures.infraOnly('listOpen')).andThen(({ items, total, isMapped }) =>
-      isMapped
-        ? ok(toPage(items, total, page))
-        : err(
-            failures.infraOnly('listOpen')(
-              new Error('An invitation matched the query but could not be mapped.'),
-            ),
+      if (items.length !== rows.length) {
+        return err(
+          failures.infraOnly('listOpen')(
+            new Error('An invitation matched the query but could not be mapped.'),
           ),
-    );
+        );
+      }
+      return ok(toPage(items, total, page));
+    });
   }
 
   revoke(id: InvitationId, tenantId: TenantId): AppResultAsync<boolean, InfrastructureAppError> {

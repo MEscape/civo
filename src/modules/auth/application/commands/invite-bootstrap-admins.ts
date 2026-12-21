@@ -1,4 +1,4 @@
-import type { ConflictAppError, InfrastructureAppError } from '@lib/errors';
+import type { ConflictAppError, InfrastructureAppError, ValidationAppError } from '@lib/errors';
 import { ResultAsync, errAsync, okAsync } from '@lib/result';
 import type { AppResult, AppResultAsync } from '@lib/result';
 import { unique } from '@lib/utils';
@@ -30,7 +30,7 @@ interface BootstrapOutcome {
 }
 
 type InviteOutcome = 'invited' | 'skipped';
-type InviteOneError = InfrastructureAppError | ConflictAppError;
+type InviteOneError = InfrastructureAppError | ConflictAppError | ValidationAppError;
 
 const NO_OUTCOME: BootstrapOutcome = { invited: 0, skipped: 0, failed: 0 };
 
@@ -66,9 +66,7 @@ function tally(
 export class InviteBootstrapAdmins {
   constructor(private readonly deps: BootstrapDependencies) {}
 
-  execute(
-    input: InviteBootstrapAdminsInput,
-  ): AppResultAsync<BootstrapOutcome, InfrastructureAppError> {
+  execute(input: InviteBootstrapAdminsInput): AppResultAsync<BootstrapOutcome, never> {
     const addresses = unique(input.emails.map(normalizeEmail)).filter((email) => email !== '');
     // One address at a time: the number is tiny and the mail relay should not be hit in parallel.
     return ResultAsync.fromSafePromise(

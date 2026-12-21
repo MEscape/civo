@@ -263,6 +263,25 @@ describe('invitation scope and platform administration', () => {
     expect(result._unsafeUnwrapErr().code).toBe('auth.mail_delivery_failed');
     expect(current.audit).not.toContain('invitation.created');
   });
+
+  it('refuses storing or mailing an offer if the website is deleted after preflight', async () => {
+    const current = world();
+    const originalFindName = current.deps.tenants.findName;
+    current.deps.tenants.findName = (tenantId) =>
+      originalFindName(tenantId).map((name) => {
+        current.websites.delete(tenantId);
+        return name;
+      });
+    const result = await new InviteUser(current.deps).execute({
+      email: 'new@example.org',
+      scope: { kind: 'website', role: 'viewer' },
+      locale: 'en',
+    });
+    expect(result._unsafeUnwrapErr().kind).toBe('validation');
+    expect(current.invitations.size).toBe(0);
+    expect(current.sent).toEqual([]);
+    expect(current.audit).not.toContain('invitation.created');
+  });
 });
 
 describe('acceptance failure and retry guarantees', () => {

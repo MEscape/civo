@@ -127,11 +127,12 @@ export class BetterAuthCurrentActorProvider implements CurrentActorProvider {
     return this.deps.memberships.findFirstTenant(actorId).andThen((tenantId) =>
       tenantId === null
         ? okAsync({ id: actorId, tenantId: UNASSIGNED_TENANT_ID, roles: [] })
-        : this.tenantRolesOf(actorId, tenantId).map((roles) => ({
-            id: actorId,
-            tenantId,
-            roles,
-          })),
+        : this.tenantRolesOf(actorId, tenantId).map((roles) =>
+            // If the membership vanished between reads, never return a website tenant with empty roles.
+            roles.length === 0
+              ? { id: actorId, tenantId: UNASSIGNED_TENANT_ID, roles: [] }
+              : { id: actorId, tenantId, roles },
+          ),
     );
   }
 

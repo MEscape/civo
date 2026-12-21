@@ -4,7 +4,7 @@ import { offsetOf, toPage } from '@lib/pagination';
 import type { Page } from '@lib/pagination';
 import { errAsync, fromThrowableAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
-import { unique } from '@lib/utils';
+import { trimToNull, unique } from '@lib/utils';
 
 import { directoryFailed } from '../../domain/errors/auth-errors';
 import { normalizeEmail } from '../../domain/models/credentials';
@@ -73,6 +73,7 @@ export class PgUserDirectory implements UserDirectory {
     if (query.ids !== null && query.ids.length === 0) {
       return okAsync(toPage<DirectoryUser>([], 0, query.page));
     }
+    const text = query.text === null ? null : trimToNull(query.text);
     const direction = query.sort.direction === 'desc' ? 'DESC' : 'ASC';
     const order = `${SORT_COLUMNS[query.sort.field]} ${direction}, "id" ASC`;
 
@@ -82,7 +83,7 @@ export class PgUserDirectory implements UserDirectory {
            SELECT "id", "email", "name", "image", "emailVerified", "createdAt"
              FROM "user"
             WHERE ($1::text[] IS NULL OR "id" = ANY($1::text[]))
-              AND ($2::text IS NULL OR "name" ILIKE $2 OR "email" ILIKE $2)
+              AND ($2::text IS NULL OR "name" ILIKE $2 ESCAPE '\\' OR "email" ILIKE $2 ESCAPE '\\')
          )
          SELECT page.*, totals."total"
            FROM (SELECT COUNT(*) AS "total" FROM matching) totals
@@ -92,7 +93,7 @@ export class PgUserDirectory implements UserDirectory {
           ORDER BY ${order}`,
         [
           query.ids === null ? null : [...query.ids],
-          query.text === null ? null : likePattern(query.text),
+          text === null ? null : likePattern(text),
           query.page.pageSize,
           offsetOf(query.page),
         ],
@@ -104,12 +105,16 @@ export class PgUserDirectory implements UserDirectory {
   }
 
   findByEmail(email: string): AppResultAsync<DirectoryUser | null, InfrastructureAppError> {
+    const normalized = normalizeEmail(email);
+    if (normalized === '') {
+      return okAsync(null);
+    }
     return fromThrowableAsync(
       async () =>
         this.getPool().query<UserRecord>(
           `SELECT "id", "email", "name", "image", "emailVerified", "createdAt"
              FROM "user" WHERE lower("email") = lower($1) LIMIT 2`,
-          [email],
+          [normalized],
         ),
       mapDirectoryFailure,
     ).andThen(({ rows }) => {
@@ -135,7 +140,7 @@ export class PgUserDirectory implements UserDirectory {
         this.getPool().query<UserRecord>(
           `SELECT "id", "email", "name", "image", "emailVerified", "createdAt"
              FROM "user"
-            WHERE lower("email") = ANY($1::text[])
+            WHERE lower("email") = ANY(SELECT lower(entry) FROM unnest($1::text[]) AS entry)
             ORDER BY "id" ASC`,
           [normalized],
         ),

@@ -38,7 +38,10 @@ function world() {
   };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('StoredProfileImages', () => {
   it('stores exact validated bytes and deletes only the owner image', async () => {
@@ -75,15 +78,66 @@ describe('StoredProfileImages', () => {
     expect((await store.head(nonUuidLocation))._unsafeUnwrap()).not.toBeNull();
   });
 
-  it('returns a stable failure when transport rejects or is unavailable', async () => {
+  it('returns a stable failure and logs structured error metadata when transport rejects or is unavailable', async () => {
     const { images } = world();
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
     vi.stubGlobal('fetch', async () => new Response(null, { status: 503 }));
     expect((await images.upload(actorId, image))._unsafeUnwrapErr().code).toBe(
       'auth.provider_failed',
     );
+
     vi.stubGlobal('fetch', () => Promise.reject(new Error('private service details')));
     expect((await images.upload(actorId, image))._unsafeUnwrapErr().message).not.toContain(
       'private',
     );
+
+    const entries = errorSpy.mock.calls.map(([line]) => JSON.parse(String(line)));
+    expect(entries).toEqual([
+      expect.objectContaining({
+        message: 'auth.profile_image_upload_rejected',
+        context: expect.objectContaining({ module: 'auth.profile-images', status: 503 }),
+        error: { name: 'infrastructure', message: 'auth.provider_failed' },
+      }),
+      expect.objectContaining({
+        message: 'auth.profile_image_upload_failed',
+        context: expect.objectContaining({ module: 'auth.profile-images' }),
+        error: { name: 'infrastructure', message: 'auth.provider_failed' },
+      }),
+    ]);
+  });
+
+  it('fails closed with a typed error when store resolution throws synchronously', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const broken = new StoredProfileImages({
+      getStore: () => {
+        throw new Error('storage misconfigured');
+      },
+      newId: () => imageId,
+    });
+
+    expect((await broken.upload(actorId, image))._unsafeUnwrapErr().code).toBe(
+      'auth.provider_failed',
+    );
+    expect(
+      (
+        await broken.remove(actorId, `https://files.example/profiles/${actorId}/${imageId}`)
+      )._unsafeUnwrapErr().code,
+    ).toBe('auth.provider_failed');
+  });
+
+  it('logs a stable failure when public URL resolution returns null', async () => {
+    const { store, images } = world();
+    store.publicUrl = () => null;
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect((await images.upload(actorId, image))._unsafeUnwrapErr().code).toBe(
+      'auth.provider_failed',
+    );
+    expect(JSON.parse(String(errorSpy.mock.calls[0]?.[0]))).toMatchObject({
+      message: 'auth.profile_image_upload_failed',
+      error: { name: 'infrastructure', message: 'auth.provider_failed' },
+    });
   });
 });

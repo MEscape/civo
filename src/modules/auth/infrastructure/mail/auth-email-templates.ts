@@ -1,6 +1,6 @@
 import { renderEmail } from '@lib/mail';
 import type { RenderedEmail } from '@lib/mail';
-import { MS_PER_DAY, SECONDS_PER_MINUTE, isDefined } from '@lib/utils';
+import { MS_PER_DAY, SECONDS_PER_MINUTE, trimToNull } from '@lib/utils';
 
 import { AUTH_LINK_LIFETIME_SECONDS } from '../../domain/models/credentials';
 import { INVITATION_LIFETIME_MS } from '../../domain/models/invitation';
@@ -137,8 +137,10 @@ function withInvitationContext(
   }: Pick<Parameters<typeof renderAuthEmail>[0], 'inviterName' | 'websiteName'>,
 ): string {
   const labels = INVITATION_CONTEXT[locale];
-  const scope = isDefined(websiteName) ? `${labels.website}: ${websiteName}` : labels.platform;
-  return `${labels.inviter}: ${inviterName ?? labels.system}. ${scope}. ${intro}`;
+  const website = trimToNull(websiteName);
+  const inviter = trimToNull(inviterName);
+  const scope = website !== null ? `${labels.website}: ${website}` : labels.platform;
+  return `${labels.inviter}: ${inviter ?? labels.system}. ${scope}. ${intro}`;
 }
 
 export function renderAuthEmail(input: {

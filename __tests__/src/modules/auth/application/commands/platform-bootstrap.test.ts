@@ -53,7 +53,7 @@ function world(
             entry.expiresAt > now,
         )
       ) {
-        return okAsync(null);
+        return okAsync({ kind: 'pending' });
       }
       counter += 1;
       const invitation: Stored = {
@@ -68,7 +68,7 @@ function world(
         tokenHash: draft.tokenHash,
       };
       stored.set(invitation.id, invitation);
-      return okAsync(invitation);
+      return okAsync({ kind: 'created', invitation });
     },
     findByTokenHash: (hash) =>
       okAsync([...stored.values()].find((entry) => entry.tokenHash === hash) ?? null),
