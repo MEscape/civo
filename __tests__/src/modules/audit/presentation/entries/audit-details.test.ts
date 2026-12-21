@@ -162,4 +162,25 @@ describe('the vocabulary of role and booking details', () => {
       expect.objectContaining({ field: 'memberId', kind: 'subject', subject: 'member' }),
     ]);
   });
+
+  it('translates every booking team-member change part including coverage', () => {
+    const facts = factsOf(
+      { parts: ['setup', 'hours', 'absences', 'qualifications', 'coverage'] },
+      {},
+    );
+
+    expect(facts).toEqual([
+      expect.objectContaining({
+        field: 'parts',
+        kind: 'list',
+        items: [
+          { text: 'setup', key: 'details.values.section.setup' },
+          { text: 'hours', key: 'details.values.section.hours' },
+          { text: 'absences', key: 'details.values.section.absences' },
+          { text: 'qualifications', key: 'details.values.section.qualifications' },
+          { text: 'coverage', key: 'details.values.section.coverage' },
+        ],
+      }),
+    ]);
+  });
 });

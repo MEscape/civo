@@ -206,4 +206,36 @@ describe('loadAuditAdministration', () => {
       cause: failure,
     });
   });
+
+  it('strips stray website query params in website scope and normalizes uppercase website UUIDs', async () => {
+    const upper = '00000000-0000-4000-8000-0000000000AB';
+    const lower = upper.toLowerCase();
+    let queriedWebsiteId: string | undefined;
+    let memberScope: unknown;
+    const queries: AuditReaders = {
+      ...readers(),
+      getAuditTrail: {
+        execute: (websiteId) => {
+          queriedWebsiteId = websiteId;
+          return okAsync(trailView);
+        },
+      },
+      resolveMemberNames: (_ids, receivedScope) => {
+        memberScope = receivedScope;
+        return okAsync({ names: [{ id: 'actor-1', name: 'Ada' }], isTruncated: true });
+      },
+    };
+
+    const view = await loadAuditAdministration({
+      ...input,
+      scope: { kind: 'website', websiteId: upper },
+      searchParams: { website: '00000000-0000-4000-8000-000000000099' },
+      queries,
+    });
+
+    expect(view.filter.websiteId).toBeNull();
+    expect(queriedWebsiteId).toBe(lower);
+    expect(memberScope).toEqual({ kind: 'website', websiteId: lower });
+    expect(view.trail.isMembersTruncated).toBe(true);
+  });
 });

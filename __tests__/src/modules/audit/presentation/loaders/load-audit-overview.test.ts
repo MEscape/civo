@@ -79,4 +79,22 @@ describe('loadAuditOverview', () => {
     const result = await loadAuditOverview({ websiteId: WEBSITE_ID, locale: 'en', queries });
     expect(result?.names).toBeNull();
   });
+
+  it('normalizes uppercase website UUIDs before querying digest and resolving member names', async () => {
+    const upper = WEBSITE_ID.toUpperCase();
+    const getAuditDigest = vi.fn(() => okAsync(digestView));
+    const resolveMemberNames = vi.fn(() => okAsync({ names: [{ id: 'actor-1', name: 'Ada' }] }));
+    const queries: AuditDigestReader = {
+      getAuditDigest: { execute: getAuditDigest },
+      resolveMemberNames,
+    };
+
+    await loadAuditOverview({ websiteId: upper, locale: 'en', queries });
+
+    expect(getAuditDigest).toHaveBeenCalledWith(WEBSITE_ID);
+    expect(resolveMemberNames).toHaveBeenCalledWith(['actor-1'], {
+      kind: 'website',
+      websiteId: WEBSITE_ID,
+    });
+  });
 });

@@ -107,16 +107,9 @@
         "failedPageCount": "Seiten fehlgeschlagen",
         "divergedPageCount": "Seiten zwischenzeitlich geändert",
         "templateKey": "Vorlage",
-        "retentionDays": "Aufbewahrt (Tage)",
-        "deletedCount": "Einträge gelöscht",
         "by": "Geändert von",
-        "stage": "Schritt",
-        "skipped": "Übersprungen",
-        "created": "Angelegt",
-        "count": "Anzahl",
         "reason": "Grund",
         "permission": "Berechtigung",
-        "action": "Aktion",
         "mapId": "Karte",
         "roles": "Rollen",
         "previousRoles": "Bisherige Rollen",
@@ -144,11 +137,6 @@
         "by": {
           "customer": "Die buchende Person",
           "staff": "Mitarbeitende"
-        },
-        "stage": {
-          "hold": "Reservieren",
-          "confirm": "Bestätigen",
-          "reschedule": "Verschieben"
         },
         "reason": {
           "tenantMismatch": "Andere Organisation",
@@ -188,7 +176,8 @@
           "local": "Einstellungen dieses Standorts",
           "setup": "Einrichtung",
           "absences": "Abwesenheiten",
-          "qualifications": "Qualifikationen"
+          "qualifications": "Qualifikationen",
+          "coverage": "Einsatz an anderen Standorten"
         },
         "entityKind": {
           "publicBody": "Öffentliche Stelle",

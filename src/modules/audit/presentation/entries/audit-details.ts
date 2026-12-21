@@ -40,16 +40,9 @@ const DETAIL_FIELD_KEYS = {
   failedPageCount: 'details.fields.failedPageCount',
   divergedPageCount: 'details.fields.divergedPageCount',
   templateKey: 'details.fields.templateKey',
-  retentionDays: 'details.fields.retentionDays',
-  deletedCount: 'details.fields.deletedCount',
   by: 'details.fields.by',
-  stage: 'details.fields.stage',
-  skipped: 'details.fields.skipped',
-  created: 'details.fields.created',
-  count: 'details.fields.count',
   reason: 'details.fields.reason',
   permission: 'details.fields.permission',
-  action: 'details.fields.action',
   roles: 'details.fields.roles',
   previousRoles: 'details.fields.previousRoles',
   removedRoles: 'details.fields.removedRoles',
@@ -97,6 +90,7 @@ const SECTION_WORDS = {
   setup: 'details.values.section.setup',
   absences: 'details.values.section.absences',
   qualifications: 'details.values.section.qualifications',
+  coverage: 'details.values.section.coverage',
 } as const satisfies Readonly<Record<string, ListWordKey>>;
 
 const ROLE_VALUE_WORDS: Readonly<Record<string, ValueWord>> = Object.fromEntries(
@@ -112,11 +106,6 @@ const DETAIL_VALUE_KEYS: Readonly<Record<string, Readonly<Record<string, ValueWo
   by: {
     customer: { key: 'details.values.by.customer', tone: null },
     staff: { key: 'details.values.by.staff', tone: null },
-  },
-  stage: {
-    hold: { key: 'details.values.stage.hold', tone: null },
-    confirm: { key: 'details.values.stage.confirm', tone: null },
-    reschedule: { key: 'details.values.stage.reschedule', tone: null },
   },
   reason: {
     tenant_mismatch: { key: 'details.values.reason.tenantMismatch', tone: 'danger' },
@@ -204,7 +193,6 @@ const CODE_FIELDS: ReadonlySet<string> = new Set([
   'assetId',
   'errorCode',
   'permission',
-  'action',
   'templateKey',
 ]);
 

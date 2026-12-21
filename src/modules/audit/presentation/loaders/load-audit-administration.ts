@@ -1,12 +1,13 @@
 import type { Locale } from '@i18n';
 
 import { orNotFound } from '@lib/errors/or-not-found';
-import { unique } from '@lib/utils';
+import { normalizeUuid, unique } from '@lib/utils';
 
 import { subjectIdsOf } from '../../application/contracts/audit-views';
 import { parseAuditParams } from '../schemas/audit-filter-schema';
 
 import { loadAuditEventLabels } from './load-audit-event-labels';
+import { resolveMemberNameMap } from './resolve-member-names';
 
 import type {
   AuditAcrossWebsitesView,
@@ -54,18 +55,6 @@ interface AuditAdministrationView {
   readonly websiteAuditHref?: ((websiteId: string) => string) | undefined;
 }
 
-async function resolveMemberLabels(
-  queries: AuditReaders,
-  actorIds: readonly string[],
-  memberScope: MemberNamesScope,
-) {
-  if (actorIds.length === 0 || !queries.resolveMemberNames) {
-    return null;
-  }
-  const outcome = await queries.resolveMemberNames(actorIds, memberScope);
-  return outcome.isOk() ? outcome.value : null;
-}
-
 function globalMemberScopeOf(
   filter: AuditFilter,
   trail: AuditAcrossWebsitesView,
@@ -97,12 +86,38 @@ async function loadScopedTrail({
   readonly websites?: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined;
 }> {
   if (scope.kind === 'website') {
-    const trail = await orNotFound(queries.getAuditTrail.execute(scope.websiteId, filter, page));
-    return { trail, memberScope: { kind: 'website', websiteId: scope.websiteId } };
+    const canonicalWebsiteId = normalizeUuid(scope.websiteId) ?? scope.websiteId;
+    const trail = await orNotFound(queries.getAuditTrail.execute(canonicalWebsiteId, filter, page));
+    return { trail, memberScope: { kind: 'website', websiteId: canonicalWebsiteId } };
   }
 
   const trail = await orNotFound(queries.getAuditTrailAcrossWebsites.execute(filter, page));
   return { trail, memberScope: globalMemberScopeOf(filter, trail), websites: trail.websites };
+}
+
+/**
+ * Prioritize visible page actors and the applied member filter ahead of dropdown members so
+ * capping never turns visible entries or an active filtered member into "Former member".
+ */
+function prioritizedActorIds({
+  trail,
+  subjectIds,
+  filter,
+}: {
+  readonly trail: AuditTrailView;
+  readonly subjectIds: AuditSubjectIds;
+  readonly filter: AuditFilter;
+}): readonly string[] {
+  const entryActors = trail.entries.items.flatMap((entry) =>
+    entry.actorId === null ? [] : [entry.actorId],
+  );
+  const filteredMember = filter.actor?.kind === 'member' ? [filter.actor.id] : [];
+  return unique([
+    ...entryActors,
+    ...filteredMember,
+    ...(subjectIds.get('member') ?? []),
+    ...trail.memberIds,
+  ]);
 }
 
 /**
@@ -118,41 +133,25 @@ export async function loadAuditAdministration({
   queries,
   resolveSubjects,
 }: LoadAuditAdministrationInput): Promise<AuditAdministrationView> {
-  const { filter, page } = parseAuditParams(searchParams);
+  const { filter, page } = parseAuditParams(searchParams, {
+    allowWebsiteFilter: scope.kind === 'global',
+  });
   const { trail, memberScope, websites } = await loadScopedTrail({ queries, scope, filter, page });
 
   const shown = trail.entries.items;
-  const entryActors = shown.flatMap((entry) =>
-    entry.actorId !== null && entry.actorId.length > 0 ? [entry.actorId] : [],
-  );
   const subjectIds = subjectIdsOf(shown);
-  const filteredMember = filter.actor?.kind === 'member' ? [filter.actor.id] : [];
-
-  // Prioritize visible page actors and the applied member filter ahead of dropdown members so
-  // capping never turns visible entries or an active filtered member into "Former member".
-  const allActorIds = unique([
-    ...entryActors,
-    ...filteredMember,
-    ...(subjectIds.get('member') ?? []),
-    ...trail.memberIds,
-  ]);
+  const allActorIds = prioritizedActorIds({ trail, subjectIds, filter });
+  const labelSources = [
+    ...shown,
+    ...trail.types,
+    ...(filter.type === null ? [] : [{ type: filter.type }]),
+  ];
 
   const [resolvedNames, eventLabels, subjects] = await Promise.all([
-    resolveMemberLabels(queries, allActorIds, memberScope),
-    loadEventLabels(locale, [
-      ...shown,
-      ...trail.types,
-      ...(filter.type === null ? [] : [{ type: filter.type }]),
-    ]),
-    resolveSubjects === undefined
-      ? Promise.resolve<AuditSubjects>({})
-      : resolveSubjects(subjectIds),
+    resolveMemberNameMap(queries.resolveMemberNames, allActorIds, memberScope),
+    loadEventLabels(locale, labelSources),
+    resolveSubjects ? resolveSubjects(subjectIds) : Promise.resolve<AuditSubjects>({}),
   ]);
-
-  const names =
-    resolvedNames === null
-      ? null
-      : Object.fromEntries(resolvedNames.names.map((member) => [member.id, member.name]));
 
   const annotatedTrail =
     resolvedNames?.isTruncated === true && !trail.isMembersTruncated
@@ -163,7 +162,7 @@ export async function loadAuditAdministration({
     filter,
     trail: annotatedTrail,
     eventLabels,
-    names,
+    names: resolvedNames?.names ?? null,
     subjects,
     websites,
     websiteAuditHref: scope.kind === 'global' ? scope.websiteAuditHref : undefined,

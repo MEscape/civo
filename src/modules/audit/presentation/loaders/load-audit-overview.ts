@@ -1,9 +1,10 @@
 import type { Locale } from '@i18n';
 
 import { orNull } from '@lib/errors/or-null';
-import { unique } from '@lib/utils';
+import { normalizeUuid, unique } from '@lib/utils';
 
 import { loadAuditEventLabels } from './load-audit-event-labels';
+import { resolveMemberNameMap } from './resolve-member-names';
 
 import type { AuditDigestReader, AuditDigestView } from '../../application/contracts/audit-views';
 
@@ -29,7 +30,8 @@ export async function loadAuditOverview({
   locale,
   queries,
 }: LoadAuditOverviewInput): Promise<AuditOverviewModel | null> {
-  const digest = await orNull(queries.getAuditDigest.execute(websiteId));
+  const canonicalWebsiteId = normalizeUuid(websiteId) ?? websiteId;
+  const digest = await orNull(queries.getAuditDigest.execute(canonicalWebsiteId));
   if (digest === null) {
     return null;
   }
@@ -38,15 +40,13 @@ export async function loadAuditOverview({
     digest.recent.flatMap((entry) => (entry.actorId === null ? [] : [entry.actorId])),
   );
 
-  const [names, eventLabels] = await Promise.all([
-    actorIds.length > 0 && queries.resolveMemberNames !== undefined
-      ? queries.resolveMemberNames(actorIds, { kind: 'website', websiteId }).match(
-          (found) => Object.fromEntries(found.names.map((member) => [member.id, member.name])),
-          () => null,
-        )
-      : Promise.resolve<Readonly<Record<string, string>> | null>(null),
+  const [resolvedNames, eventLabels] = await Promise.all([
+    resolveMemberNameMap(queries.resolveMemberNames, actorIds, {
+      kind: 'website',
+      websiteId: canonicalWebsiteId,
+    }),
     loadAuditEventLabels(locale, digest.recent),
   ]);
 
-  return { digest, eventLabels, names };
+  return { digest, eventLabels, names: resolvedNames?.names ?? null };
 }

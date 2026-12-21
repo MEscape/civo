@@ -107,16 +107,9 @@
         "failedPageCount": "Pages failed",
         "divergedPageCount": "Pages changed meanwhile",
         "templateKey": "Template",
-        "retentionDays": "Kept for (days)",
-        "deletedCount": "Entries deleted",
         "by": "Changed by",
-        "stage": "Step",
-        "skipped": "Skipped",
-        "created": "Created",
-        "count": "Count",
         "reason": "Reason",
         "permission": "Permission",
-        "action": "Action",
         "mapId": "Map",
         "roles": "Roles",
         "previousRoles": "Previous roles",
@@ -144,11 +137,6 @@
         "by": {
           "customer": "The person who booked",
           "staff": "Staff"
-        },
-        "stage": {
-          "hold": "Reserving",
-          "confirm": "Confirming",
-          "reschedule": "Rescheduling"
         },
         "reason": {
           "tenantMismatch": "Other organisation",
@@ -188,7 +176,8 @@
           "local": "Settings of this location",
           "setup": "Set-up",
           "absences": "Absences",
-          "qualifications": "Qualifications"
+          "qualifications": "Qualifications",
+          "coverage": "Work at other locations"
         },
         "entityKind": {
           "publicBody": "Public body",

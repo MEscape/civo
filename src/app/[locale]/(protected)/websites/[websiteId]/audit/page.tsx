@@ -6,7 +6,6 @@ import { AuditAdministration } from '@modules/audit';
 import { getAuditQueries } from '@modules/auth';
 import { websiteRoutes } from '@modules/website/client';
 
-import { AdminPage, AdminPageHeader } from '@components/layout/admin-page';
 import { AuditPageSkeleton } from '@components/skeletons/audit-page-skeleton';
 
 import { requireLocale } from '@i18n';
@@ -32,27 +31,18 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 
 async function AuditContent({ params, searchParams }: RouteProps) {
   const { locale: rawLocale, websiteId } = await params;
-  const locale = requireLocale(rawLocale);
-  const [t, access, query] = await Promise.all([
-    getTranslations({ locale, namespace: 'audit' }),
-    requireWebsiteAccess(websiteId),
-    searchParams,
-  ]);
-
+  const [access, query] = await Promise.all([requireWebsiteAccess(websiteId), searchParams]);
   const canonicalWebsiteId = normalizeUuid(websiteId) ?? websiteId;
 
   return (
-    <AdminPage>
-      <AdminPageHeader title={t('page.title')} description={t('page.description')} />
-      <AuditAdministration
-        locale={locale}
-        pathname={websiteRoutes.audit(canonicalWebsiteId)}
-        scope={{ kind: 'website', websiteId: canonicalWebsiteId }}
-        searchParams={query}
-        queries={getAuditQueries()}
-        resolveSubjects={auditSubjectResolver(canonicalWebsiteId, access)}
-      />
-    </AdminPage>
+    <AuditAdministration
+      locale={requireLocale(rawLocale)}
+      pathname={websiteRoutes.audit(canonicalWebsiteId)}
+      scope={{ kind: 'website', websiteId: canonicalWebsiteId }}
+      searchParams={query}
+      queries={getAuditQueries()}
+      resolveSubjects={auditSubjectResolver(canonicalWebsiteId, access)}
+    />
   );
 }
 
