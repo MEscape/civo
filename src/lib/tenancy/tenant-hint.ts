@@ -1,4 +1,4 @@
-import { isUuid } from '@lib/utils';
+import { isUuid, normalizeUuid } from '@lib/utils';
 
 // Kept local intentionally to match `privacy/route-sensitivity.ts` under `architecture/layer-imports`.
 const LOCALE_SEGMENTS: ReadonlySet<string> = new Set(['de', 'en']);
@@ -46,8 +46,8 @@ export function tenantHintFromPathname(pathname: string): string | null {
   if (section === undefined || !TENANT_SECTIONS.has(section)) {
     return null;
   }
-  if (candidate === undefined || !isWebsiteId(candidate)) {
+  if (candidate === undefined) {
     return null;
   }
-  return candidate;
+  return normalizeUuid(candidate);
 }
