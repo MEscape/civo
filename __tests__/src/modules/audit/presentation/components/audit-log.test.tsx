@@ -48,7 +48,11 @@ vi.mock('@modules/audit/presentation/components/audit-entry-list', () => ({
 }));
 
 vi.mock('@modules/audit/presentation/components/audit-filters', () => ({
-  AuditFilters: () => <div data-testid="audit-filters">filters</div>,
+  AuditFilters: ({ members }: { members: ReadonlyArray<{ id: string; name: string }> }) => (
+    <div data-testid="audit-filters" data-members={JSON.stringify(members)}>
+      filters
+    </div>
+  ),
 }));
 
 const mockEntry: AuditEntryView = {
@@ -149,6 +153,28 @@ describe('AuditLog filter state', () => {
     expect(await renderList({ ...EMPTY_AUDIT_FILTER, websiteId: 'site-1' })).toHaveAttribute(
       'data-filtered',
       'true',
+    );
+  });
+
+  it('includes a resolved active member filter in filter options even when omitted from trail.memberIds', async () => {
+    render(
+      await AuditLog({
+        locale: 'en',
+        pathname: '/audit',
+        filter: { ...EMPTY_AUDIT_FILTER, actor: { kind: 'member', id: 'user-filtered' } },
+        trail: mockTrail,
+        eventLabels: {},
+        names: { 'user-1': 'Anna', 'user-filtered': 'Bruno' },
+        subjects: {},
+      }),
+    );
+
+    expect(screen.getByTestId('audit-filters')).toHaveAttribute(
+      'data-members',
+      JSON.stringify([
+        { id: 'user-1', name: 'Anna' },
+        { id: 'user-filtered', name: 'Bruno' },
+      ]),
     );
   });
 });

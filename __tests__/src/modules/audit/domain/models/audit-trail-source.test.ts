@@ -87,9 +87,15 @@ describe('a module event in the trail', () => {
       SOURCE,
       AT,
     );
+    const blank = toAuditEntry(
+      event({ type: 'thing.changed', tenantId: SITE_1, actorId: 'actor-1', errorCode: '   ' }),
+      SOURCE,
+      AT,
+    );
 
     expect(failed?.severity).toBe('warn');
     expect(passed?.severity).toBe('info');
+    expect(blank?.severity).toBe('info');
   });
 
   it('is not kept when the policy leaves it in the logs', () => {

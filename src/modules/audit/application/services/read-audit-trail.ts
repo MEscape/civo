@@ -4,7 +4,11 @@ import { Result, ResultAsync, err, ok } from '@lib/result';
 import type { AppResult, AppResultAsync } from '@lib/result';
 
 import { AUDIT_VALIDATION_CODES, auditFieldInvalid } from '../../domain/errors/audit-errors';
-import { sinceOf } from '../../domain/models/audit-filter';
+import {
+  AUDIT_EVENT_TYPE_MAX_LENGTH,
+  AUDIT_EVENT_TYPE_PATTERN,
+  sinceOf,
+} from '../../domain/models/audit-filter';
 import { parseActorId } from '../../domain/models/ids';
 import { AUDIT_PAGE_LIMITS, MAX_AUDIT_MEMBERS, MAX_AUDIT_TYPES } from '../audit-limits';
 import { toAuditEntryView } from '../audit-view-mappers';
@@ -15,8 +19,6 @@ import type { AuditScope } from '../../domain/models/audit-scope';
 import type { AuditFacetCriteria } from '../../domain/ports/audit-trail.repository';
 import type { AuditDependencies } from '../audit-dependencies';
 import type { AuditPageOptions, AuditTrailView } from '../contracts/audit-views';
-
-const MAX_EVENT_TYPE_LENGTH = 128;
 
 /** A member's id comes from the address, so it is checked like any other id. */
 function actorOf(
@@ -32,7 +34,7 @@ function validateEventType(type: string | null): AppResult<string | null, Valida
   if (type === null) {
     return ok(null);
   }
-  return type.length > 0 && type.length <= MAX_EVENT_TYPE_LENGTH
+  return type.length <= AUDIT_EVENT_TYPE_MAX_LENGTH && AUDIT_EVENT_TYPE_PATTERN.test(type)
     ? ok(type)
     : err(auditFieldInvalid('type', AUDIT_VALIDATION_CODES.idInvalid));
 }

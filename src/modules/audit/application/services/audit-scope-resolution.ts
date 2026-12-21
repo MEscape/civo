@@ -1,12 +1,9 @@
-import { errAsync, okAsync } from '@lib/result';
-import type { AppResultAsync } from '@lib/result';
+import type { ForbiddenAppError } from '@lib/errors';
+import { err, ok } from '@lib/result';
+import type { AppResult, AppResultAsync } from '@lib/result';
 
 import { auditAccessDenied } from '../../domain/errors/audit-errors';
-import {
-  PLATFORM_AUDIT_SCOPE,
-  websiteAuditScope,
-  websitesAuditScope,
-} from '../../domain/models/audit-scope';
+import { PLATFORM_AUDIT_SCOPE, websitesAuditScope } from '../../domain/models/audit-scope';
 import { parseWebsiteId } from '../../domain/models/ids';
 
 import type { AuditScope } from '../../domain/models/audit-scope';
@@ -28,23 +25,16 @@ export function authorizeWebsiteId(
 }
 
 /**
- * Resolves the scope of a cross-website read from the reader's authorized websites and optional
- * website filter. A named website is authorized on its own (so a truncated allowlist never blocks
- * a website the reader may read, and a forged id is refused like a missing one). Without a named
- * website, platform admins read the platform scope and others read strictly their allowlist; an
- * empty allowlist is refused, never widened.
+ * Resolves the unfiltered cross-website scope from the reader's authorized websites:
+ * platform administrators read the platform scope, others read strictly their allowlist,
+ * and an empty allowlist is refused rather than widened.
  */
-export function resolveAcrossWebsitesScope(
-  deps: Pick<AuditReadDependencies, 'access'>,
-  request: { readonly readable: ReadableWebsites; readonly rawWebsiteId: string | null },
-): AppResultAsync<AuditScope, AuditAccessError> {
-  const { readable, rawWebsiteId } = request;
-  if (rawWebsiteId !== null) {
-    return authorizeWebsiteId(deps, rawWebsiteId).map(websiteAuditScope);
-  }
+export function resolveUnfilteredAcrossWebsitesScope(
+  readable: ReadableWebsites,
+): AppResult<AuditScope, ForbiddenAppError> {
   if (readable.isPlatform) {
-    return okAsync(PLATFORM_AUDIT_SCOPE);
+    return ok(PLATFORM_AUDIT_SCOPE);
   }
   const scope = websitesAuditScope(readable.websites.map((website) => website.id));
-  return scope === null ? errAsync(auditAccessDenied()) : okAsync(scope);
+  return scope === null ? err(auditAccessDenied()) : ok(scope);
 }

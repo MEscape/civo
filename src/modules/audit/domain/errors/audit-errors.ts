@@ -13,9 +13,8 @@ export const AUDIT_VALIDATION_CODES = {
   idInvalid: 'audit.validation.id_invalid',
 } as const;
 
-export type AuditErrorCode = (typeof AUDIT_ERROR_CODES)[keyof typeof AUDIT_ERROR_CODES];
-export type AuditValidationCode =
-  (typeof AUDIT_VALIDATION_CODES)[keyof typeof AUDIT_VALIDATION_CODES];
+type AuditErrorCode = (typeof AUDIT_ERROR_CODES)[keyof typeof AUDIT_ERROR_CODES];
+type AuditValidationCode = (typeof AUDIT_VALIDATION_CODES)[keyof typeof AUDIT_VALIDATION_CODES];
 export type AuditCode = AuditErrorCode | AuditValidationCode;
 
 /** A validation failure on a single field. */

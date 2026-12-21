@@ -1,4 +1,4 @@
-import { normalizeUuid } from '@lib/utils';
+import { isBlank, normalizeUuid } from '@lib/utils';
 
 import { isAuditDetailValue } from './audit-entry';
 import { isValidActorId, toActorId, toWebsiteId } from './ids';
@@ -50,14 +50,13 @@ function actorOf(actorId: unknown, kind: AuditActorKind): AuditActor {
   return kind === 'member' ? { kind: 'system' } : { kind };
 }
 
-/** The module's level, raised to `warn` when the event names an error: the same rule as its log line (`auditLevelOf`). */
+/** The module's level, raised to `warn` when the event carries a non-blank own `errorCode`: identical to `auditLevelOf`. */
 function severityOf<T extends string>(
   levels: Readonly<Record<T, AuditSeverity>>,
   event: EventRecord<T>,
 ): AuditSeverity {
-  return typeof event.errorCode === 'string' && event.errorCode !== ''
-    ? 'warn'
-    : levels[event.type];
+  const errorCode: unknown = Object.hasOwn(event, 'errorCode') ? event.errorCode : undefined;
+  return typeof errorCode === 'string' && !isBlank(errorCode) ? 'warn' : levels[event.type];
 }
 
 /**

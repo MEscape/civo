@@ -53,6 +53,22 @@ describe('loadAuditAdministration', () => {
     });
     expect(view.eventLabels).toEqual({ 'website.created': 'Website created' });
   });
+
+  it('also loads the translated label for an active event filter even when no entries match', async () => {
+    const queries = readers();
+    let askedTypes: readonly string[] = [];
+    const view = await loadAuditAdministration({
+      ...input,
+      searchParams: { event: 'page.deleted' },
+      queries,
+      loadEventLabels: async (_locale, entries) => {
+        askedTypes = entries.map((entry) => entry.type);
+        return { 'page.deleted': 'Page deleted' };
+      },
+    });
+    expect(askedTypes).toContain('page.deleted');
+    expect(view.eventLabels['page.deleted']).toBe('Page deleted');
+  });
   it('loads the selected website, parses pagination, and deduplicates permitted actor lookups', async () => {
     const queries: AuditReaders = {
       ...readers(),

@@ -31,7 +31,7 @@ export type AuditAdministrationScope =
  */
 export type ResolveAuditSubjects = (ids: AuditSubjectIds) => Promise<AuditSubjects>;
 
-export interface LoadAuditAdministrationInput {
+interface LoadAuditAdministrationInput {
   readonly locale: Locale;
   readonly scope: AuditAdministrationScope;
   readonly searchParams: Readonly<Record<string, string | string[] | undefined>>;
@@ -44,7 +44,7 @@ export interface LoadAuditAdministrationInput {
   ) => Promise<Readonly<Record<string, string>>>;
 }
 
-export interface AuditAdministrationView {
+interface AuditAdministrationView {
   readonly filter: AuditFilter;
   readonly trail: AuditTrailView | AuditAcrossWebsitesView;
   readonly eventLabels: Readonly<Record<string, string>>;
@@ -139,7 +139,11 @@ export async function loadAuditAdministration({
 
   const [resolvedNames, eventLabels, subjects] = await Promise.all([
     resolveMemberLabels(queries, allActorIds, memberScope),
-    loadEventLabels(locale, [...shown, ...trail.types]),
+    loadEventLabels(locale, [
+      ...shown,
+      ...trail.types,
+      ...(filter.type === null ? [] : [{ type: filter.type }]),
+    ]),
     resolveSubjects === undefined
       ? Promise.resolve<AuditSubjects>({})
       : resolveSubjects(subjectIds),

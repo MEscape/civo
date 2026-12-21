@@ -6,7 +6,7 @@ import { AuditDigestCard } from './audit-digest-card';
 
 import type { AuditDigestReader } from '../../application/contracts/audit-views';
 
-export interface AuditOverviewProps {
+interface AuditOverviewProps {
   readonly websiteId: string;
   readonly locale: Locale;
   readonly auditHref: string;

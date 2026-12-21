@@ -1,9 +1,13 @@
 import { z } from 'zod';
 
 import { pageParamsSchema } from '@lib/pagination';
-import { normalizeUuid } from '@lib/utils';
 
-import { isValidActorId, isValidWebsiteId } from '../../application/contracts/audit-constraints';
+import {
+  AUDIT_EVENT_TYPE_MAX_LENGTH,
+  AUDIT_EVENT_TYPE_PATTERN,
+  isValidActorId,
+  isValidWebsiteId,
+} from '../../application/contracts/audit-constraints';
 import {
   AUDIT_PERIODS,
   AUDIT_SOURCES,
@@ -12,10 +16,6 @@ import {
 
 import type { AuditFilter, AuditPageOptions } from '../../application/contracts/audit-views';
 
-/** An event type as modules name them: `area.event`, lower case (matches DB `AuditEntry_label_rule`). */
-const EVENT_TYPE_PATTERN = /^[a-z_]+(?:\.[a-z_]+)+$/;
-const EVENT_TYPE_MAX = 128;
-
 const MEMBER_PREFIX = 'member:';
 
 /**
@@ -23,15 +23,20 @@ const MEMBER_PREFIX = 'member:';
  * invalid values and the select's `ANY_FILTER_VALUE` sentinel fall back to
  * `undefined` instead of triggering an error or a 404.
  */
-export const auditParamsSchema = pageParamsSchema.extend({
+const auditParamsSchema = pageParamsSchema.extend({
   website: z
     .string()
     .refine(isValidWebsiteId)
-    .transform((value) => normalizeUuid(value) ?? value)
+    .transform((value) => value.toLowerCase())
     .optional()
     .catch(undefined),
   area: z.enum(AUDIT_SOURCES).optional().catch(undefined),
-  event: z.string().max(EVENT_TYPE_MAX).regex(EVENT_TYPE_PATTERN).optional().catch(undefined),
+  event: z
+    .string()
+    .max(AUDIT_EVENT_TYPE_MAX_LENGTH)
+    .regex(AUDIT_EVENT_TYPE_PATTERN)
+    .optional()
+    .catch(undefined),
   who: z
     .union([
       z.enum(['visitor', 'system']),

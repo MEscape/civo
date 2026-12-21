@@ -18,7 +18,7 @@ import { AuditActivityChart } from './audit-activity-chart.client';
 
 import type { AuditDigestView } from '../../application/contracts/audit-views';
 
-export interface AuditDigestCardProps {
+interface AuditDigestCardProps {
   /** The URL's locale: a page prerenders on its own, so it must not be read from the request. */
   readonly locale: Locale;
   readonly digest: AuditDigestView;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { GetAuditTrail } from '@modules/audit/application/queries/get-audit-trail';
 import { GetAuditTrailAcrossWebsites } from '@modules/audit/application/queries/get-audit-trail-across-websites';
@@ -154,6 +154,7 @@ describe('which websites a trail covers', () => {
 
   it('refuses a malformed website in the filter instead of widening to all of them', async () => {
     const { entries, access, scopes } = store();
+    const listReadable = vi.spyOn(access, 'listReadableWebsites');
 
     const trail = await new GetAuditTrailAcrossWebsites({ entries, access, clock }).execute({
       ...EMPTY_AUDIT_FILTER,
@@ -162,5 +163,6 @@ describe('which websites a trail covers', () => {
 
     expect(trail._unsafeUnwrapErr().kind).toBe('validation');
     expect(scopes).toEqual([]);
+    expect(listReadable).not.toHaveBeenCalled();
   });
 });

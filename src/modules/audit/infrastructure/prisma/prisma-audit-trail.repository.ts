@@ -55,17 +55,19 @@ function actorWhere(actor: AuditActor | null) {
  */
 function knownEntriesInScope(scope: AuditScope) {
   const entries = db.orm.public.AuditEntry;
-  const scoped = (() => {
-    switch (scope.kind) {
-      case 'platform':
-        return entries.where({});
-      case 'website':
-        return entries.where({ websiteId: scope.websiteId });
-      case 'websites':
-        return entries.where((entry) => entry.websiteId.in([...scope.websiteIds]));
-    }
-  })();
-  return scoped.where((entry) => entry.source.in([...AUDIT_SOURCES]));
+  const knownSources = [...AUDIT_SOURCES];
+  switch (scope.kind) {
+    case 'platform':
+      return entries.where({}).where((entry) => entry.source.in(knownSources));
+    case 'website':
+      return entries
+        .where({ websiteId: scope.websiteId })
+        .where((entry) => entry.source.in(knownSources));
+    case 'websites':
+      return entries
+        .where((entry) => entry.websiteId.in([...scope.websiteIds]))
+        .where((entry) => entry.source.in(knownSources));
+  }
 }
 
 /** The entries of the scope that match the criteria. */

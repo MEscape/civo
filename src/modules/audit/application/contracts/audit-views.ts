@@ -100,7 +100,7 @@ export interface AuditTrailView {
  * How far a reader's trail reaches when no website is chosen: `platform` is every website (a
  * platform administrator), `websites` only the ones the reader may read the log of.
  */
-export type AuditReach = 'platform' | 'websites';
+type AuditReach = 'platform' | 'websites';
 
 /** The trail across websites: what a reader may read of it, and the websites they can narrow it to. */
 export interface AuditAcrossWebsitesView extends AuditTrailView {

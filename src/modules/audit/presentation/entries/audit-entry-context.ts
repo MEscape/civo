@@ -1,4 +1,4 @@
-import { addDays } from '@lib/utils/date';
+import { MS_PER_DAY } from '@lib/utils';
 
 import { factsOf, headlineOf } from './audit-details';
 import { SOURCE_MESSAGE_KEYS, actorLabel } from './audit-labels';
@@ -40,13 +40,33 @@ export interface EntryDescription {
   readonly when: string;
 }
 
+const HALF_DAY_MS = MS_PER_DAY / 2;
+const YESTERDAY_SEARCH_OFFSETS_MS = [HALF_DAY_MS, MS_PER_DAY, MS_PER_DAY + HALF_DAY_MS] as const;
+
+/**
+ * Finds the formatted label for the calendar day immediately before `readAt` in `format`'s
+ * timezone. Stepping back in 12-hour increments (12h, 24h, 36h) handles both 23-hour spring-forward
+ * and 25-hour fall-back DST days without needing the timezone identifier.
+ */
+function yesterdayLabelOf(readAt: Date, today: string, format: AppFormatters): string {
+  const baseMs = readAt.getTime();
+  for (const offsetMs of YESTERDAY_SEARCH_OFFSETS_MS) {
+    const candidate = format.date(new Date(baseMs - offsetMs));
+    if (candidate !== today) {
+      return candidate;
+    }
+  }
+  return format.date(new Date(baseMs - MS_PER_DAY));
+}
+
 /** The day an entry belongs to, as the heading over its rows: "Today", "Yesterday" or the date. */
 export function dayHeadingOf(entry: AuditEntryView, { t, format, readAt }: EntryContext): string {
   const day = format.date(entry.occurredAt);
-  if (day === format.date(readAt)) {
+  const today = format.date(readAt);
+  if (day === today) {
     return t('details.today');
   }
-  return day === format.date(addDays(readAt, -1)) ? t('details.yesterday') : day;
+  return day === yesterdayLabelOf(readAt, today, format) ? t('details.yesterday') : day;
 }
 
 /** Whether two entries happened on the same day of the reader's calendar. */

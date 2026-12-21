@@ -8,6 +8,10 @@ export type AuditPeriod = (typeof AUDIT_PERIODS)[number];
 
 export const DEFAULT_AUDIT_PERIOD: AuditPeriod = '30d';
 
+/** Event type constraints shared by domain/application validation and presentation schemas (matches DB `AuditEntry_label_rule`). */
+export const AUDIT_EVENT_TYPE_MAX_LENGTH = 128;
+export const AUDIT_EVENT_TYPE_PATTERN = /^[a-z_]+(?:\.[a-z_]+)+$/;
+
 const PERIOD_DAYS = {
   '24h': 1,
   '7d': 7,

@@ -74,4 +74,15 @@ describe('reading a trail', () => {
     expect(trail._unsafeUnwrapErr().kind).toBe('validation');
     expect(asked).toHaveLength(0);
   });
+
+  it('refuses an event type that does not match the dotted lowercase syntax', async () => {
+    const { entries, access, asked } = store();
+    const trail = await new GetAuditTrail({ entries, access, clock }).execute(SITE_1, {
+      ...EMPTY_AUDIT_FILTER,
+      type: 'INVALID TYPE',
+    });
+
+    expect(trail._unsafeUnwrapErr().kind).toBe('validation');
+    expect(asked).toHaveLength(0);
+  });
 });

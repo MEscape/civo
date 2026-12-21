@@ -11,7 +11,7 @@ import {
 } from '@components/ui/chart-theme';
 
 /** One day, its texts already translated and formatted on the server. */
-export interface ActivityDay {
+interface ActivityDay {
   readonly day: string;
   /** The axis label, e.g. "12 Oct". */
   readonly label: string;
@@ -22,7 +22,7 @@ export interface ActivityDay {
   readonly warnings: number;
 }
 
-export interface AuditActivityChartProps {
+interface AuditActivityChartProps {
   readonly days: readonly ActivityDay[];
   readonly names: { readonly others: string; readonly warnings: string };
 }
@@ -86,6 +86,7 @@ export function AuditActivityChart({ days, names }: AuditActivityChartProps) {
             fill={CHART_SERIES_COLORS[0]}
             stroke={CHART_COLORS.surface}
             radius={BAR_RADIUS}
+            isAnimationActive={false}
           />
           <Bar
             dataKey="warnings"
@@ -94,6 +95,7 @@ export function AuditActivityChart({ days, names }: AuditActivityChartProps) {
             fill={CHART_COLORS.warning}
             stroke={CHART_COLORS.surface}
             radius={BAR_RADIUS}
+            isAnimationActive={false}
           />
         </BarChart>
       </ResponsiveContainer>

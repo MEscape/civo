@@ -1,19 +1,19 @@
 import type { Locale } from '@i18n';
 
-import { escalate } from '@lib/errors/escalate';
+import { orNull } from '@lib/errors/or-null';
 import { unique } from '@lib/utils';
 
 import { loadAuditEventLabels } from './load-audit-event-labels';
 
 import type { AuditDigestReader, AuditDigestView } from '../../application/contracts/audit-views';
 
-export interface LoadAuditOverviewInput {
+interface LoadAuditOverviewInput {
   readonly websiteId: string;
   readonly locale: Locale;
   readonly queries: AuditDigestReader;
 }
 
-export interface AuditOverviewModel {
+interface AuditOverviewModel {
   readonly digest: AuditDigestView;
   readonly eventLabels: Readonly<Record<string, string>>;
   readonly names: Readonly<Record<string, string>> | null;
@@ -21,25 +21,19 @@ export interface AuditOverviewModel {
 
 /**
  * Loads the website overview audit digest and its display labels.
- * Returns `null` on expected refusal (`unauthorized`, `forbidden`, `validation`); escalates
- * infrastructure failures through the shared error boundary logger. Optional member-name
- * enrichment degrades to `null` rather than failing an authorized overview.
+ * Returns `null` on expected refusal; escalates infrastructure failures through `orNull`.
+ * Optional member-name enrichment degrades to `null` rather than failing an authorized overview.
  */
 export async function loadAuditOverview({
   websiteId,
   locale,
   queries,
 }: LoadAuditOverviewInput): Promise<AuditOverviewModel | null> {
-  const digestResult = await queries.getAuditDigest.execute(websiteId);
-  if (digestResult.isErr()) {
-    const { kind } = digestResult.error;
-    if (kind === 'unauthorized' || kind === 'forbidden' || kind === 'validation') {
-      return null;
-    }
-    escalate(digestResult.error);
+  const digest = await orNull(queries.getAuditDigest.execute(websiteId));
+  if (digest === null) {
+    return null;
   }
 
-  const digest = digestResult.value;
   const actorIds = unique(
     digest.recent.flatMap((entry) => (entry.actorId === null ? [] : [entry.actorId])),
   );

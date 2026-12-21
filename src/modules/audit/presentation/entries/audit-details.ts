@@ -9,7 +9,7 @@ import type {
 import type { ValidKeys } from '../messages/message-keys';
 
 /** What each detail field is called; a field not listed is shown by its own name. */
-export const DETAIL_FIELD_KEYS = {
+const DETAIL_FIELD_KEYS = {
   pageId: 'details.fields.pageId',
   mapId: 'details.fields.mapId',
   dataSourceId: 'details.fields.dataSourceId',
@@ -147,7 +147,7 @@ const DETAIL_VALUE_KEYS: Readonly<Record<string, Readonly<Record<string, ValueWo
 };
 
 /** The names of the fields an edit can change, for "changed: name, description". */
-export const CHANGED_FIELD_KEYS = {
+const CHANGED_FIELD_KEYS = {
   name: 'details.changed.name',
   description: 'details.changed.description',
   slug: 'details.changed.slug',
@@ -156,15 +156,17 @@ export const CHANGED_FIELD_KEYS = {
 } as const satisfies Readonly<Record<string, Extract<ValidKeys, `details.changed.${string}`>>>;
 
 /** The fields that hold a list of codes, each code with its name; a code not listed is shown as it is. */
-const DETAIL_LIST_WORDS: Readonly<Record<string, Readonly<Record<string, ListWordKey>>>> = {
+const DETAIL_LIST_WORDS: Readonly<Record<string, Readonly<Record<string, ListItemKey>>>> = {
   roles: ROLE_WORDS,
   previousRoles: ROLE_WORDS,
   removedRoles: ROLE_WORDS,
   sections: SECTION_WORDS,
   parts: SECTION_WORDS,
+  changedFields: CHANGED_FIELD_KEYS,
+  fields: CHANGED_FIELD_KEYS,
 };
 
-export type DetailFieldKey = (typeof DETAIL_FIELD_KEYS)[keyof typeof DETAIL_FIELD_KEYS];
+type DetailFieldKey = (typeof DETAIL_FIELD_KEYS)[keyof typeof DETAIL_FIELD_KEYS];
 type ListItemKey = ListWordKey | (typeof CHANGED_FIELD_KEYS)[keyof typeof CHANGED_FIELD_KEYS];
 
 function lookup<T>(table: Readonly<Record<string, T>>, key: string): T | null {
@@ -247,12 +249,12 @@ function factOf(
   if (typeof value === 'boolean') {
     return { field, label, kind: 'boolean', value };
   }
-  const words = lookup(DETAIL_LIST_WORDS, field) ?? CHANGED_FIELD_KEYS;
+  const words = lookup(DETAIL_LIST_WORDS, field);
   return {
     field,
     label,
     kind: 'list',
-    items: value.map((text) => ({ text, key: lookup<ListItemKey>(words, text) })),
+    items: value.map((text) => ({ text, key: words === null ? null : lookup(words, text) })),
   };
 }
 

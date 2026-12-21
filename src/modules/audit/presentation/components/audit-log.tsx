@@ -8,6 +8,7 @@ import type { Locale } from '@i18n';
 import { getTranslations } from '@i18n/server';
 
 import { pageHrefOf } from '@lib/pagination';
+import { unique } from '@lib/utils';
 
 import { memberNameOf } from '../entries/audit-labels';
 import { auditParamsOf } from '../schemas/audit-filter-schema';
@@ -22,7 +23,7 @@ import type {
   AuditTrailView,
 } from '../../application/contracts/audit-views';
 
-export interface AuditLogProps {
+interface AuditLogProps {
   readonly locale: Locale;
   /** The page address without its query. */
   readonly pathname: string;
@@ -62,7 +63,10 @@ export async function AuditLog({
 }: AuditLogProps) {
   const t = await getTranslations<'audit'>({ locale, namespace: 'audit' });
   const { entries } = trail;
-  const members = trail.memberIds
+  const members = unique([
+    ...trail.memberIds,
+    ...(filter.actor?.kind === 'member' ? [filter.actor.id] : []),
+  ])
     .flatMap((id) => {
       const name = memberNameOf(names, id);
       return name === undefined ? [] : [{ id, name }];

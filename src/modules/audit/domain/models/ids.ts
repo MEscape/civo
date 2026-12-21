@@ -1,5 +1,5 @@
 import { createIdParser } from '@lib/result';
-import { isOpaqueId, isUuid, normalizeUuid } from '@lib/utils';
+import { isOpaqueId, isUuid } from '@lib/utils';
 import type { Brand } from '@lib/utils';
 
 import { AUDIT_VALIDATION_CODES, auditFieldInvalid } from '../errors/audit-errors';
@@ -46,14 +46,14 @@ export function toActorId(raw: string): ActorId {
  */
 export const parseAuditEntryId = createIdParser({
   isValid: isUuid,
-  brand: (raw) => toAuditEntryId(normalizeUuid(raw) ?? raw),
+  brand: (raw) => toAuditEntryId(raw.toLowerCase()),
   mapError: () => auditFieldInvalid('entryId', AUDIT_VALIDATION_CODES.idInvalid),
 });
 
 /** Brands and lowercases a website UUID that arrived from a request. */
 export const parseWebsiteId = createIdParser({
   isValid: isValidWebsiteId,
-  brand: (raw) => toWebsiteId(normalizeUuid(raw) ?? raw),
+  brand: (raw) => toWebsiteId(raw.toLowerCase()),
   mapError: () => auditFieldInvalid('websiteId', AUDIT_VALIDATION_CODES.idInvalid),
 });
 

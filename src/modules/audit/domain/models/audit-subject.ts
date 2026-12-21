@@ -23,7 +23,7 @@ export type AuditSubjectKind = (typeof AUDIT_SUBJECT_KINDS)[number];
  * `invitationId` is intentionally excluded because presentation folds it out
  * and never resolves invitation records.
  */
-export const AUDIT_SUBJECT_FIELDS = {
+const AUDIT_SUBJECT_FIELDS = {
   pageId: 'page',
   mapId: 'map',
   dataSourceId: 'dataSource',

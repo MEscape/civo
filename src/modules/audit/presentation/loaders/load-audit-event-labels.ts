@@ -26,6 +26,10 @@ function namespaceOf(kind: string): string | undefined {
     : undefined;
 }
 
+function ownProperty(record: Readonly<Record<string, unknown>>, key: string): unknown {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 /**
  * The words for the audit events a screen shows, from the `auditEvents` of the module that records
  * them. An event nobody worded is absent, and the screen shows its code instead.
@@ -46,12 +50,16 @@ export async function loadAuditEventLabels(
 
   const labels: Record<string, string> = {};
   for (const type of types) {
-    const [kind = '', name = ''] = type.split('.');
+    const parts = type.split('.');
+    if (parts.length !== 2) {
+      continue;
+    }
+    const [kind = '', name = ''] = parts;
     const namespace = namespaceOf(kind);
-    const words = namespace === undefined ? undefined : messages[namespace];
-    const events = isJsonRecord(words) ? words['auditEvents'] : undefined;
-    const ofKind = isJsonRecord(events) ? events[kind] : undefined;
-    const label = isJsonRecord(ofKind) ? ofKind[name] : undefined;
+    const words = namespace === undefined ? undefined : ownProperty(messages, namespace);
+    const events = isJsonRecord(words) ? ownProperty(words, 'auditEvents') : undefined;
+    const ofKind = isJsonRecord(events) ? ownProperty(events, kind) : undefined;
+    const label = isJsonRecord(ofKind) ? ownProperty(ofKind, name) : undefined;
     if (typeof label === 'string') {
       labels[type] = label;
     }

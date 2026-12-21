@@ -29,7 +29,12 @@ describe('loadAuditEventLabels', () => {
 
   it('leaves an event nobody worded out, so the screen shows its code', async () => {
     expect(
-      await loadAuditEventLabels('en', [{ type: 'release.vanished' }, { type: 'x.y' }]),
+      await loadAuditEventLabels('en', [
+        { type: 'release.vanished' },
+        { type: 'x.y' },
+        { type: 'release.published.extra' },
+        { type: 'release.constructor' },
+      ]),
     ).toEqual({});
   });
 });

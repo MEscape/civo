@@ -87,11 +87,23 @@ describe('the details of an audit entry', () => {
   });
 
   it('leaves out empty values and keeps an unknown field under its own name', () => {
-    const facts = factsOf({ errorCode: null, outcome: 'OK', somethingNew: 'x' }, subjects);
+    const facts = factsOf(
+      { errorCode: null, outcome: 'OK', somethingNew: 'x', unknownTags: ['name', 'custom'] },
+      subjects,
+    );
 
     expect(facts).toEqual([
       expect.objectContaining({ field: 'outcome', tone: 'success' }),
       expect.objectContaining({ field: 'somethingNew', label: null, kind: 'text', value: 'x' }),
+      expect.objectContaining({
+        field: 'unknownTags',
+        label: null,
+        kind: 'list',
+        items: [
+          { text: 'name', key: null },
+          { text: 'custom', key: null },
+        ],
+      }),
     ]);
   });
 });

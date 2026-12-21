@@ -26,7 +26,7 @@ import type {
 import type { EntryContext, EntryDescription } from '../entries/audit-entry-context';
 import type { AuditTranslator } from '../translation/translator';
 
-export interface AuditEntryListProps {
+interface AuditEntryListProps {
   readonly locale: Locale;
   readonly pathname: string;
   readonly filter: AuditFilter;

@@ -23,7 +23,7 @@ import type {
   AuditTypeCountView,
 } from '../../application/contracts/audit-views';
 
-export interface AuditFiltersProps {
+interface AuditFiltersProps {
   readonly locale: Locale;
   /** The page address without its query: the filters are links and a GET form back to it. */
   readonly pathname: string;
