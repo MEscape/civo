@@ -14,16 +14,16 @@ import type { Locale } from '@i18n';
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
-import { dayHeadingOf, describeEntry, isSameDay } from '../entries/audit-entry-context';
+import { describeAuditEntries } from '../entries/audit-entry-context';
 
-import { EntryDetails, SeverityMark } from './audit-entry-row';
+import { AuditEntryDetails, SeverityMark } from './audit-entry-details';
 
 import type {
   AuditEntryView,
   AuditFilter,
   AuditSubjects,
 } from '../../application/contracts/audit-views';
-import type { EntryContext, EntryDescription } from '../entries/audit-entry-context';
+import type { EntryDescription } from '../entries/audit-entry-context';
 import type { AuditTranslator } from '../translation/translator';
 
 interface AuditEntryListProps {
@@ -42,7 +42,7 @@ interface AuditEntryListProps {
   /** The pages, data and bookings the entries name, as far as the reader may see them. */
   readonly subjects: AuditSubjects;
   /**
-   * The websites by id, in the platform-wide trail: each entry then names its
+   * The websites by id, in the cross-website trail: each entry then names its
    * website, and what it refers to is shown by id (names are looked up within one website).
    */
   readonly websites?: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined;
@@ -97,9 +97,7 @@ function auditEntryColumns(
             id: 'website',
             label: t('details.website'),
             cell: (entry: AuditEntryView) => (
-              <span className="text-sm text-copy">
-                {describedOf(entry).websiteName ?? entry.websiteId}
-              </span>
+              <span className="text-sm text-copy">{describedOf(entry).websiteName}</span>
             ),
           },
         ]
@@ -132,35 +130,71 @@ function auditEntryColumns(
   ];
 }
 
+function emptyAuditState(t: AuditTranslator, isFiltered: boolean, pathname: string) {
+  return isFiltered ? (
+    <EmptyState
+      className="py-10"
+      icon={<Search className="size-6" aria-hidden="true" />}
+      title={t('list.noMatch')}
+      action={
+        <Link href={pathname} className={buttonVariants({ variant: 'outline' })}>
+          {t('filters.reset')}
+        </Link>
+      }
+    />
+  ) : (
+    <EmptyState
+      className="py-10"
+      icon={<ShieldCheck className="size-6" aria-hidden="true" />}
+      title={t('list.empty')}
+    />
+  );
+}
+
 /**
  * The trail rendered via ResponsiveTable inside a DataPanel: one compact line per entry, whose
  * details (every recorded fact and the follow-up filters) open across the whole row.
  */
 export async function AuditEntryList({
   locale,
+  pathname,
+  filter,
+  pageSize,
   total,
   isFiltered,
   entries,
+  eventLabels,
+  names,
+  subjects,
   websites,
+  websiteAuditHref,
+  readAt,
   toolbar,
   pagination,
-  ...rest
 }: AuditEntryListProps) {
   const [t, format] = await Promise.all([
     getTranslations<'audit'>({ locale, namespace: 'audit' }),
     getAppFormatters(),
   ]);
-
-  const websiteNames =
-    websites === undefined
-      ? undefined
-      : new Map(websites.map((website) => [website.id, website.name]));
-  const ctx: EntryContext = { t, format, websiteNames, ...rest };
-
-  // Precompute each entry's description once instead of re-deriving facts across every column.
-  const descriptions = new Map(entries.map((entry) => [entry.id, describeEntry(entry, ctx)]));
-  const describedOf = (entry: AuditEntryView): EntryDescription =>
-    descriptions.get(entry.id) ?? describeEntry(entry, ctx);
+  const { describedOf, hasWebsites } = describeAuditEntries(entries, {
+    t,
+    format,
+    eventLabels,
+    names,
+    subjects,
+    websites,
+    readAt,
+  });
+  const detailsShared = {
+    t,
+    format,
+    pathname,
+    filter,
+    pageSize,
+    names,
+    showIds: hasWebsites,
+    websiteAuditHref,
+  };
 
   return (
     <DataPanel title={t('list.title')} meta={t('list.count', { count: total })} footer={pagination}>
@@ -169,37 +203,18 @@ export async function AuditEntryList({
         label={t('list.label')}
         rows={entries}
         rowKey={(entry) => entry.id}
-        columns={auditEntryColumns(t, describedOf, websiteNames !== undefined)}
+        columns={auditEntryColumns(t, describedOf, hasWebsites)}
         rowDetails={(entry) => (
-          <EntryDetails entry={entry} ctx={ctx} described={describedOf(entry)} />
+          <AuditEntryDetails entry={entry} described={describedOf(entry)} {...detailsShared} />
         )}
-        groupHeading={(entry, previous) =>
-          previous !== undefined && isSameDay(entry, previous, ctx)
+        groupHeading={(entry, previous) => {
+          const current = describedOf(entry);
+          return previous !== undefined && describedOf(previous).day === current.day
             ? null
-            : dayHeadingOf(entry, ctx)
-        }
-        density="standard"
-        state={{
-          kind: 'ready',
-          empty: isFiltered ? (
-            <EmptyState
-              className="py-10"
-              icon={<Search className="size-6" aria-hidden="true" />}
-              title={t('list.noMatch')}
-              action={
-                <Link href={rest.pathname} className={buttonVariants({ variant: 'outline' })}>
-                  {t('filters.reset')}
-                </Link>
-              }
-            />
-          ) : (
-            <EmptyState
-              className="py-10"
-              icon={<ShieldCheck className="size-6" aria-hidden="true" />}
-              title={t('list.empty')}
-            />
-          ),
+            : current.dayHeading;
         }}
+        density="standard"
+        state={{ kind: 'ready', empty: emptyAuditState(t, isFiltered, pathname) }}
       />
     </DataPanel>
   );

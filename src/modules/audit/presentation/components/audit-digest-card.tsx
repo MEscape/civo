@@ -50,14 +50,17 @@ export async function AuditDigestCard({
   ]);
   const days = digest.days.map((day) => {
     const date = dayInstant(day.day);
+    const formattedDate = format.date(date);
     return {
       day: day.day,
+      formattedDate,
       label: format.date(date, { day: 'numeric', month: 'short' }),
       summary: t('overview.daySummary', {
-        date: format.date(date),
+        date: formattedDate,
         total: day.total,
         warnings: day.warnings,
       }),
+      total: day.total,
       others: day.total - day.warnings,
       warnings: day.warnings,
     };
@@ -110,12 +113,12 @@ export async function AuditDigestCard({
                   </tr>
                 </thead>
                 <tbody>
-                  {digest.days
+                  {days
                     .filter((day) => day.total > 0)
                     .map((day) => (
                       <tr key={day.day}>
-                        <th scope="row">{format.date(dayInstant(day.day))}</th>
-                        <td>{format.number(day.total - day.warnings)}</td>
+                        <th scope="row">{day.formattedDate}</th>
+                        <td>{format.number(day.others)}</td>
                         <td>{format.number(day.warnings)}</td>
                       </tr>
                     ))}

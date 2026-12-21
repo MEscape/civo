@@ -1,32 +1,11 @@
-import { MS_PER_DAY } from '@lib/utils';
+import { MS_PER_DAY, invariant } from '@lib/utils';
 
 import { factsOf, headlineOf } from './audit-details';
 import { SOURCE_MESSAGE_KEYS, actorLabel } from './audit-labels';
 
 import type { AuditFact } from './audit-details';
-import type {
-  AuditEntryView,
-  AuditFilter,
-  AuditSubjects,
-} from '../../application/contracts/audit-views';
+import type { AuditEntryView, AuditSubjects } from '../../application/contracts/audit-views';
 import type { AppFormatters, AuditTranslator } from '../translation/translator';
-
-/** What every entry of a list is drawn from: the words, the formats and the lookups of the whole trail. */
-export interface EntryContext {
-  readonly t: AuditTranslator;
-  readonly format: AppFormatters;
-  readonly pathname: string;
-  readonly filter: AuditFilter;
-  readonly pageSize?: number | undefined;
-  readonly eventLabels: Readonly<Record<string, string>>;
-  readonly names: Readonly<Record<string, string>> | null;
-  readonly subjects: AuditSubjects;
-  /** Website names by id in the cross-website trail; absent in a single-website trail. */
-  readonly websiteNames?: ReadonlyMap<string, string> | undefined;
-  readonly websiteAuditHref?: ((websiteId: string) => string) | undefined;
-  /** When the trail was read: "today" and "yesterday" are measured from it. */
-  readonly readAt: Date;
-}
 
 /** One entry as the words its row and its details show. */
 export interface EntryDescription {
@@ -34,10 +13,24 @@ export interface EntryDescription {
   readonly actor: string;
   readonly area: string;
   readonly facts: readonly AuditFact[];
-  /** In the platform-wide trail, the website the entry belongs to; otherwise `null`. */
+  /** In the cross-website trail, the website the entry belongs to; otherwise `null`. */
   readonly websiteName: string | null;
   readonly headline: string | null;
+  /** Formatted calendar day used to group adjacent entries under one day heading. */
+  readonly day: string;
+  /** Heading label for the entry's day: "Today", "Yesterday", or the formatted calendar date. */
+  readonly dayHeading: string;
   readonly when: string;
+}
+
+interface DescribeAuditEntriesInput {
+  readonly t: AuditTranslator;
+  readonly format: AppFormatters;
+  readonly eventLabels: Readonly<Record<string, string>>;
+  readonly names: Readonly<Record<string, string>> | null;
+  readonly subjects: AuditSubjects;
+  readonly websites?: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined;
+  readonly readAt: Date;
 }
 
 const HALF_DAY_MS = MS_PER_DAY / 2;
@@ -59,34 +52,74 @@ function yesterdayLabelOf(readAt: Date, today: string, format: AppFormatters): s
   return format.date(new Date(baseMs - MS_PER_DAY));
 }
 
-/** The day an entry belongs to, as the heading over its rows: "Today", "Yesterday" or the date. */
-export function dayHeadingOf(entry: AuditEntryView, { t, format, readAt }: EntryContext): string {
-  const day = format.date(entry.occurredAt);
-  const today = format.date(readAt);
-  if (day === today) {
-    return t('details.today');
+function dayHeadingLabel(
+  day: string,
+  days: {
+    readonly today: string;
+    readonly yesterday: string;
+    readonly todayHeading: string;
+    readonly yesterdayHeading: string;
+  },
+): string {
+  if (day === days.today) {
+    return days.todayHeading;
   }
-  return day === yesterdayLabelOf(readAt, today, format) ? t('details.yesterday') : day;
+  if (day === days.yesterday) {
+    return days.yesterdayHeading;
+  }
+  return day;
 }
 
-/** Whether two entries happened on the same day of the reader's calendar. */
-export function isSameDay(a: AuditEntryView, b: AuditEntryView, { format }: EntryContext): boolean {
-  return format.date(a.occurredAt) === format.date(b.occurredAt);
-}
+/**
+ * Precomputes display descriptions for every entry in one pass so day labels, facts, and website
+ * names are derived once rather than recomputed per table column or row group boundary.
+ */
+export function describeAuditEntries(
+  entries: readonly AuditEntryView[],
+  { t, format, eventLabels, names, subjects, websites, readAt }: DescribeAuditEntriesInput,
+): {
+  readonly describedOf: (entry: AuditEntryView) => EntryDescription;
+  readonly hasWebsites: boolean;
+} {
+  const websiteNames =
+    websites === undefined
+      ? undefined
+      : new Map(websites.map((website) => [website.id, website.name]));
+  const today = format.date(readAt);
+  const headingDays = {
+    today,
+    yesterday: yesterdayLabelOf(readAt, today, format),
+    todayHeading: t('details.today'),
+    yesterdayHeading: t('details.yesterday'),
+  };
 
-/** An entry's words: what happened, who did it, where, about what, and at what time of its day. */
-export function describeEntry(entry: AuditEntryView, ctx: EntryContext): EntryDescription {
-  const { t, format, eventLabels, names, subjects, websiteNames } = ctx;
-  const facts = factsOf(entry.details, subjects);
+  const descriptions = new Map<string, EntryDescription>();
+  for (const entry of entries) {
+    const facts = factsOf(entry.details, subjects);
+    const day = format.date(entry.occurredAt);
+    descriptions.set(entry.id, {
+      label: eventLabels[entry.type] ?? entry.type,
+      actor: actorLabel(t, entry, names),
+      area: t(SOURCE_MESSAGE_KEYS[entry.source]),
+      facts,
+      websiteName:
+        websiteNames === undefined ? null : (websiteNames.get(entry.websiteId) ?? entry.websiteId),
+      headline: headlineOf(facts),
+      day,
+      dayHeading: dayHeadingLabel(day, headingDays),
+      when: format.date(entry.occurredAt, { timeStyle: 'short' }),
+    });
+  }
 
   return {
-    label: eventLabels[entry.type] ?? entry.type,
-    actor: actorLabel(t, entry, names),
-    area: t(SOURCE_MESSAGE_KEYS[entry.source]),
-    facts,
-    websiteName:
-      websiteNames === undefined ? null : (websiteNames.get(entry.websiteId) ?? entry.websiteId),
-    headline: headlineOf(facts),
-    when: format.date(entry.occurredAt, { timeStyle: 'short' }),
+    describedOf: (entry) => {
+      const described = descriptions.get(entry.id);
+      invariant(
+        described !== undefined,
+        `Missing precomputed description for audit entry ${entry.id}`,
+      );
+      return described;
+    },
+    hasWebsites: websiteNames !== undefined,
   };
 }

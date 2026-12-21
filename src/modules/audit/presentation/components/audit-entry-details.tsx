@@ -10,7 +10,8 @@ import { auditParamsOf } from '../schemas/audit-filter-schema';
 import { Fact, FactValue } from './audit-fact-value';
 
 import type { AuditEntryView, AuditFilter } from '../../application/contracts/audit-views';
-import type { EntryContext, EntryDescription } from '../entries/audit-entry-context';
+import type { EntryDescription } from '../entries/audit-entry-context';
+import type { AppFormatters, AuditTranslator } from '../translation/translator';
 
 /**
  * How serious an entry is, as a small tinted icon ahead of its name: an
@@ -42,17 +43,32 @@ export function SeverityMark({
   );
 }
 
+interface AuditEntryDetailsProps {
+  readonly entry: AuditEntryView;
+  readonly described: EntryDescription;
+  readonly t: AuditTranslator;
+  readonly format: AppFormatters;
+  readonly pathname: string;
+  readonly filter: AuditFilter;
+  readonly pageSize?: number | undefined;
+  readonly names: Readonly<Record<string, string>> | null;
+  readonly showIds: boolean;
+  readonly websiteAuditHref?: ((websiteId: string) => string) | undefined;
+}
+
 /** The follow-up questions an entry raises, as links: what else did this person do, and how often did this happen. */
 function EntryActions({
   entry,
-  ctx,
   described,
-}: {
-  readonly entry: AuditEntryView;
-  readonly ctx: EntryContext;
-  readonly described: EntryDescription;
-}) {
-  const { t, pathname, filter, pageSize, websiteAuditHref } = ctx;
+  t,
+  pathname,
+  filter,
+  pageSize,
+  websiteAuditHref,
+}: Pick<
+  AuditEntryDetailsProps,
+  'entry' | 'described' | 't' | 'pathname' | 'filter' | 'pageSize' | 'websiteAuditHref'
+>) {
   const hrefWith = (narrowed: Partial<AuditFilter>) =>
     `${pathname}${buildQueryString({
       ...auditParamsOf({ ...filter, ...narrowed }),
@@ -88,18 +104,18 @@ function EntryActions({
 }
 
 /** Everything an entry recorded, each value named and the things it refers to linked by their current names. */
-export function EntryDetails({
+export function AuditEntryDetails({
   entry,
-  ctx,
   described,
-}: {
-  readonly entry: AuditEntryView;
-  readonly ctx: EntryContext;
-  readonly described: EntryDescription;
-}) {
-  const { t, format, names, websiteNames } = ctx;
-  const { actor, facts, websiteName } = described;
-
+  t,
+  format,
+  pathname,
+  filter,
+  pageSize,
+  names,
+  showIds,
+  websiteAuditHref,
+}: AuditEntryDetailsProps) {
   return (
     <div className="space-y-4 bg-canvas p-4 text-sm">
       <dl
@@ -107,21 +123,25 @@ export function EntryDetails({
         className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2"
       >
         <Fact label={t('details.when')}>{format.dateTime(entry.occurredAt)}</Fact>
-        <Fact label={t('details.who')}>{actor}</Fact>
-        {websiteName !== null && <Fact label={t('details.website')}>{websiteName}</Fact>}
-        {facts.map((fact) => (
+        <Fact label={t('details.who')}>{described.actor}</Fact>
+        {described.websiteName !== null && (
+          <Fact label={t('details.website')}>{described.websiteName}</Fact>
+        )}
+        {described.facts.map((fact) => (
           <Fact key={fact.field} label={fact.label === null ? fact.field : t(fact.label)}>
-            <FactValue
-              t={t}
-              format={format}
-              fact={fact}
-              names={names}
-              showIds={websiteNames !== undefined}
-            />
+            <FactValue t={t} format={format} fact={fact} names={names} showIds={showIds} />
           </Fact>
         ))}
       </dl>
-      <EntryActions entry={entry} ctx={ctx} described={described} />
+      <EntryActions
+        entry={entry}
+        described={described}
+        t={t}
+        pathname={pathname}
+        filter={filter}
+        pageSize={pageSize}
+        websiteAuditHref={websiteAuditHref}
+      />
     </div>
   );
 }
