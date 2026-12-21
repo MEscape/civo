@@ -8,7 +8,7 @@ import { ROLE_MESSAGE_KEYS } from '../../messages/message-keys';
 
 import type { MemberSummaryView } from '../../../application/contracts/user-views';
 
-export interface MemberOverviewTileProps {
+interface MemberOverviewTileProps {
   /** The URL's locale: a page prerenders on its own, so it must not be read from the request. */
   readonly locale: Locale;
   readonly summary: MemberSummaryView;

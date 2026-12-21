@@ -12,7 +12,7 @@ import { useTranslations } from '@i18n/client';
 import { useAuthErrorText } from '../../hooks/use-auth-error-text';
 import { useRevokeInvitation } from '../../hooks/use-revoke-invitation';
 
-export interface RevokeInvitationButtonProps {
+interface RevokeInvitationButtonProps {
   readonly invitationId: string;
   readonly email: string;
   readonly tenantId?: string | undefined;

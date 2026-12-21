@@ -14,7 +14,7 @@ export interface Requirement {
   readonly kind: 'required' | 'recommended';
 }
 
-export interface RequirementListProps {
+interface RequirementListProps {
   readonly requirements: readonly Requirement[];
 }
 

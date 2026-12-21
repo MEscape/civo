@@ -8,7 +8,7 @@ import { EmailSuggestion } from './email-suggestion';
 
 import type { UseFormRegisterReturn } from 'react-hook-form';
 
-export interface AuthEmailFieldProps {
+interface AuthEmailFieldProps {
   readonly id: string;
   readonly label: string;
   /** From the form's `register('email')`. */

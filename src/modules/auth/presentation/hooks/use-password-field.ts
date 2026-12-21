@@ -5,7 +5,7 @@ import type { FocusEvent, KeyboardEvent } from 'react';
 
 import { isDefined } from '@lib/utils';
 
-export interface PasswordFieldState {
+interface PasswordFieldState {
   readonly id: string;
   readonly hasHint: boolean;
   readonly hasError: boolean;

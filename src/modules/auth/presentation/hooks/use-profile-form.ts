@@ -78,7 +78,7 @@ export function useProfileForm(profile: Pick<ProfileView, 'name' | 'image'>) {
     const isAcceptedFile = file !== undefined && isValid;
     setImageErrorCode(isValid ? null : AUTH_VALIDATION_CODES.profileImageInvalid);
     form.setValue('image', isAcceptedFile ? file : undefined, {
-      shouldDirty: isAcceptedFile,
+      shouldDirty: true,
       shouldValidate: true,
     });
     if (isAcceptedFile && form.getValues('removeImage')) {

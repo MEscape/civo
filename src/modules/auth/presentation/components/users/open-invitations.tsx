@@ -13,7 +13,7 @@ import { RevokeInvitationButton } from './revoke-invitation-button.client';
 
 import type { InvitationView } from '../../../application/contracts/user-views';
 
-export interface OpenInvitationsProps {
+interface OpenInvitationsProps {
   readonly invitations: readonly InvitationView[];
   readonly total: number;
   readonly pagination?: ReactNode;

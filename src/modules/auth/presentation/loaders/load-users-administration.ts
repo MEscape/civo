@@ -2,6 +2,7 @@ import type { Locale } from '@i18n';
 
 import { getTranslations } from '@i18n/server';
 
+import { orNotFound } from '@lib/errors/or-not-found';
 import { formatSort, nextSort, resolvePageRequest, resolveSort, toPage } from '@lib/pagination';
 import type { PageRequest, SortSpec } from '@lib/pagination';
 import type { AppResultAsync } from '@lib/result';
@@ -13,14 +14,15 @@ import {
 } from '../../application/contracts/auth-constraints';
 import { userListParamsSchema } from '../schemas/user-admin-schema';
 
-import { DEFAULT_USER_SORT, orNotFound } from './users-listing';
-
 import type { UserSortField } from '../../application/contracts/auth-constraints';
 import type {
   ListUsersOptions,
   PlatformUserListing,
   UserListReaders,
 } from '../../application/contracts/user-views';
+
+/** What the user lists are sorted by until a link says otherwise. */
+const DEFAULT_USER_SORT: SortSpec<UserSortField> = { field: 'name', direction: 'asc' };
 
 /**
  * Where user management is shown: one website, or every website the viewer
@@ -36,7 +38,7 @@ export type UsersScope =
     }
   | { readonly kind: 'global'; readonly websiteUsersHref: (websiteId: string) => string };
 
-export interface LoadUsersAdministrationInput {
+interface LoadUsersAdministrationInput {
   readonly locale: Locale;
   /** The page address without its query: filters and pages are links back to it. */
   readonly pathname: string;
@@ -52,6 +54,11 @@ interface People extends PlatformUserListing {
   readonly canManage: boolean;
   /** The website being managed; null across websites. */
   readonly websiteName: string | null;
+}
+
+interface WebsitePeople extends People {
+  readonly tenantId: string;
+  readonly websiteName: string;
 }
 
 /** What the address asks for, already bounded. */
@@ -86,25 +93,13 @@ function parseFilters(
   };
 }
 
-function readPeople(
-  scope: UsersScope,
+function readWebsitePeople(
+  websiteId: string,
   queries: UserListReaders,
-  { text, role, websiteId, sort, page }: Filters,
-): AppResultAsync<People> {
-  if (scope.kind === 'global') {
-    return queries.listPlatformUsers
-      .execute({
-        text,
-        tenantId: websiteId,
-        role: role === 'platform_admin' ? null : role,
-        onlyPlatformAdmins: role === 'platform_admin',
-        sort,
-        page,
-      })
-      .map((listing) => ({ ...listing, canManage: true, websiteName: null }));
-  }
+  { text, role, sort, page }: Filters,
+): AppResultAsync<WebsitePeople> {
   return queries.listUsers
-    .execute({ tenantId: scope.websiteId, text, role, sort, page })
+    .execute({ tenantId: websiteId, text, role, sort, page })
     .map((listing) => ({
       users: {
         ...listing.users,
@@ -118,8 +113,25 @@ function readPeople(
       canManage: listing.canManage,
       canManagePlatform: false,
       manageableTenantIds: listing.canManage ? [listing.tenantId] : [],
+      tenantId: listing.tenantId,
       websiteName: listing.websiteName,
     }));
+}
+
+function readGlobalPeople(
+  queries: UserListReaders,
+  { text, role, websiteId, sort, page }: Filters,
+): AppResultAsync<People> {
+  return queries.listPlatformUsers
+    .execute({
+      text,
+      tenantId: websiteId,
+      role: role === 'platform_admin' ? null : role,
+      onlyPlatformAdmins: role === 'platform_admin',
+      sort,
+      page,
+    })
+    .map((listing) => ({ ...listing, canManage: true, websiteName: null }));
 }
 
 /** Whether a search or filter narrows the people. */
@@ -166,15 +178,15 @@ async function loadScopedDetails({
 }) {
   if (scope.kind === 'website') {
     const [people, t] = await Promise.all([
-      readPeople(scope, queries, filters),
+      readWebsitePeople(scope.websiteId, queries, filters),
       getTranslations({ locale, namespace: 'auth' }),
     ]);
-    const { websiteName, ...listing } = orNotFound(people);
+    const { tenantId, websiteName, ...listing } = orNotFound(people);
     const openInvitations = listing.canManage
       ? orNotFound(
           await queries.listInvitations.execute(filters.invitationPage, {
             kind: 'website',
-            tenantId: scope.websiteId,
+            tenantId,
           }),
         )
       : { ...toPage([], 0, filters.invitationPage), isTruncated: false };
@@ -183,12 +195,12 @@ async function loadScopedDetails({
       websiteName,
       t,
       openInvitations,
-      websites: [{ id: scope.websiteId, name: websiteName ?? scope.websiteId }],
+      websites: [{ id: tenantId, name: websiteName }],
       isWebsiteListTruncated: openInvitations.isTruncated,
     };
   }
   const [people, invitations, options, t] = await Promise.all([
-    readPeople(scope, queries, filters),
+    readGlobalPeople(queries, filters),
     queries.listInvitations.execute(filters.invitationPage, {
       kind: 'global',
       ...(filters.websiteId === null ? {} : { tenantId: filters.websiteId }),

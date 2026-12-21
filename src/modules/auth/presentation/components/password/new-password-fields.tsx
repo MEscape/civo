@@ -6,7 +6,7 @@ import { PasswordMatch } from './password-match';
 
 import type { UseFormRegisterReturn } from 'react-hook-form';
 
-export interface NewPasswordFieldsProps {
+interface NewPasswordFieldsProps {
   readonly id: string;
   readonly passwordLabel: string;
   readonly confirmLabel: string;

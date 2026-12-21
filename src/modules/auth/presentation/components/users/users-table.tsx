@@ -21,7 +21,7 @@ import type { PlatformUserView } from '../../../application/contracts/user-views
 import type { UsersScope } from '../../loaders/load-users-administration';
 import type { AuthTranslator } from '../../translation/translator';
 
-export interface UsersTableProps {
+interface UsersTableProps {
   readonly users: readonly PlatformUserView[];
   readonly selfId: string;
   readonly scope: UsersScope['kind'];

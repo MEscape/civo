@@ -32,7 +32,7 @@ const TEXT = {
   4: 'text-success',
 } as const;
 
-export interface StrengthMeterProps {
+interface StrengthMeterProps {
   readonly level: StrengthLevel;
 }
 

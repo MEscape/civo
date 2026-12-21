@@ -1,7 +1,7 @@
 import { AlertTriangle } from '@components/icons/icons';
 import { Alert } from '@components/ui/alert';
 
-export interface AuthFormAlertProps {
+interface AuthFormAlertProps {
   readonly id: string;
   /** The translated reason a form was refused; nothing is drawn without one. */
   readonly message: string | null;

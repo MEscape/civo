@@ -4,7 +4,7 @@ import { CREDENTIAL_LIMITS } from '../../application/contracts/auth-constraints'
 export const STRENGTH = { none: 0, weak: 1, fair: 2, good: 3, strong: 4 } as const;
 export type StrengthLevel = (typeof STRENGTH)[keyof typeof STRENGTH];
 
-export interface PasswordAssessment {
+interface PasswordAssessment {
   readonly level: StrengthLevel;
   /** The one rule the server enforces: the length. */
   readonly isLongEnough: boolean;
@@ -63,7 +63,8 @@ function isNeighbour(a: string, b: string): boolean {
   }
   return KEYBOARD_ROWS.some((row) => {
     const at = row.indexOf(a);
-    return at !== -1 && Math.abs(at - row.indexOf(b)) === 1;
+    const other = row.indexOf(b);
+    return at !== -1 && other !== -1 && Math.abs(at - other) === 1;
   });
 }
 
@@ -113,7 +114,7 @@ function personalPartsOf(inputs: readonly string[]): string[] {
   return inputs.flatMap((input) =>
     input
       .toLowerCase()
-      .split(/[^a-z0-9]+/u)
+      .split(/[^\p{L}\p{N}]+/u)
       .filter((part) => part.length >= MIN_PART_LENGTH),
   );
 }

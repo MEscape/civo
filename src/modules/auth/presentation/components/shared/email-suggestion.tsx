@@ -4,7 +4,7 @@ import { Button } from '@components/ui/button';
 
 import { useTranslations } from '@i18n/client';
 
-export interface EmailSuggestionProps {
+interface EmailSuggestionProps {
   readonly id: string;
   /** The address the person probably meant, or `null`: see `suggestEmailDomain`. */
   readonly suggestion: string | null;

@@ -23,7 +23,7 @@ import { InvitationSummary } from './invitation-summary';
 
 import type { InvitationSummaryProps } from './invitation-summary';
 
-export interface AcceptInvitationFormProps {
+interface AcceptInvitationFormProps {
   /** The single-use secret of the emailed link. */
   readonly token: string;
   /** What the invitation offers: shown above the fields, and its address is kept out of the password. */

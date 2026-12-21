@@ -18,7 +18,7 @@ import { AuthSubmitButton } from '../shared/auth-submit-button';
 
 import { NewPasswordFields } from './new-password-fields';
 
-export interface ResetPasswordFormProps {
+interface ResetPasswordFormProps {
   /** From the emailed link. Validated by the page and again by the action. */
   readonly token: string;
 }

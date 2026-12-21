@@ -8,7 +8,7 @@ import { APP_IDENTITY } from '@lib/config';
 
 import { AuthAside } from './auth-aside';
 
-export interface AuthShellProps {
+interface AuthShellProps {
   /** The URL's locale: the layout prerenders on its own, so it must not be read from the request. */
   readonly locale: Locale;
   readonly children: ReactNode;

@@ -12,7 +12,7 @@ const TONES = {
   danger: 'border-danger-border bg-danger-subtle text-danger',
 } as const;
 
-export interface AuthPanelProps {
+interface AuthPanelProps {
   /** What the page is about, as a picture in a round tile above the title. */
   readonly icon: ComponentType<IconProps>;
   /** How the tile reads: the neutral brand look, or the outcome of what the page did. */

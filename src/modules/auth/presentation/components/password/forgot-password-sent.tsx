@@ -25,7 +25,7 @@ import { AuthPanel } from '../shared/auth-panel';
 const LINK_LIFETIME_MINUTES = AUTH_LINK_LIFETIME_SECONDS / SECONDS_PER_MINUTE;
 const RESEND_WAIT_SECONDS = 60;
 
-export interface ForgotPasswordSentProps {
+interface ForgotPasswordSentProps {
   readonly email: string;
   readonly onChangeAddress: () => void;
 }

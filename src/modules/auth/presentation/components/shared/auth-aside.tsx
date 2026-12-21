@@ -39,7 +39,7 @@ function Contours() {
   );
 }
 
-export interface AuthAsideProps {
+interface AuthAsideProps {
   readonly locale: Locale;
 }
 

@@ -17,7 +17,7 @@ import { ROLE_HINT_KEYS, ROLE_MESSAGE_KEYS } from '../../messages/message-keys';
 import type { TenantRole } from '../../../application/contracts/auth-constraints';
 import type { AccessChange } from '../../hooks/use-user-access-editor';
 
-export interface WebsiteAccessCardProps {
+interface WebsiteAccessCardProps {
   /** Unique within the page: ids of the checkboxes. */
   readonly idPrefix: string;
   readonly websiteName: string;

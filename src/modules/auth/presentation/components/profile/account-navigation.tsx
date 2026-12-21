@@ -2,6 +2,8 @@ import { I18nProvider } from '@components/providers/i18n-provider';
 
 import type { Locale } from '@i18n';
 
+import { escalate } from '@lib/errors/escalate';
+
 import { getAuthQueries } from '../../../composition';
 
 import { AccountMenu } from './account-menu.client';
@@ -13,7 +15,7 @@ export async function AccountNavigation({ locale }: { readonly locale: Locale })
     if (result.error.kind === 'unauthorized') {
       return null;
     }
-    throw new Error(result.error.code, { cause: result.error });
+    escalate(result.error);
   }
   const { name, email, image } = result.value;
   return (

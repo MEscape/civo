@@ -10,7 +10,7 @@ import { buildQueryString } from '@lib/utils';
 import { authRoutes } from '../../routes';
 import { AuthPanel } from '../shared/auth-panel';
 
-export interface EmailVerificationResultProps {
+interface EmailVerificationResultProps {
   /** True when the provider redirected back with an `error` parameter. */
   readonly hasFailed: boolean;
   readonly invitationToken?: string | undefined;

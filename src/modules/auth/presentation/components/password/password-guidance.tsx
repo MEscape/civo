@@ -10,7 +10,7 @@ import { StrengthMeter } from './strength-meter';
 
 import type { Requirement } from './requirement-list';
 
-export interface PasswordGuidanceProps {
+interface PasswordGuidanceProps {
   /** The id the password input points at with `aria-describedby`. */
   readonly id: string;
   readonly password: string;

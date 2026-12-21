@@ -9,12 +9,13 @@ import { getTranslations } from '@i18n/server';
 
 import { orNotFound } from '@lib/errors/or-not-found';
 
-import { getAuthQueries, getHeldPermissions } from '../../../composition';
+import { actorHasPermission } from '../../../application/contracts/auth-constraints';
+import { getAuthQueries } from '../../../composition';
 import { invitePageParamsSchema } from '../../schemas/invite-user-form-schema';
 
 import { InviteUserForm } from './invite-user-form.client';
 
-export interface InviteUserAdministrationProps {
+interface InviteUserAdministrationProps {
   readonly locale: Locale;
   readonly scope:
     { readonly kind: 'website'; readonly websiteId: string } | { readonly kind: 'global' };
@@ -29,8 +30,11 @@ export interface InviteUserAdministrationProps {
 async function readTargets(scope: InviteUserAdministrationProps['scope']) {
   const queries = getAuthQueries();
   if (scope.kind === 'website') {
-    await orNotFound(queries.authorizeWebsiteAccess.execute('user.manage', scope.websiteId));
+    const { tenantId } = await orNotFound(
+      queries.authorizeWebsiteAccess.execute('user.manage', scope.websiteId),
+    );
     return {
+      initialTenantId: tenantId,
       websites: undefined,
       isTruncated: false,
       canInvitePlatformAdmin: false,
@@ -38,14 +42,18 @@ async function readTargets(scope: InviteUserAdministrationProps['scope']) {
     } as const;
   }
 
-  const [options, held] = await Promise.all([
+  const [options, actorResult] = await Promise.all([
     queries.listManageableWebsites.execute(),
-    getHeldPermissions(['platform.admin.manage']),
+    queries.getCurrentActor.execute(),
   ]);
   const { websites, isTruncated } = orNotFound(options);
-  const canInvitePlatformAdmin = held.has('platform.admin.manage');
+  const canInvitePlatformAdmin = actorHasPermission(
+    orNotFound(actorResult),
+    'platform.admin.manage',
+  );
 
   return {
+    initialTenantId: undefined,
     websites,
     isTruncated,
     canInvitePlatformAdmin,
@@ -97,7 +105,7 @@ export async function InviteUserAdministration({
             step={params.step}
             listHref={listHref}
             initialRole={params.role ?? 'viewer'}
-            initialTenantId={scope.kind === 'website' ? scope.websiteId : undefined}
+            initialTenantId={targets.initialTenantId}
             websites={targets.websites}
             canInvitePlatformAdmin={targets.canInvitePlatformAdmin}
           />

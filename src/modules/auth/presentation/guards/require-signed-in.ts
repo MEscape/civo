@@ -4,6 +4,8 @@ import { redirect } from '@i18n';
 
 import { getLocale } from '@i18n/server';
 
+import { escalate } from '@lib/errors/escalate';
+
 import { getAuthQueries } from '../../composition';
 import { authRoutes } from '../routes';
 
@@ -17,7 +19,7 @@ import type { ActorView } from '../../application/contracts/auth-views';
  * exposes data.
  *
  * Only "not signed in" redirects, to sign-in in the visitor's language. An infrastructure failure is unexpected
- * and must reach `error.tsx` instead of bouncing the user to sign-in.
+ * and escalates through the shared route logger to `error.tsx` instead of bouncing the user to sign-in.
  */
 export async function requireSignedIn(returnTo?: string): Promise<ActorView> {
   const result = await getAuthQueries().getCurrentActor.execute();
@@ -28,5 +30,5 @@ export async function requireSignedIn(returnTo?: string): Promise<ActorView> {
   if (result.error.kind === 'unauthorized') {
     redirect({ href: authRoutes.signIn(returnTo), locale: await getLocale() });
   }
-  throw new Error(result.error.code, { cause: result.error });
+  escalate(result.error);
 }

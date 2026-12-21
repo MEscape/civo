@@ -161,6 +161,22 @@ describe('user administration inside one website', () => {
     expect(world.listManageableWebsites).not.toHaveBeenCalled();
   });
 
+  it('uses canonical tenantId from listUsers when scope.websiteId is uppercase', async () => {
+    const view = await loadUsersAdministration({
+      locale: 'en',
+      pathname: '/websites/one/users',
+      scope: { ...WEBSITE, websiteId: SITE_ONE.toUpperCase() },
+      queries: world.queries,
+      searchParams: {},
+    });
+    expect(view.websites).toEqual([{ id: SITE_ONE, name: 'One' }]);
+    expect(view.manageableTenantIds).toEqual([SITE_ONE]);
+    expect(world.listInvitations).toHaveBeenCalledWith(expect.anything(), {
+      kind: 'website',
+      tenantId: SITE_ONE,
+    });
+  });
+
   it('bounds invalid invitation page input and omits the first page from links', async () => {
     const view = await loadUsersAdministration({
       locale: 'en',

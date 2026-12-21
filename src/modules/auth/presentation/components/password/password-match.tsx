@@ -4,7 +4,7 @@ import { Check } from '@components/icons/icons';
 
 import { useTranslations } from '@i18n/client';
 
-export interface PasswordMatchProps {
+interface PasswordMatchProps {
   readonly id: string;
   readonly password: string;
   readonly confirmation: string;

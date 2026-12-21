@@ -73,4 +73,17 @@ describe('rating a password while it is typed', () => {
     // Parts shorter than three characters are noise, not details.
     expect(assessPassword('Kqzv7bmwTrxpy9Lh', ['jo@x.de']).avoidsPersonalInfo).toBeNull();
   });
+
+  it('does not falsely treat first-column keys as keyboard neighbours of unrelated characters', () => {
+    // q, a, y, z, 1 sit at index 0 of keyboard rows; previously row.indexOf(other) === -1 satisfied |0 - (-1)| === 1.
+    const result = assessPassword('q!a#y$z%1&q*a+y=z?');
+    expect(result.isNotCommon).toBe(true);
+    expect(result.level).toBe(4);
+  });
+
+  it('recognizes Unicode personal names such as German umlauts', () => {
+    const result = assessPassword('K9!jörg#X7$mQ2p', ['Jörg Bär']);
+    expect(result.avoidsPersonalInfo).toBe(false);
+    expect(result.level).toBeLessThanOrEqual(2);
+  });
 });

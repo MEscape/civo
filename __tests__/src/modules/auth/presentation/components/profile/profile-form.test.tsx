@@ -85,4 +85,22 @@ describe('ProfileForm', () => {
     expect(screen.getByLabelText('Display name')).toHaveValue('Edited name');
     expect(await screen.findByRole('button', { name: 'Save changes' })).toBeEnabled();
   });
+
+  it('returns to clean state when a valid photo selection is cleared', async () => {
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
+    const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    show();
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(save).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Profile photo'), {
+      target: { files: [new File([new Uint8Array(64)], 'avatar.png', { type: 'image/png' })] },
+    });
+    await waitFor(() => expect(save).toBeEnabled());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    await waitFor(() => expect(save).toBeDisabled());
+    createUrl.mockRestore();
+    revokeUrl.mockRestore();
+  });
 });

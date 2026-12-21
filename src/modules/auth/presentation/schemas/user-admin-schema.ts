@@ -16,12 +16,14 @@ import { emailSchema } from './auth-fields-schema';
 const opaqueIdSchema = z.string().refine(isValidOpaqueId);
 const websiteTenantIdSchema = z
   .string()
-  .refine(isValidWebsiteTenantId, { message: CODES.tenantInvalid });
+  .refine(isValidWebsiteTenantId, { message: CODES.tenantInvalid })
+  .transform((value) => value.toLowerCase());
 const invitationScopeTenantIdSchema = z
   .string()
   .refine((value) => value === PLATFORM_TENANT_ID || isValidWebsiteTenantId(value), {
     message: CODES.tenantInvalid,
-  });
+  })
+  .transform((value) => (value === PLATFORM_TENANT_ID ? value : value.toLowerCase()));
 
 const roleSchema = z.enum(ROLES, { message: CODES.roleInvalid });
 const filterRoleSchema = z.union([roleSchema, z.literal('platform_admin')]);
@@ -76,7 +78,12 @@ export const userListParamsSchema = pageParamsSchema.extend({
   invitationsPage: z.string().optional().catch(undefined),
   q: z.string().trim().max(CREDENTIAL_LIMITS.searchMax).optional().catch(undefined),
   role: filterRoleSchema.optional().catch(undefined),
-  website: z.string().refine(isValidWebsiteTenantId).optional().catch(undefined),
+  website: z
+    .string()
+    .refine(isValidWebsiteTenantId)
+    .transform((value) => value.toLowerCase())
+    .optional()
+    .catch(undefined),
   /** Set by the invite page after sending, so the list says the invitation went out. */
   invited: z.literal('1').optional().catch(undefined),
   sort: z.string().optional().catch(undefined),

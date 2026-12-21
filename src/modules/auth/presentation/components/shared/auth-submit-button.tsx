@@ -1,7 +1,7 @@
 import { Spinner } from '@components/icons/icons';
 import { Button } from '@components/ui/button';
 
-export interface AuthSubmitButtonProps {
+interface AuthSubmitButtonProps {
   readonly isPending: boolean;
   readonly label: string;
   /** What it says while the request runs. */

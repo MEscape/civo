@@ -22,7 +22,7 @@ import { UsersTable } from './users-table';
 import type { UsersScope } from '../../loaders/load-users-administration';
 import type { AuthTranslator } from '../../translation/translator';
 
-export interface UsersAdministrationProps {
+interface UsersAdministrationProps {
   readonly locale: Locale;
   /** The page address without its query: filters and pages are links back to it. */
   readonly pathname: string;

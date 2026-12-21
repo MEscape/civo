@@ -13,7 +13,7 @@ import { cn } from '@lib/utils';
 
 import { usePasswordField } from '../../hooks/use-password-field';
 
-export interface PasswordFieldProps extends Omit<ComponentProps<typeof Input>, 'type' | 'id'> {
+interface PasswordFieldProps extends Omit<ComponentProps<typeof Input>, 'type' | 'id'> {
   readonly id: string;
   readonly label: string;
   /** Short help shown below the input. */

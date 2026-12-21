@@ -10,7 +10,12 @@ import {
   parseResetPasswordPageParams,
   parseSignInPageParams,
 } from '@modules/auth/presentation/schemas/page-params-schema';
-import { inviteUserSchema } from '@modules/auth/presentation/schemas/user-admin-schema';
+import {
+  inviteUserSchema,
+  removeUserAccessSchema,
+  setUserAccessSchema,
+  userListParamsSchema,
+} from '@modules/auth/presentation/schemas/user-admin-schema';
 
 const SITE_1 = '00000000-0000-4000-8000-000000000001';
 const INVITE = { scope: 'website' as const, email: 'ada@example.org', role: 'viewer' };
@@ -19,12 +24,28 @@ describe('invitation boundary validation', () => {
   it('accepts token-only confirmation for an authenticated existing account', () => {
     expect(acceptInvitationSchema.safeParse({ token: 'token' }).success).toBe(true);
   });
-  it('accepts the current website flow and an explicit platform-selected website', () => {
+  it('accepts the current website flow and normalizes uppercase website UUIDs to lowercase', () => {
     expect(inviteUserSchema.safeParse(INVITE).success).toBe(true);
-    const parsed = inviteUserSchema.parse({ ...INVITE, tenantId: SITE_1 });
+    const parsed = inviteUserSchema.parse({ ...INVITE, tenantId: SITE_1.toUpperCase() });
     if (parsed.scope === 'website') {
       expect(parsed.tenantId).toBe(SITE_1);
     }
+    expect(
+      setUserAccessSchema.parse({
+        userId: 'u1',
+        tenantId: SITE_1.toUpperCase(),
+        roles: ['viewer'],
+        expectedRoles: [],
+      }).tenantId,
+    ).toBe(SITE_1);
+    expect(
+      removeUserAccessSchema.parse({
+        userId: 'u1',
+        tenantId: SITE_1.toUpperCase(),
+        expectedRoles: ['viewer'],
+      }).tenantId,
+    ).toBe(SITE_1);
+    expect(userListParamsSchema.parse({ website: SITE_1.toUpperCase() }).website).toBe(SITE_1);
   });
 
   it('accepts platform invitations without role or tenantId', () => {

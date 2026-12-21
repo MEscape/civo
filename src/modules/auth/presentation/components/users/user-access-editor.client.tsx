@@ -18,12 +18,12 @@ import { WebsiteAccessCard } from './website-access-card';
 
 import type { TenantRole } from '../../../application/contracts/auth-constraints';
 
-export interface AccessWebsite {
+interface AccessWebsite {
   readonly id: string;
   readonly name: string;
 }
 
-export interface UserAccessEditorProps {
+interface UserAccessEditorProps {
   readonly userId: string;
   readonly userName: string;
   readonly userEmail: string;
