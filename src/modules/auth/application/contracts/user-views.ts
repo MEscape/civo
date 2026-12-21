@@ -4,7 +4,7 @@ import type { AppResultAsync } from '@lib/result';
 import type { UserSortField } from './auth-constraints';
 import type { TenantId } from '../../domain/models/ids';
 import type { InvitationRole } from '../../domain/models/invitation';
-import type { TenantRole } from '../../domain/models/role';
+import type { PlatformRole, TenantRole } from '../../domain/models/role';
 
 export type { TenantRole };
 
@@ -127,7 +127,7 @@ export interface MemberSummaryView {
 export interface ListUsersOptions {
   readonly tenantId?: string;
   readonly text: string | null;
-  readonly role: TenantRole | 'platform_admin' | null;
+  readonly role: TenantRole | PlatformRole | null;
   readonly sort: SortSpec<UserSortField>;
   readonly page: PageRequest;
 }

@@ -9,7 +9,7 @@ import { PLATFORM_TENANT_ID } from '../../domain/models/tenant';
 import { MAX_WEBSITE_OPTIONS } from '../auth-limits';
 import { loadAuthorizedInvitationScope } from '../services/load-authorized-invitation-scope';
 
-import type { UserAdministrationDependencies } from '../auth-dependencies';
+import type { InvitationListDependencies } from '../auth-dependencies';
 import type { AuthorizationError } from '../authorization-service';
 import type {
   InvitationListScope,
@@ -19,7 +19,7 @@ import type {
 
 /** The invitations of the authorized scope that can still be accepted, newest first. */
 export class ListInvitations {
-  constructor(private readonly deps: UserAdministrationDependencies) {}
+  constructor(private readonly deps: InvitationListDependencies) {}
 
   execute(
     page: PageRequest,

@@ -1,6 +1,6 @@
 import type { ForbiddenAppError, InfrastructureAppError, ValidationAppError } from '@lib/errors';
-import { err, errAsync, ok, okAsync } from '@lib/result';
-import type { AppResult, AppResultAsync } from '@lib/result';
+import { errAsync, okAsync } from '@lib/result';
+import type { AppResultAsync } from '@lib/result';
 
 import { permissionDenied, tenantInvalid } from '../../domain/errors/auth-errors';
 import { actorHasPermission } from '../../domain/models/authorize';
@@ -117,30 +117,69 @@ export function nameReachedWebsites(
   }));
 }
 
-export function selectWebsiteInScope(
-  tenantIds: readonly TenantId[] | null,
-  rawTenantId: string,
-  denial: {
-    readonly audit: SecurityAuditLog;
+function authorizeActorInWebsite(
+  deps: Pick<Dependencies, 'members' | 'audit'>,
+  input: {
     readonly actor: Actor;
+    readonly tenantId: TenantId;
     readonly permission: Permission;
   },
-): AppResult<TenantId, ValidationAppError | ForbiddenAppError> {
-  const selected = parseTenantHint(rawTenantId);
-  if (selected === null) {
-    return err(tenantInvalid());
-  }
-  if (tenantIds !== null && !tenantIds.includes(selected)) {
-    return err(
+): AppResultAsync<AuthorizedScope, ScopeError> {
+  const { actor, tenantId, permission } = input;
+  return rolesInWebsite(deps, actor, tenantId).andThen((roles) => {
+    const actorInWebsite = { ...actor, tenantId, roles };
+    if (actorHasPermission(actorInWebsite, permission)) {
+      return okAsync({ actor: actorInWebsite, tenantId });
+    }
+    const reason: DenialReason =
+      tenantId !== actor.tenantId && roles.length === 0 ? 'tenant_mismatch' : 'permission_missing';
+    return errAsync(
       recordPermissionDenial({
-        audit: denial.audit,
-        actor: denial.actor,
-        permission: denial.permission,
-        reason: selected !== denial.actor.tenantId ? 'tenant_mismatch' : 'permission_missing',
+        audit: deps.audit,
+        actor,
+        permission,
+        reason,
       }),
     );
+  });
+}
+
+/**
+ * Authorizes an explicit website selection within a resolved user-management scope.
+ * When the manager's allowlist was truncated, verifies membership directly on the named website
+ * so valid websites beyond `MAX_WEBSITE_OPTIONS` remain reachable instead of returning 403.
+ */
+export function selectAuthorizedWebsiteInScope(
+  deps: Pick<Dependencies, 'members' | 'audit'>,
+  input: {
+    readonly scope: UserManagementScope;
+    readonly tenantId: string;
+    readonly permission: Permission;
+  },
+): AppResultAsync<TenantId, ScopeError> {
+  const { scope, permission } = input;
+  const selected = parseTenantHint(input.tenantId);
+  if (selected === null) {
+    return errAsync(tenantInvalid());
   }
-  return ok(selected);
+  if (scope.tenantIds === null || scope.tenantIds.includes(selected)) {
+    return okAsync(selected);
+  }
+  if (scope.isTruncated) {
+    return authorizeActorInWebsite(deps, {
+      actor: scope.actor,
+      tenantId: selected,
+      permission,
+    }).map(({ tenantId }) => tenantId);
+  }
+  return errAsync(
+    recordPermissionDenial({
+      audit: deps.audit,
+      actor: scope.actor,
+      permission,
+      reason: selected !== scope.actor.tenantId ? 'tenant_mismatch' : 'permission_missing',
+    }),
+  );
 }
 
 export function loadAuthorizedUserManagementScope(
@@ -174,23 +213,10 @@ export function loadAuthorizedWebsite(
       if (tenantId === null) {
         return errAsync(tenantInvalid());
       }
-      return rolesInWebsite(deps, actor, tenantId).andThen((roles) => {
-        const actorInWebsite = { ...actor, tenantId, roles };
-        if (actorHasPermission(actorInWebsite, options.permission)) {
-          return okAsync({ actor: actorInWebsite, tenantId });
-        }
-        const reason: DenialReason =
-          tenantId !== actor.tenantId && roles.length === 0
-            ? 'tenant_mismatch'
-            : 'permission_missing';
-        return errAsync(
-          recordPermissionDenial({
-            audit: deps.audit,
-            actor,
-            permission: options.permission,
-            reason,
-          }),
-        );
+      return authorizeActorInWebsite(deps, {
+        actor,
+        tenantId,
+        permission: options.permission,
       });
     });
 }

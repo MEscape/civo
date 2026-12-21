@@ -17,7 +17,6 @@ export const PERMISSIONS = [
   'website.list.all',
   'website.read',
   'website.update',
-  'website.delete',
 
   // Themes
   'theme.update',

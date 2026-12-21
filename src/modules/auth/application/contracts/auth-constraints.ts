@@ -11,9 +11,8 @@ export {
   CREDENTIAL_LIMITS,
   EMAIL_PATTERN,
 } from '../../domain/models/credentials';
-export { actorHasPermission } from '../../domain/models/authorize';
-export { ROLES } from '../../domain/models/role';
-export type { Role, TenantRole } from '../../domain/models/role';
+export { PLATFORM_ADMIN_ROLE, ROLES } from '../../domain/models/role';
+export type { PlatformRole, Role, TenantRole } from '../../domain/models/role';
 export { isInvitationToken } from '../../domain/models/invitation';
 export type { InvitationRole } from '../../domain/models/invitation';
 export { INVITATION_PAGE_SIZE } from '../auth-limits';

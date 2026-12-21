@@ -49,7 +49,7 @@ import { ListReachablePermissions } from './application/queries/list-reachable-p
 import { ListUsers } from './application/queries/list-users';
 import { PreviewInvitation } from './application/queries/preview-invitation';
 import { ResolveMemberNames } from './application/queries/resolve-member-names';
-import { unauthenticated } from './domain/errors/auth-errors';
+import { AUTH_ERROR_CODES, unauthenticated } from './domain/errors/auth-errors';
 import { AuthAuditAccess } from './infrastructure/access/auth-audit-access';
 import {
   LEVEL_BY_EVENT,
@@ -327,7 +327,10 @@ export async function runAuthStartup(): Promise<void> {
       const { invited, skipped, failed } = outcome.value;
       logger.info('auth.bootstrap_platform_admins', { invited, skipped, failed });
     }
-  } catch (error) {
-    logger.error('auth.bootstrap_failed', error);
+  } catch {
+    logger.error('auth.bootstrap_failed', {
+      kind: 'infrastructure',
+      code: AUTH_ERROR_CODES.invitationFailed,
+    });
   }
 }

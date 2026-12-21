@@ -11,15 +11,13 @@ import { hasPlatformAuthority } from '../services/load-authorized-user-managemen
 
 import type { Actor } from '../../domain/models/actor';
 import type { ActorId, TenantId } from '../../domain/models/ids';
-import type { UserAdministrationDependencies } from '../auth-dependencies';
+import type { MemberNamesDependencies } from '../auth-dependencies';
 import type {
   MemberNameListing,
   MemberNameView,
   ResolveMemberNamesScope,
 } from '../contracts/user-views';
 import type { ScopeError } from '../services/load-authorized-user-management';
-
-export type { ResolveMemberNamesScope };
 
 /**
  * Resolves display names (never email addresses) for member ids within the caller's authorized
@@ -28,7 +26,7 @@ export type { ResolveMemberNamesScope };
  * website(s) or hold platform administrator authority.
  */
 export class ResolveMemberNames {
-  constructor(private readonly deps: UserAdministrationDependencies) {}
+  constructor(private readonly deps: MemberNamesDependencies) {}
 
   execute(
     rawIds: readonly string[],

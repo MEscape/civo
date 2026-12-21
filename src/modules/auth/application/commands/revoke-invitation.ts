@@ -5,7 +5,7 @@ import type { AppResultAsync } from '@lib/result';
 import { parseInvitationId } from '../../domain/models/ids';
 import { loadAuthorizedInvitationRevocation } from '../services/load-authorized-invitation-scope';
 
-import type { UserAdministrationDependencies } from '../auth-dependencies';
+import type { InvitationRevokeDependencies } from '../auth-dependencies';
 import type { AuthorizationError } from '../authorization-service';
 
 /**
@@ -14,7 +14,7 @@ import type { AuthorizationError } from '../authorization-service';
  * matches nothing, and an id that is not one is simply "already gone".
  */
 export class RevokeInvitation {
-  constructor(private readonly deps: UserAdministrationDependencies) {}
+  constructor(private readonly deps: InvitationRevokeDependencies) {}
 
   execute(
     rawInvitationId: string,

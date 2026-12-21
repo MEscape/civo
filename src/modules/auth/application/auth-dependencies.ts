@@ -29,7 +29,7 @@ export interface CurrentActorDependencies {
   readonly currentActor: CurrentActorProvider;
 }
 
-/** What every administration use case (users, roles, invitations) is built from. */
+/** Full administration dependency bag wired by `composition.ts`; individual use cases take narrow slices. */
 export interface UserAdministrationDependencies {
   readonly bootstrapAdminEmails?: ReadonlySet<string>;
   readonly authorization: AuthorizationService;
@@ -57,6 +57,49 @@ export interface BootstrapDependencies {
 export interface InviteUserDependencies extends UserAdministrationDependencies {
   readonly rateLimiter: RateLimiter;
 }
+
+export interface PlatformAdminGrantDependencies {
+  readonly authorization: AuthorizationService;
+  readonly members: MembershipRepository;
+  readonly directory: UserDirectory;
+  readonly audit: SecurityAuditLog;
+}
+
+export interface PlatformAdminRevokeDependencies extends PlatformAdminGrantDependencies {
+  readonly bootstrapAdminEmails?: ReadonlySet<string>;
+}
+
+export interface InvitationRevokeDependencies {
+  readonly authorization: AuthorizationService;
+  readonly members: MembershipRepository;
+  readonly invitations: InvitationRepository;
+  readonly audit: SecurityAuditLog;
+}
+
+export type MemberSummaryDependencies = Pick<
+  UserAdministrationDependencies,
+  'authorization' | 'members' | 'invitations' | 'clock' | 'audit'
+>;
+
+export type EmployeeListDependencies = Pick<
+  UserAdministrationDependencies,
+  'authorization' | 'members' | 'directory' | 'audit'
+>;
+
+export type InvitationListDependencies = Pick<
+  UserAdministrationDependencies,
+  'authorization' | 'members' | 'invitations' | 'tenants' | 'clock' | 'audit'
+>;
+
+export type UserListDependencies = Pick<
+  UserAdministrationDependencies,
+  'authorization' | 'members' | 'directory' | 'tenants' | 'audit' | 'bootstrapAdminEmails'
+>;
+
+export type MemberNamesDependencies = Pick<
+  UserAdministrationDependencies,
+  'authorization' | 'members' | 'directory' | 'audit' | 'bootstrapAdminEmails'
+>;
 
 /** What the platform-wide user listing is built from: who may ask, auditing, and the stores it reads. */
 export type PlatformUserListDependencies = Pick<

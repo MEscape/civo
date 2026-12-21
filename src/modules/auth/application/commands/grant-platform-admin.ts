@@ -1,4 +1,4 @@
-import type { ConflictAppError, InfrastructureAppError, NotFoundAppError } from '@lib/errors';
+import type { InfrastructureAppError, NotFoundAppError } from '@lib/errors';
 import { errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
@@ -8,11 +8,10 @@ import { findAccount } from '../services/find-account';
 
 import type { Actor } from '../../domain/models/actor';
 import type { DirectoryUser } from '../../domain/ports/user-directory.port';
-import type { UserAdministrationDependencies } from '../auth-dependencies';
+import type { PlatformAdminGrantDependencies } from '../auth-dependencies';
 import type { AuthorizationError } from '../authorization-service';
 
-type GrantPlatformAdminError =
-  AuthorizationError | InfrastructureAppError | NotFoundAppError | ConflictAppError;
+type GrantPlatformAdminError = AuthorizationError | InfrastructureAppError | NotFoundAppError;
 
 /**
  * Makes an existing verified account a platform administrator. Only a platform
@@ -20,7 +19,7 @@ type GrantPlatformAdminError =
  * Idempotent: granting to someone who already holds the role emits no duplicate audit event.
  */
 export class GrantPlatformAdmin {
-  constructor(private readonly deps: UserAdministrationDependencies) {}
+  constructor(private readonly deps: PlatformAdminGrantDependencies) {}
 
   execute(rawUserId: string): AppResultAsync<undefined, GrantPlatformAdminError> {
     return this.deps.authorization

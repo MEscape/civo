@@ -1,17 +1,18 @@
 import { loadClampedPage, toPage } from '@lib/pagination';
 import type { Page, PageRequest } from '@lib/pagination';
-import { ResultAsync, okAsync, errAsync } from '@lib/result';
+import { ResultAsync, errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { tenantInvalid } from '../../domain/errors/auth-errors';
 import { actorHasPermission } from '../../domain/models/authorize';
+import { PLATFORM_ADMIN_ROLE } from '../../domain/models/role';
 import { listPlatformAdministratorIds } from '../services/list-platform-administrator-ids';
 import { loadAuthorizedWebsite } from '../services/load-authorized-user-management';
 import { toAccountView } from '../user-view-mappers';
 
 import type { Actor } from '../../domain/models/actor';
 import type { TenantId } from '../../domain/models/ids';
-import type { UserAdministrationDependencies } from '../auth-dependencies';
+import type { UserListDependencies } from '../auth-dependencies';
 import type { ListUsersOptions, UserListing, UserView } from '../contracts/user-views';
 import type { ScopeError } from '../services/load-authorized-user-management';
 
@@ -24,7 +25,7 @@ import type { ScopeError } from '../services/load-authorized-user-management';
  * able to change it.
  */
 export class ListUsers {
-  constructor(private readonly deps: UserAdministrationDependencies) {}
+  constructor(private readonly deps: UserListDependencies) {}
 
   execute(options: ListUsersOptions): AppResultAsync<UserListing, ScopeError> {
     return loadAuthorizedWebsite(this.deps, {
@@ -42,7 +43,7 @@ export class ListUsers {
 
     return ResultAsync.combine([
       members.listMembers(tenantId, {
-        role: options.role === 'platform_admin' ? null : options.role,
+        role: options.role === PLATFORM_ADMIN_ROLE ? null : options.role,
       }),
       listPlatformAdministratorIds(this.deps),
       tenants.findName(tenantId),
@@ -61,7 +62,7 @@ export class ListUsers {
           selfId: actor.id,
         });
         const ids = [...roster.members.keys()].filter(
-          (id) => options.role !== 'platform_admin' || adminIds.has(id),
+          (id) => options.role !== PLATFORM_ADMIN_ROLE || adminIds.has(id),
         );
         if (ids.length === 0) {
           return okAsync(toListing(toPage([], 0, { ...options.page, page: 1 })));

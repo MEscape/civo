@@ -27,6 +27,15 @@ describe('role table', () => {
     }
   });
 
+  it('grants every declared permission to at least one role so no orphan permissions accumulate', () => {
+    const allRoles: readonly Role[] = [...ROLES, PLATFORM_ADMIN_ROLE];
+    const grantedByAnyRole = new Set(allRoles.flatMap((role) => permissionsForRole(role)));
+
+    for (const permission of PERMISSIONS) {
+      expect(grantedByAnyRole.has(permission), `no role grants ${permission}`).toBe(true);
+    }
+  });
+
   it('gives a role that can open the editor everything opening it takes', () => {
     // The editor session needs `page.update`; its route reads the website, the page list and the datasets.
     const openers = ROLES.filter((role) => holds(role, 'page.update'));

@@ -4,7 +4,7 @@ import type { AppResultAsync } from '@lib/result';
 import { ROLES } from '../../domain/models/role';
 import { loadAuthorizedWebsite } from '../services/load-authorized-user-management';
 
-import type { UserAdministrationDependencies } from '../auth-dependencies';
+import type { MemberSummaryDependencies } from '../auth-dependencies';
 import type { MemberSummaryView } from '../contracts/user-views';
 import type { ScopeError } from '../services/load-authorized-user-management';
 
@@ -15,7 +15,7 @@ import type { ScopeError } from '../services/load-authorized-user-management';
  * never counting reserved platform/unassigned scopes.
  */
 export class GetMemberSummary {
-  constructor(private readonly deps: UserAdministrationDependencies) {}
+  constructor(private readonly deps: MemberSummaryDependencies) {}
 
   execute(rawTenantId?: string): AppResultAsync<MemberSummaryView, ScopeError> {
     const { members, invitations, clock } = this.deps;

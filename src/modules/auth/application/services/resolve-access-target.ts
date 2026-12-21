@@ -6,6 +6,7 @@ import type {
 } from '@lib/errors';
 import { ResultAsync, errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
+import { unique } from '@lib/utils';
 
 import {
   accessConflict,
@@ -21,7 +22,7 @@ import { hasPlatformAuthority, resolveTenantReach } from './load-authorized-user
 import { membershipWriteOptions } from './membership-write-options';
 
 import type { Actor } from '../../domain/models/actor';
-import type { ActorId } from '../../domain/models/ids';
+import type { ActorId, TenantId } from '../../domain/models/ids';
 import type {
   MembershipWriteOptions,
   MembershipWriteOutcome,
@@ -63,15 +64,23 @@ export function toMembershipWriteError(
 /** Platform authority sees everyone; a manager only people who belong to a website they manage. */
 function isVisibleTo(
   deps: PlatformAccessDependencies,
-  actor: Actor,
-  subject: ActorId,
+  input: {
+    readonly actor: Actor;
+    readonly targetTenantId: TenantId;
+    readonly subject: ActorId;
+  },
 ): AppResultAsync<boolean, AccessTargetError> {
+  const { actor, targetTenantId, subject } = input;
   if (hasPlatformAuthority(actor)) {
     return okAsync(true);
   }
-  return resolveTenantReach(deps, actor, 'user.manage').andThen(({ tenantIds }) =>
-    deps.members.findMembersAmong([subject], tenantIds).map((found) => found.length > 0),
-  );
+  return resolveTenantReach(deps, actor, 'user.manage').andThen(({ tenantIds }) => {
+    // Include the already-authorized target website so a truncated allowlist never hides its own members.
+    const visibleTenants = tenantIds === null ? null : unique([...tenantIds, targetTenantId]);
+    return deps.members
+      .findMembersAmong([subject], visibleTenants)
+      .map((found) => found.length > 0);
+  });
 }
 
 /**
@@ -97,7 +106,7 @@ function resolveAccessTarget(
       ResultAsync.combine([
         deps.tenants.exists(tenantId),
         findAccount(deps.directory, subject),
-        isVisibleTo(deps, actor, subject),
+        isVisibleTo(deps, { actor, targetTenantId: tenantId, subject }),
       ] as const).map(([isWebsite, account, isVisible]) => ({
         subject,
         isWebsite,

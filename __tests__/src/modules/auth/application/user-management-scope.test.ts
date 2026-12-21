@@ -153,6 +153,72 @@ describe('user management across independently authorized websites', () => {
       'infrastructure',
     );
   });
+
+  it('authorizes an explicit website filter even when the manager allowlist is truncated', async () => {
+    const { deps, directoryReads } = userManagementScopeWorld();
+    deps.members.findTenantIdsWithRoles = () => okAsync({ tenantIds: [IDS.a], isTruncated: true });
+
+    const users = (
+      await new ListPlatformUsers(deps).execute({ ...OPTIONS, tenantId: IDS.b })
+    )._unsafeUnwrap();
+    expect(users.users.items.map((user) => user.id)).toEqual([IDS.beta, IDS.manager, IDS.shared]);
+    expect(users.manageableTenantIds).toEqual([IDS.a, IDS.b]);
+    expect(users.users.items.find((user) => user.id === IDS.beta)?.memberships).toEqual([
+      { tenantId: IDS.b, roles: ['editor'] },
+    ]);
+
+    const invitations = (
+      await new ListInvitations(deps).execute(OPTIONS.page, { kind: 'global', tenantId: IDS.b })
+    )._unsafeUnwrap();
+    expect(invitations.items.map((invitation) => invitation.tenantId)).toEqual([IDS.b]);
+    expect(invitations.isTruncated).toBe(false);
+
+    // A website the manager does not manage is still refused even when the allowlist is truncated.
+    const readsBeforeDenied = directoryReads.length;
+    expect(
+      (
+        await new ListPlatformUsers(deps).execute({ ...OPTIONS, tenantId: IDS.c })
+      )._unsafeUnwrapErr().kind,
+    ).toBe('forbidden');
+    expect(directoryReads).toHaveLength(readsBeforeDenied);
+  });
+
+  it('short-circuits empty narrowed people in ListPlatformUsers without querying directory or memberships', async () => {
+    const { deps, directoryReads } = userManagementScopeWorld();
+    let membershipReads = 0;
+    const originalListMemberships = deps.members.listMembershipsOf;
+    deps.members.listMembershipsOf = (...args) => {
+      membershipReads += 1;
+      return originalListMemberships(...args);
+    };
+
+    const empty = (
+      await new ListPlatformUsers(deps).execute({
+        ...OPTIONS,
+        role: 'employee',
+        page: { page: 5, pageSize: 25 },
+      })
+    )._unsafeUnwrap();
+    expect(empty.users.items).toEqual([]);
+    expect(empty.users.total).toBe(0);
+    expect(empty.users.page).toBe(1);
+    expect(directoryReads).toEqual([]);
+    expect(membershipReads).toBe(0);
+  });
+
+  it('keeps target-website members editable even when the manager allowlist is truncated', async () => {
+    const { deps, roster } = userManagementScopeWorld();
+    deps.members.findTenantIdsWithRoles = () => okAsync({ tenantIds: [IDS.a], isTruncated: true });
+
+    const changed = await new SetUserAccess(deps).execute({
+      userId: IDS.beta,
+      tenantId: IDS.b,
+      roles: ['viewer'],
+      expectedRoles: ['editor'],
+    });
+    expect(changed.isOk()).toBe(true);
+    expect(roster.get(IDS.b)?.get(IDS.beta)).toEqual(['viewer']);
+  });
 });
 
 describe('bootstrap roles and missing websites', () => {

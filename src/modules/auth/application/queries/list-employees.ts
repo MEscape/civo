@@ -5,7 +5,7 @@ import { MAX_EMPLOYEES_LISTED } from '../auth-limits';
 import { findAccountsByIds } from '../services/find-account';
 import { loadAuthorizedWebsite } from '../services/load-authorized-user-management';
 
-import type { UserAdministrationDependencies } from '../auth-dependencies';
+import type { EmployeeListDependencies } from '../auth-dependencies';
 import type { EmployeeListing } from '../contracts/user-views';
 import type { ScopeError } from '../services/load-authorized-user-management';
 
@@ -16,7 +16,7 @@ import type { ScopeError } from '../services/load-authorized-user-management';
  * directory.
  */
 export class ListEmployees {
-  constructor(private readonly deps: UserAdministrationDependencies) {}
+  constructor(private readonly deps: EmployeeListDependencies) {}
 
   execute(rawWebsiteId: string): AppResultAsync<EmployeeListing, ScopeError> {
     const { members, directory } = this.deps;

@@ -14,7 +14,7 @@ import { findAccount } from '../services/find-account';
 
 import type { Actor } from '../../domain/models/actor';
 import type { DirectoryUser } from '../../domain/ports/user-directory.port';
-import type { UserAdministrationDependencies } from '../auth-dependencies';
+import type { PlatformAdminRevokeDependencies } from '../auth-dependencies';
 import type { AuthorizationError } from '../authorization-service';
 
 type RevokePlatformAdminError =
@@ -26,7 +26,7 @@ type RevokePlatformAdminError =
  * audit event is driven directly by the locked deletion outcome (no TOCTOU race).
  */
 export class RevokePlatformAdmin {
-  constructor(private readonly deps: UserAdministrationDependencies) {}
+  constructor(private readonly deps: PlatformAdminRevokeDependencies) {}
 
   execute(rawUserId: string): AppResultAsync<undefined, RevokePlatformAdminError> {
     return this.deps.authorization

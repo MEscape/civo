@@ -5,7 +5,7 @@ import type { AppResultAsync } from '@lib/result';
 import { fromRateLimitFailure } from '../../domain/errors/auth-errors';
 import { createProfileDraft } from '../../domain/models/profile';
 import { AUTH_RATE_LIMITS } from '../rate-limits';
-import { loadAuthorizedOwnProfile } from '../services/load-authorized-own-profile';
+import { loadAuthorizedOwnActor } from '../services/load-authorized-own-profile';
 
 import type { ActorId } from '../../domain/models/ids';
 import type { ProfileDraft } from '../../domain/models/profile';
@@ -17,15 +17,21 @@ type UpdateOwnProfileError = AuthorizationError | AuthenticatorError | RateLimit
 
 /**
  * Updates only the authenticated account. Neither roles nor email can be changed through this input.
+ * Validates the draft before reading the account and enforces the per-account write budget before
+ * uploading images or mutating the provider record.
  */
 export class UpdateOwnProfile {
   constructor(private readonly deps: ProfileDependencies) {}
 
   execute(input: ProfileDraft): AppResultAsync<void, UpdateOwnProfileError> {
-    return loadAuthorizedOwnProfile(this.deps).andThen(({ actor, profile }) =>
-      createProfileDraft(input).asyncAndThen((draft) =>
-        this.enforceLimit(actor.id).andThen(() => this.save(actor.id, profile.image, draft)),
-      ),
+    return loadAuthorizedOwnActor(this.deps).andThen((actor) =>
+      createProfileDraft(input)
+        .asyncAndThen((draft) =>
+          this.deps.account.read(actor.id).map((profile) => ({ draft, profile })),
+        )
+        .andThen(({ draft, profile }) =>
+          this.enforceLimit(actor.id).andThen(() => this.save(actor.id, profile.image, draft)),
+        ),
     );
   }
 

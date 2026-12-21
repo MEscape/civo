@@ -84,4 +84,21 @@ describe('UpdateOwnProfile', () => {
     );
     expect((await world.query.execute())._unsafeUnwrap().name).toBe('Ada 19');
   });
+
+  it('validates the draft before reading the account and rate-limits before uploading photos', async () => {
+    const world = profileWorld();
+    world.faults.account = true;
+    expect((await world.command.execute({ name: '   ' }))._unsafeUnwrapErr().kind).toBe(
+      'validation',
+    );
+
+    world.faults.account = false;
+    for (let i = 0; i < 20; i++) {
+      expect((await world.command.execute({ name: `Ada ${i}` })).isOk()).toBe(true);
+    }
+    expect(
+      (await world.command.execute({ name: 'Throttled', image: photo }))._unsafeUnwrapErr().kind,
+    ).toBe('rate_limited');
+    expect([...world.images]).toEqual(['https://files.example/profiles/own-account/old-photo']);
+  });
 });
