@@ -10,7 +10,7 @@ Auth owns identity integration, invitation lifecycle, direct website memberships
 - Application commands and queries authorize before accessing protected data. Repository ports carry domain values and typed results.
 - Prisma adapters own the application database; `PgUserDirectory` reads account identity from the authentication database. Persistence failures retain diagnostic causes and do not become empty results.
 - `composition.ts` wires clocks, token generation, mail, repositories and session adapters. Server Actions validate unknown inputs, invoke use cases and invalidate affected presentation paths.
-- Audit and auth share the same layered module layout and lazy dependency/use-case factories. Auth's composition root registers `AuthAuditAccess` and the existing member-name query with audit. The adapter delegates `audit.read` decisions to `AuthorizeWebsiteAccess` and `ListAccessibleWebsites`; audit owns trail scoping and never imports auth. See [audit.md](audit.md) for registration lifecycle, authorization guarantees and recording limits.
+- Audit and auth share the same layered module layout and lazy dependency/use-case factories. Auth's composition root builds audit's read queries by passing `AuthAuditAccess` and the existing member-name query to `createAuditQueries`; nothing is registered globally. The adapter delegates `audit.read` decisions to `AuthorizeWebsiteAccess` and `ListAccessibleWebsites`; audit owns trail scoping and never imports auth. See [audit.md](audit.md) for the read wiring, authorization guarantees and recording limits.
 - Auth components map views into the shared responsive table. Hooks own form and mutation state; components do not decide server authorization.
 
 ## 3. Architecture diagram
@@ -139,6 +139,8 @@ The authentication pool reuses the existing `DATABASE_POOL_TIMEOUT_SECONDS` and 
 - Website access is directly assigned. No organisation ownership or inherited organisation access appears in the available model.
 - Platform administration exists only in the reserved `platform` scope. User-supplied invitation roles exclude `platform_admin`.
 - Complete role replacement, additive grants and removals use the same per-tenant transaction lock. Removing the final website administrator is refused without writing.
+- Use cases that act on one website, invitation or member scope require that target in their input. A request that omits it is refused at the boundary; the ambient tenant of the session never stands in for it.
+- Every membership write takes the acting `Actor` (`MembershipAuthorityOptions`), so the repository cannot be called without the authority recheck under the lock. Changing website access also requires the roles the editor saw.
 - Website access changes identify one explicit target, recheck the actor's current authority under the roster lock and compare the editor's expected roles before writing. Stale edits fail rather than overwrite a newer role set. Managers cannot edit their own website role set or platform roles.
 - Baselines compare only recognized tenant roles, matching what the editor can read. Unknown stored roles cannot permanently block an edit. Exact replacement still removes obsolete rows, using the role snapshot already read under the roster lock rather than rereading it after grants.
 - Direct access decisions invalidate pending offers for the affected account and scope within the same transaction. An old invitation cannot undo a later revocation or demotion.
