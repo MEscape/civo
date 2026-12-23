@@ -28,16 +28,16 @@ interface AcceptInvitationFormProps {
   readonly token: string;
   /** What the invitation offers: shown above the fields, and its address is kept out of the password. */
   readonly invitation: InvitationSummaryProps;
-  readonly requiresExistingAccount?: boolean;
-  readonly canAcceptExistingAccount?: boolean;
+  readonly requiresExistingAccount: boolean;
+  readonly canAcceptExistingAccount: boolean;
 }
 
 /** Name and password for an invited person; the address and role were fixed by the invitation. */
 export function AcceptInvitationForm({
   token,
   invitation,
-  requiresExistingAccount = false,
-  canAcceptExistingAccount = false,
+  requiresExistingAccount,
+  canAcceptExistingAccount,
 }: AcceptInvitationFormProps) {
   const t = useTranslations('auth');
   const id = useId();

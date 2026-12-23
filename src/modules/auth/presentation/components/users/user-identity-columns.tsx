@@ -6,15 +6,7 @@ import { ProfileAvatar } from '../profile/profile-avatar';
 import { sortableColumn } from './sortable-column';
 
 import type { UserSorting } from './sortable-column';
-
-interface UserIdentity {
-  readonly id: string;
-  readonly name: string;
-  readonly image?: string | null;
-  readonly email: string;
-  readonly emailVerified: boolean;
-  readonly isPlatformAdmin?: boolean;
-}
+import type { PlatformUserView } from '../../../application/contracts/user-views';
 
 interface IdentityColumnsInput extends UserSorting {
   readonly selfId: string;
@@ -23,16 +15,16 @@ interface IdentityColumnsInput extends UserSorting {
     readonly email: string;
     readonly you: string;
     readonly unverified: string;
-    readonly platformAdmin?: string;
+    readonly platformAdmin: string;
   };
 }
 
-/** Identity columns stay identical across website and platform access management. */
-export function userIdentityColumns<Row extends UserIdentity>({
+/** Who a person is; the same columns in one website's list and across websites. */
+export function userIdentityColumns({
   selfId,
   labels,
   ...sorting
-}: IdentityColumnsInput): ReadonlyArray<ResponsiveColumn<Row>> {
+}: IdentityColumnsInput): ReadonlyArray<ResponsiveColumn<PlatformUserView>> {
   return [
     {
       id: 'name',
@@ -44,10 +36,10 @@ export function userIdentityColumns<Row extends UserIdentity>({
           <ProfileAvatar name={user.name} image={user.image ?? null} />
           <span className="flex min-w-0 flex-col items-start gap-1">
             <span>{user.name}</span>
-            {(user.id === selfId || (user.isPlatformAdmin && labels.platformAdmin)) && (
+            {(user.id === selfId || user.isPlatformAdmin) && (
               <span className="flex flex-wrap gap-1">
                 {user.id === selfId && <Badge variant="muted">{labels.you}</Badge>}
-                {user.isPlatformAdmin && labels.platformAdmin && (
+                {user.isPlatformAdmin && (
                   <Badge variant="muted" className="whitespace-nowrap">
                     {labels.platformAdmin}
                   </Badge>

@@ -35,7 +35,7 @@ const inviteWebsiteSchema = z.object({
   scope: z.literal('website'),
   email: emailSchema,
   role: roleSchema,
-  tenantId: websiteTenantIdSchema.optional(),
+  tenantId: websiteTenantIdSchema,
 });
 
 /** A platform invitation carries no role: the platform scope offers exactly one, chosen by the server. */
@@ -68,7 +68,7 @@ export const platformAdminSchema = z.object({ userId: opaqueIdSchema });
 
 export const revokeInvitationSchema = z.object({
   invitationId: opaqueIdSchema,
-  tenantId: invitationScopeTenantIdSchema.optional(),
+  tenantId: invitationScopeTenantIdSchema,
 });
 
 /**

@@ -19,7 +19,14 @@ vi.mock('@i18n', () => ({
 
 describe('user list filters', () => {
   it('restores member controls from the URL after reset and history navigation', async () => {
-    const props = { pathname: '/users', text: 'Alice', role: null, pageSize: 25, sort: 'name' };
+    const props = {
+      locale: 'en' as const,
+      pathname: '/users',
+      text: 'Alice',
+      role: null,
+      pageSize: 25,
+      sort: 'name',
+    };
     const { rerender } = render(await UsersFilters(props));
 
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Unsubmitted text' } });
@@ -36,6 +43,7 @@ describe('user list filters', () => {
 
   it('restores cross-website controls when the URL changes and keeps the sort on reset', async () => {
     const props = {
+      locale: 'en' as const,
       pathname: '/people',
       text: 'Alice',
       websiteId: null,
@@ -59,6 +67,7 @@ describe('user list filters', () => {
   it('offers a website choice only across websites', async () => {
     const { rerender } = render(
       await UsersFilters({
+        locale: 'en',
         pathname: '/people',
         text: null,
         role: null,
@@ -74,6 +83,7 @@ describe('user list filters', () => {
 
     rerender(
       await UsersFilters({
+        locale: 'en',
         pathname: '/users',
         text: null,
         role: null,
@@ -89,6 +99,7 @@ describe('user list filters', () => {
   it('treats platform administration as a role in the shared filter', async () => {
     render(
       await UsersFilters({
+        locale: 'en',
         pathname: '/users',
         text: null,
         role: 'platform_admin',

@@ -9,7 +9,7 @@ import { revokeInvitationAction } from '../actions/revoke-invitation-action';
  * Withdrawing an invitation behind a confirmation dialog. Closes the dialog on both failure and
  * unexpected rejection so the inline row error is immediately visible.
  */
-export function useRevokeInvitation(invitationId: string, tenantId: string | undefined) {
+export function useRevokeInvitation(invitationId: string, tenantId: string) {
   const [isAsking, setIsAsking] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [errorCode, setErrorCode] = useState<string | null>(null);

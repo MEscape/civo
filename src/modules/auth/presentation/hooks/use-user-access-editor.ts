@@ -179,8 +179,13 @@ export function useUserAccessEditor({
     );
   }
 
-  function save() {
+  /** Nothing changed: just close; otherwise save. */
+  function confirm() {
     if (saving.current) {
+      return;
+    }
+    if (changeCount === 0) {
+      setIsOpen(false);
       return;
     }
     const kept = [...draft].filter(([tenantId]) => !removed.has(tenantId));
@@ -194,10 +199,6 @@ export function useUserAccessEditor({
         .map(([tenantId, roles]) => ({ tenantId, roles })),
       ...[...removed].map((tenantId) => ({ tenantId, roles: null })),
     ];
-    if (changes.length === 0 && !platformAdminChanged) {
-      setIsOpen(false);
-      return;
-    }
     setErrorText(null);
     saving.current = true;
     startTransition(async () => {
@@ -262,16 +263,6 @@ export function useUserAccessEditor({
     toggleRemoved,
     togglePlatformAdmin,
     addWebsite,
-    /** Nothing changed: just close; otherwise save. */
-    confirm: () => {
-      if (saving.current) {
-        return;
-      }
-      if (changeCount === 0) {
-        setIsOpen(false);
-        return;
-      }
-      save();
-    },
+    confirm,
   };
 }

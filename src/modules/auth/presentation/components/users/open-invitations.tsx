@@ -17,7 +17,7 @@ import { RevokeInvitationButton } from './revoke-invitation-button.client';
 import type { InvitationView } from '../../../application/contracts/user-views';
 
 interface OpenInvitationsProps {
-  readonly locale?: Locale | undefined;
+  readonly locale: Locale;
   readonly invitations: readonly InvitationView[];
   readonly total: number;
   readonly pagination?: ReactNode;
@@ -34,7 +34,7 @@ export async function OpenInvitations({
   isGlobal,
 }: OpenInvitationsProps) {
   const [t, formats] = await Promise.all([
-    locale === undefined ? getTranslations('auth') : getTranslations({ locale, namespace: 'auth' }),
+    getTranslations({ locale, namespace: 'auth' }),
     getAppFormatters(),
   ]);
 

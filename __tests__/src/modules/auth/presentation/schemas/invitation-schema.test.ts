@@ -13,12 +13,18 @@ import {
 import {
   inviteUserSchema,
   removeUserAccessSchema,
+  revokeInvitationSchema,
   setUserAccessSchema,
   userListParamsSchema,
 } from '@modules/auth/presentation/schemas/user-admin-schema';
 
 const SITE_1 = '00000000-0000-4000-8000-000000000001';
-const INVITE = { scope: 'website' as const, email: 'ada@example.org', role: 'viewer' };
+const INVITE = {
+  scope: 'website' as const,
+  email: 'ada@example.org',
+  role: 'viewer',
+  tenantId: SITE_1,
+};
 
 describe('invitation boundary validation', () => {
   it('accepts token-only confirmation for an authenticated existing account', () => {
@@ -46,6 +52,18 @@ describe('invitation boundary validation', () => {
       }).tenantId,
     ).toBe(SITE_1);
     expect(userListParamsSchema.parse({ website: SITE_1.toUpperCase() }).website).toBe(SITE_1);
+  });
+
+  it('refuses an invitation or a revocation that names no target', () => {
+    const { tenantId, ...withoutTarget } = INVITE;
+    expect(inviteUserSchema.safeParse(withoutTarget).success).toBe(false);
+    expect(revokeInvitationSchema.safeParse({ invitationId: 'inv-1' }).success).toBe(false);
+    expect(revokeInvitationSchema.safeParse({ invitationId: 'inv-1', tenantId }).success).toBe(
+      true,
+    );
+    expect(
+      revokeInvitationSchema.safeParse({ invitationId: 'inv-1', tenantId: 'platform' }).success,
+    ).toBe(true);
   });
 
   it('accepts platform invitations without role or tenantId', () => {

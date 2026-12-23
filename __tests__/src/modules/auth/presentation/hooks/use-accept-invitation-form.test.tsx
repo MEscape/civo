@@ -55,7 +55,7 @@ describe('the shared invitation acceptance form', () => {
       ok: true,
       data: { status: 'verify_account' },
     });
-    const { result } = renderHook(() => useAcceptInvitationForm('token'), { wrapper });
+    const { result } = renderHook(() => useAcceptInvitationForm('token', false), { wrapper });
     act(() => {
       result.current.form.setValue('name', 'Ada');
       result.current.form.setValue('password', 'a-long-password-1');

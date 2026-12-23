@@ -18,7 +18,7 @@ import { ROLE_MESSAGE_KEYS } from '../../messages/message-keys';
 import type { PlatformRole, TenantRole } from '../../../application/contracts/auth-constraints';
 
 interface UsersFiltersProps {
-  readonly locale?: Locale | undefined;
+  readonly locale: Locale;
   readonly pathname: string;
   readonly text: string | null;
   readonly role: TenantRole | PlatformRole | null;
@@ -40,9 +40,7 @@ export async function UsersFilters({
   websites,
   websiteId,
 }: UsersFiltersProps) {
-  const t = await (locale === undefined
-    ? getTranslations('auth')
-    : getTranslations({ locale, namespace: 'auth' }));
+  const t = await getTranslations({ locale, namespace: 'auth' });
 
   const roleOptions = [
     { value: ANY_FILTER_VALUE, label: t('users.filters.anyRole') },

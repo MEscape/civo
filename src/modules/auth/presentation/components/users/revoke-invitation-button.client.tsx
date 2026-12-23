@@ -15,7 +15,7 @@ import { useRevokeInvitation } from '../../hooks/use-revoke-invitation';
 interface RevokeInvitationButtonProps {
   readonly invitationId: string;
   readonly email: string;
-  readonly tenantId?: string | undefined;
+  readonly tenantId: string;
 }
 
 export function RevokeInvitationButton({

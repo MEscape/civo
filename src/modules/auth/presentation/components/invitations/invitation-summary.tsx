@@ -16,7 +16,8 @@ export interface InvitationSummaryProps {
   readonly organisation: string | null;
   /** When the link stops working (ISO). */
   readonly expiresAt: string;
-  readonly invitedBy?: string | null;
+  /** The inviter's display name; `null` when the deployment itself invited. */
+  readonly invitedBy: string | null;
 }
 
 /** What the person is joining, above the form that creates their account: whose website, as whom, until when. */

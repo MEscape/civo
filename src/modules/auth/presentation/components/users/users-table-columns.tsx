@@ -48,7 +48,7 @@ export function usersTableColumns({
   const manageableWebsites = websites.filter(({ id }) => isManageable(id));
 
   return [
-    ...userIdentityColumns<PlatformUserView>({
+    ...userIdentityColumns({
       selfId,
       sort,
       sortHref,

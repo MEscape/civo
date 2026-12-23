@@ -13,7 +13,7 @@ import type { ResolveMemberNamesScope } from '../../../application/contracts/use
  */
 export async function loadMemberNames(
   ids: ReadonlyArray<string | null | undefined>,
-  scope?: ResolveMemberNamesScope,
+  scope: ResolveMemberNamesScope,
 ): Promise<Readonly<Record<string, string>> | null> {
   const wanted = unique(ids.filter((id): id is string => typeof id === 'string' && id !== ''));
   if (wanted.length === 0) {

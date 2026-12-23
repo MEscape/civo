@@ -40,6 +40,7 @@ const identity = {
   isPlatformAdmin: true,
 };
 const shared = {
+  locale: 'en' as const,
   selfId: 'actor',
   canManage: true,
   canManagePlatform: false,

@@ -17,7 +17,7 @@ import type { AcceptInvitationOutcome } from '../../application/contracts/invita
 import type { AcceptInvitation } from '../schemas/accept-invitation-schema';
 
 // @unsaved-work none a one-step form that sets a password; nothing is edited
-export function useAcceptInvitationForm(token: string, requiresExistingAccount = false) {
+export function useAcceptInvitationForm(token: string, requiresExistingAccount: boolean) {
   const errorText = useAuthErrorText();
   const [isPending, startTransition] = useTransition();
   const [formErrorCode, setFormErrorCode] = useState<string | null>(null);
