@@ -379,7 +379,7 @@ describe('tree-operations domain logic', () => {
   describe('duplicateNode', () => {
     it('duplicates a node right after the original with fresh IDs', () => {
       const tree = [nodeA];
-      const result = duplicateNode(tree, nodeA.id, 'seeddup1');
+      const result = duplicateNode(tree, { nodeId: nodeA.id, idSeed: 'seeddup1' });
       expect(result.isOk()).toBe(true);
       if (result.isOk()) {
         expect(result.value.tree).toHaveLength(2);
@@ -391,9 +391,9 @@ describe('tree-operations domain logic', () => {
 
     it('rejects duplicate if seed creates ID collision', () => {
       // Create first duplicate
-      const dup1 = duplicateNode([nodeA], nodeA.id, 'seeddup2')._unsafeUnwrap();
+      const dup1 = duplicateNode([nodeA], { nodeId: nodeA.id, idSeed: 'seeddup2' })._unsafeUnwrap();
       // Duplicating again with same seed will collide with the first clone's ID
-      const dup2 = duplicateNode(dup1.tree, nodeA.id, 'seeddup2');
+      const dup2 = duplicateNode(dup1.tree, { nodeId: nodeA.id, idSeed: 'seeddup2' });
       expect(dup2.isErr()).toBe(true);
     });
   });

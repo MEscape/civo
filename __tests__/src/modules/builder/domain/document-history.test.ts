@@ -91,13 +91,25 @@ describe('document-history domain logic', () => {
     expect(history.present.children).toEqual([node1]);
   });
 
-  it('selects node without creating an undo step', () => {
-    let history = createHistory([node1]);
+  it('selects node without creating an undo step and closes any open prop coalescing', () => {
+    let history = createHistory([node1, node2]);
     history = selectNodeInHistory(history, node1.id);
-
     expect(history.present.selectedNodeId).toBe(node1.id);
     expect(history.past).toHaveLength(0);
     expect(canUndo(history)).toBe(false);
+
+    // Start coalescing on node1, then switch selection to node2: edits on node2 start a new undo step.
+    history = updatePropsInPlace(history, [{ ...node1, props: { content: 'A' } }, node2]);
+    expect(history.isCoalescingProps).toBe(true);
+
+    history = selectNodeInHistory(history, node2.id);
+    expect(history.isCoalescingProps).toBe(false);
+
+    history = updatePropsInPlace(history, [
+      { ...node1, props: { content: 'A' } },
+      { ...node2, props: { content: 'B' } },
+    ]);
+    expect(history.past).toHaveLength(2);
   });
 
   it('handles undo and redo navigation correctly', () => {

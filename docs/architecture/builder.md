@@ -9,8 +9,8 @@ Builder owns a website's draft pages and the page editor: creating pages, loadin
 Builder uses the same layers as auth, audit and website, with `builder-dependencies.ts`, `builder-limits.ts`, `rate-limits.ts` and `builder-view-mappers.ts` at the application root, a server-only `composition.ts`, an intentional server API in `index.ts` and a browser-safe `client.ts`.
 
 - **Domain.** `models/` (`Page`, `PageConfig`, `PageNode`, revisions, the outline, the component catalog and descriptor) and four folders for the rules that act on a page: `tree/` (pure tree operations, queries and drop placement), `history/` (`document-history`: undo and redo as a value), `rules/` (`page-save-checks`) and `ports/`. The domain never generates randomness and contains no React.
-- **Application.** Commands `CreatePage`, `SavePageConfig` and `CreateSystemPage`; queries `GetEditorSession`, `ListPages`, `RenderDraftPage`, `ResolvePageTitles`, `ListDatasetUsage`, `ListMediaUsage` (which components show each uploaded file, for the media screen) and `ListPagesForRelease`. Services: `findPage`, `mayRestructure`, `withinActorLimit`.
-- **Infrastructure.** `access/auth-builder-access.ts` delegates to auth. `prisma/` holds the page repository and mapper; `transactions/page-writes.ts` creates a page with its first revision and saves a revision. `component-platform/` holds two adapters: the descriptor provider (the catalog built from the platform's component definitions) and the draft renderer.
+- **Application.** Commands `CreatePage`, `SavePageConfig` and `CreateSystemPage`; queries `GetEditorSession`, `ListPages`, `RenderDraftPage`, `ResolvePageTitles`, `ListDatasetUsage`, `ListMapUsage`, `ListMediaUsage` (which components show each uploaded file, for the media screen) and `ListPagesForRelease`. Services: `findBookingPagePath`, `findPage`, `groupPageUses`, `mayRestructure`, `readWebsitePages`, `withinActorLimit`.
+- **Infrastructure.** `access/auth-builder-access.ts` validates and normalizes the target website UUID and delegates to auth. `prisma/` holds the page repository and mapper; `transactions/page-writes.ts` creates a page with its first revision and saves a revision. `component-platform/` holds three adapters: the descriptor provider (the catalog built from the platform's component definitions), the draft renderer, and the legal-requirement inspector.
 - **Presentation.** Actions and schemas, loaders (`load-builder-pages`, `load-builder-editor`), and the editor: a per-session store (`state/`), drag and drop (`dnd/`), canvas, palette, properties panel with one control per prop type, and toolbar components.
 
 ## 3. Architecture diagram
@@ -106,7 +106,8 @@ The page list (`/websites/[websiteId]/builder`, `BuilderPagesAdministration`) ha
 
 ## 6. Business rules and invariants
 
-- A saved page contains only registered components nested the way the catalog allows, and a component that may appear once on a page appears once.
+- Page and website identifiers are canonical lowercase UUIDs validated at both schema and domain boundaries (`parsePageId`, `parseWebsiteId`), and every page load verifies both `tenantId` and `websiteId` against the authorized `BuilderScope`.
+- A saved page contains only registered components nested the way the catalog allows, and a component that may appear once on a page appears once (enforced on insert, duplicate, and save).
 - Without `page.restructure`, the tree shape (ids, types, nesting, order) must be identical to the stored page, and only the props the catalog lists for that component, plus the visibility toggle, may differ. A restricted editor fails closed: an unregistered type allows no props.
 - Only editors who can restructure must produce a clean tree. A restricted editor is not locked out of a page that still holds a since-removed component.
 - Saves are compare-and-swap on the version: a stale editor matches no row and surfaces as a version conflict; the draft is kept.
@@ -137,8 +138,9 @@ The editor's client provider includes `builder`, `componentPlatform`, `map` and 
 Tests live under `__tests__/src/modules/builder`, with `support/builder-world.ts` building a page and catalog:
 
 - `domain/`: tree operations, drop placement, document history, edit scope, outline, dataset usage, singleton components.
-- `application/website-scope.test.ts`: use cases refuse a website the actor does not belong to.
-- `presentation/`: editing thunks, drag controller, shortcuts, palette, property controls, loaders and canvas pieces.
+- `application/website-scope.test.ts`: use cases refuse a website the actor does not belong to, reject non-UUID ids, and verify page website ownership.
+- `infrastructure/`: record mapper and access adapter unit tests, plus real PostgreSQL integration tests for `PrismaPageRepository` (compare-and-swap, revision pruning, tenant isolation).
+- `presentation/`: editing thunks, drag controller, shortcuts, palette, property controls, message keys, loaders and canvas pieces.
 
 ## 10. Extension points and constraints
 

@@ -1,5 +1,6 @@
-﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BUILDER_VALIDATION_CODES } from '@modules/builder/application/contracts/builder-constraints';
 import { createPageAction } from '@modules/builder/presentation/actions/create-page-action';
 import { savePageConfigAction } from '@modules/builder/presentation/actions/save-page-config-action';
 
@@ -17,15 +18,15 @@ vi.mock('next/cache', () => ({ revalidatePath: boundary.revalidate }));
 beforeEach(() => {
   vi.clearAllMocks();
 });
-const websiteId = 'site-1',
-  pageId = 'page-1';
+const websiteId = '11111111-1111-4111-8111-111111111111',
+  pageId = '22222222-2222-4222-8222-222222222222';
 const cacheTargets = [
-  ['/en/websites/site-1/builder'],
-  ['/de/websites/site-1/builder'],
+  [`/en/websites/${websiteId}/builder`],
+  [`/de/websites/${websiteId}/builder`],
   ['/[locale]/(protected)/websites/[websiteId]', 'layout'],
 ];
 
-describe('builder action cache targets', () => {
+describe('builder action cache targets and schema validation', () => {
   it('refreshes localized page lists and the website layout after creation', async () => {
     boundary.create.mockReturnValue(
       okAsync({
@@ -68,5 +69,19 @@ describe('builder action cache targets', () => {
       }),
     ).toMatchObject({ ok: false });
     expect(boundary.revalidate).not.toHaveBeenCalled();
+  });
+  it('rejects non-UUID ids and reserved legal paths before calling use cases', async () => {
+    const badId = await createPageAction({ websiteId: 'not-a-uuid', title: 'About', path: 'a' });
+    expect(badId).toMatchObject({
+      ok: false,
+      error: { fieldErrors: { websiteId: [BUILDER_VALIDATION_CODES.idInvalid] } },
+    });
+
+    const reserved = await createPageAction({ websiteId, title: 'Privacy', path: 'privacy' });
+    expect(reserved).toMatchObject({
+      ok: false,
+      error: { fieldErrors: { path: [BUILDER_VALIDATION_CODES.pathReserved] } },
+    });
+    expect(boundary.create).not.toHaveBeenCalled();
   });
 });

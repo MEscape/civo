@@ -10,11 +10,13 @@ import {
   parsePageVersion,
 } from '@modules/builder/domain/models/page';
 
+const WEBSITE_ID = '11111111-1111-4111-8111-111111111111';
+
 describe('page domain logic', () => {
   describe('createPageDraft', () => {
-    it('creates a valid page draft with empty config', () => {
+    it('creates a valid page draft with empty config and normalized lowercase websiteId', () => {
       const result = createPageDraft({
-        websiteId: 'website-123',
+        websiteId: WEBSITE_ID.toUpperCase(),
         title: 'About Us',
         path: 'about-us',
       });
@@ -22,7 +24,7 @@ describe('page domain logic', () => {
       expect(result.isOk()).toBe(true);
       if (result.isOk()) {
         expect(result.value).toEqual({
-          websiteId: 'website-123',
+          websiteId: WEBSITE_ID,
           title: 'About Us',
           path: 'about-us',
           config: {
@@ -35,7 +37,7 @@ describe('page domain logic', () => {
 
     it('accepts home page with empty path', () => {
       const result = createPageDraft({
-        websiteId: 'website-123',
+        websiteId: WEBSITE_ID,
         title: 'Home',
         path: HOME_PAGE_PATH,
       });
@@ -47,7 +49,7 @@ describe('page domain logic', () => {
 
     it('accepts multi-segment nested paths', () => {
       const result = createPageDraft({
-        websiteId: 'website-123',
+        websiteId: WEBSITE_ID,
         title: 'Annual Report 2026',
         path: 'news/reports/annual-report-2026',
       });
@@ -56,7 +58,7 @@ describe('page domain logic', () => {
 
     it('validates title boundaries', () => {
       const tooShort = createPageDraft({
-        websiteId: 'website-123',
+        websiteId: WEBSITE_ID,
         title: 'A',
         path: 'test',
       });
@@ -66,7 +68,7 @@ describe('page domain logic', () => {
       }
 
       const tooLong = createPageDraft({
-        websiteId: 'website-123',
+        websiteId: WEBSITE_ID,
         title: 'A'.repeat(PAGE_LIMITS.titleMax + 1),
         path: 'test',
       });
@@ -78,7 +80,7 @@ describe('page domain logic', () => {
 
     it('validates path format and length', () => {
       const tooLong = createPageDraft({
-        websiteId: 'website-123',
+        websiteId: WEBSITE_ID,
         title: 'Long Path Page',
         path: 'a'.repeat(PAGE_LIMITS.pathMax + 1),
       });
@@ -97,7 +99,7 @@ describe('page domain logic', () => {
       ];
       for (const invalidPath of invalidCharacters) {
         const res = createPageDraft({
-          websiteId: 'website-123',
+          websiteId: WEBSITE_ID,
           title: 'Valid Title',
           path: invalidPath,
         });
@@ -109,7 +111,7 @@ describe('page domain logic', () => {
 
       for (const reservedPath of RESERVED_LEGAL_PAGE_PATHS) {
         const res = createPageDraft({
-          websiteId: 'website-123',
+          websiteId: WEBSITE_ID,
           title: 'Reserved Legal Path',
           path: reservedPath,
         });
@@ -120,15 +122,17 @@ describe('page domain logic', () => {
       }
     });
 
-    it('validates websiteId', () => {
-      const result = createPageDraft({
-        websiteId: '',
-        title: 'Valid Title',
-        path: 'valid-path',
-      });
-      expect(result.isErr()).toBe(true);
-      if (result.isErr()) {
-        expect(result.error.fieldErrors['websiteId']).toContain(CODES.idInvalid);
+    it('rejects empty and non-UUID websiteId values', () => {
+      for (const invalidId of ['', 'website-123', 'not a uuid']) {
+        const result = createPageDraft({
+          websiteId: invalidId,
+          title: 'Valid Title',
+          path: 'valid-path',
+        });
+        expect(result.isErr()).toBe(true);
+        if (result.isErr()) {
+          expect(result.error.fieldErrors['websiteId']).toContain(CODES.idInvalid);
+        }
       }
     });
   });
@@ -145,7 +149,7 @@ describe('page domain logic', () => {
       ];
 
       const result = createSystemPageDraft({
-        websiteId: 'website-123',
+        websiteId: WEBSITE_ID,
         title: 'System Seed Page',
         path: 'system-seed',
         nodes,
@@ -160,7 +164,7 @@ describe('page domain logic', () => {
 
     it('rejects invalid node configuration', () => {
       const result = createSystemPageDraft({
-        websiteId: 'website-123',
+        websiteId: WEBSITE_ID,
         title: 'Bad Nodes',
         path: 'bad-nodes',
         nodes: 'not-an-array',

@@ -1,10 +1,12 @@
+import type { ComponentProps } from 'react';
+
 import { fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ComponentCatalog } from '@modules/builder/application/contracts/editor-model';
 import { ComponentPalette } from '@modules/builder/presentation/components/palette/component-palette';
-import type { ComponentPreviewPopoverProps } from '@modules/builder/presentation/components/palette/component-preview-popover';
+import type { ComponentPreviewPopover } from '@modules/builder/presentation/components/palette/component-preview-popover';
 import enBuilder from '@modules/builder/presentation/i18n/en.json';
 import { BuilderSessionContext } from '@modules/builder/presentation/state/builder-session-context';
 
@@ -47,7 +49,9 @@ function renderPalette() {
           datasetOptions: {},
           categoryOptions: { byDataset: {}, sampleByKind: {} },
           bookingChoices: { services: [], categories: [] },
+          bypassBeforeUnloadRef: { current: false },
           discard: vi.fn(),
+          reloadPage: vi.fn(),
         }}
       >
         <ComponentPalette dnd={DND} themeStyle={{}} />
@@ -57,7 +61,9 @@ function renderPalette() {
 }
 
 const shownTypes = () =>
-  (popoverProps as ComponentPreviewPopoverProps[]).map((props) => props.componentType);
+  (popoverProps as Array<ComponentProps<typeof ComponentPreviewPopover>>).map(
+    (props) => props.componentType,
+  );
 
 beforeEach(() => {
   popoverProps.length = 0;

@@ -145,6 +145,7 @@ describe('createCanvasDragController', () => {
       target: null,
       indicator: null,
       isKeyboard: false,
+      lastAnnouncement: null,
     });
 
     const listener = vi.fn();
@@ -266,6 +267,28 @@ describe('createCanvasDragController', () => {
       });
       expect(stopPropagation).toHaveBeenCalled();
       expect(controller.getSnapshot().session).toBeNull();
+      expect(controller.getSnapshot().lastAnnouncement).toEqual({
+        kind: 'cancelled',
+        label: 'Label:button',
+      });
+    });
+
+    it('cancels an active keyboard drag when the grip loses focus', () => {
+      const controller = createController();
+      controller.handleGripKey(node1Id, {
+        key: 'Enter',
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+      });
+      expect(controller.getSnapshot().isKeyboard).toBe(true);
+
+      controller.handleGripBlur(node1Id);
+
+      expect(controller.getSnapshot().session).toBeNull();
+      expect(controller.getSnapshot().lastAnnouncement).toEqual({
+        kind: 'cancelled',
+        label: 'Label:button',
+      });
     });
 
     it('ignores keys for a node that is not the currently dragged session', () => {

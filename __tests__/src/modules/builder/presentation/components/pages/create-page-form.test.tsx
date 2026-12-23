@@ -11,11 +11,14 @@ import en from '@modules/builder/presentation/i18n/en.json';
 
 import app from '@i18n/messages/en.json';
 
+const SITE_ID = '11111111-1111-4111-8111-111111111111';
+const PAGE_ID = '22222222-2222-4222-8222-222222222222';
+
 const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock('@i18n', () => ({
   Link: ({ children, ...props }: ComponentProps<'a'>) => <a {...props}>{children}</a>,
   useRouter: () => navigation,
-  usePathname: () => '/websites/site-1/builder/new',
+  usePathname: () => `/websites/${SITE_ID}/builder/new`,
 }));
 vi.mock('@modules/builder/presentation/actions/create-page-action', () => ({
   createPageAction: vi.fn(),
@@ -35,7 +38,7 @@ const path = () => screen.getByRole('textbox', { name: 'Path' });
 
 describe('new page wizard', () => {
   it('derives the path from the title and moves to the review only with valid entries', async () => {
-    const { rerender } = render(<CreatePageForm websiteId="site-1" step="page" />, {
+    const { rerender } = render(<CreatePageForm websiteId={SITE_ID} step="page" />, {
       wrapper: Intl,
     });
     fireEvent.click(screen.getByRole('button', { name: /Next:/ }));
@@ -45,30 +48,41 @@ describe('new page wizard', () => {
     expect(path()).toHaveValue('about-us');
     fireEvent.click(screen.getByRole('button', { name: /Next:/ }));
     await waitFor(() => {
-      expect(navigation.push).toHaveBeenLastCalledWith('/websites/site-1/builder/new?step=review');
+      expect(navigation.push).toHaveBeenLastCalledWith(
+        `/websites/${SITE_ID}/builder/new?step=review`,
+      );
     });
-    rerender(<CreatePageForm websiteId="site-1" step="review" />);
+    rerender(<CreatePageForm websiteId={SITE_ID} step="review" />);
     expect(screen.getByText('About us')).toBeInTheDocument();
     expect(screen.getByText('/about-us')).toBeInTheDocument();
+  });
+
+  it('rejects reserved legal paths on step 1 before reaching review', async () => {
+    render(<CreatePageForm websiteId={SITE_ID} step="page" />, { wrapper: Intl });
+    fireEvent.change(title(), { target: { value: 'Privacy' } });
+    expect(path()).toHaveValue('privacy');
+    fireEvent.click(screen.getByRole('button', { name: /Next:/ }));
+    await waitFor(() => expect(path()).toHaveAttribute('aria-invalid', 'true'));
+    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it('creates once on review and replaces the wizard with the editor of the new page', async () => {
     vi.mocked(createPageAction).mockResolvedValue({
       ok: true,
-      data: { id: 'page-9', websiteId: 'site-1' },
+      data: { id: PAGE_ID, websiteId: SITE_ID },
     } as Awaited<ReturnType<typeof createPageAction>>);
-    const { rerender } = render(<CreatePageForm websiteId="site-1" step="page" />, {
+    const { rerender } = render(<CreatePageForm websiteId={SITE_ID} step="page" />, {
       wrapper: Intl,
     });
     fireEvent.change(title(), { target: { value: 'About us' } });
-    rerender(<CreatePageForm websiteId="site-1" step="review" />);
+    rerender(<CreatePageForm websiteId={SITE_ID} step="review" />);
     fireEvent.click(screen.getByRole('button', { name: 'Create page' }));
     await waitFor(() => {
-      expect(navigation.replace).toHaveBeenCalledWith('/websites/site-1/builder/page-9');
+      expect(navigation.replace).toHaveBeenCalledWith(`/websites/${SITE_ID}/builder/${PAGE_ID}`);
     });
     expect(createPageAction).toHaveBeenCalledTimes(1);
     expect(createPageAction).toHaveBeenCalledWith({
-      websiteId: 'site-1',
+      websiteId: SITE_ID,
       title: 'About us',
       path: 'about-us',
     });
@@ -79,16 +93,18 @@ describe('new page wizard', () => {
       ok: false,
       error: { code: BUILDER_ERROR_CODES.pagePathTaken, message: 'Taken' },
     });
-    const { rerender } = render(<CreatePageForm websiteId="site-1" step="page" />, {
+    const { rerender } = render(<CreatePageForm websiteId={SITE_ID} step="page" />, {
       wrapper: Intl,
     });
     fireEvent.change(title(), { target: { value: 'About us' } });
-    rerender(<CreatePageForm websiteId="site-1" step="review" />);
+    rerender(<CreatePageForm websiteId={SITE_ID} step="review" />);
     fireEvent.click(screen.getByRole('button', { name: 'Create page' }));
     await waitFor(() => {
-      expect(navigation.push).toHaveBeenLastCalledWith('/websites/site-1/builder/new?step=page');
+      expect(navigation.push).toHaveBeenLastCalledWith(
+        `/websites/${SITE_ID}/builder/new?step=page`,
+      );
     });
-    rerender(<CreatePageForm websiteId="site-1" step="page" />);
+    rerender(<CreatePageForm websiteId={SITE_ID} step="page" />);
     expect(path()).toHaveAttribute('aria-invalid', 'true');
     expect(navigation.replace).not.toHaveBeenCalled();
   });

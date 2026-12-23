@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  BUILDER_ERROR_CODES,
+  BUILDER_VALIDATION_CODES,
+} from '@modules/builder/application/contracts/builder-constraints';
 import { createComponentCatalog } from '@modules/builder/application/contracts/editor-model';
 import type { ComponentDescriptor } from '@modules/builder/domain/models/component-descriptor';
 import { parsePageNodeId } from '@modules/builder/domain/models/ids';
 import type { EditorSessionDto } from '@modules/builder/presentation/dto/editor-session-dto';
+import { saveFailed } from '@modules/builder/presentation/state/builder-actions';
 import { createBuilderStore } from '@modules/builder/presentation/state/builder-store';
 import type { BuilderStore } from '@modules/builder/presentation/state/builder-store';
 import {
@@ -14,6 +19,7 @@ import {
   removeNodeById,
   removeSelectedNode,
 } from '@modules/builder/presentation/state/editing-thunks';
+import { editNodeProps, setNodeVisibility } from '@modules/builder/presentation/state/props-thunks';
 
 /** The node at an index of a list the test knows is long enough; a short list is the failure. */
 function nodeAt<T>(nodes: readonly T[], index: number): T {
@@ -32,7 +38,7 @@ const containerDescriptor: ComponentDescriptor = {
   sampleKey: 'comp.container.sample',
   isAllowedAtRoot: true,
   acceptsChildren: true,
-  allowedChildTypes: ['button', 'leaf', 'container'],
+  allowedChildTypes: ['button', 'leaf', 'container', 'singleton'],
   municipalPropKeys: ['title'],
   isSingleton: false,
   fields: [],
@@ -81,16 +87,31 @@ const leafDescriptor: ComponentDescriptor = {
   },
 };
 
-const descriptors = [containerDescriptor, buttonDescriptor, leafDescriptor];
+const singletonDescriptor: ComponentDescriptor = {
+  type: 'singleton',
+  category: 'civic',
+  labelKey: 'comp.singleton',
+  descriptionKey: 'comp.singleton.desc',
+  sampleKey: 'comp.singleton.sample',
+  isAllowedAtRoot: true,
+  acceptsChildren: false,
+  allowedChildTypes: [],
+  municipalPropKeys: [],
+  isSingleton: true,
+  fields: [],
+  blueprint: { type: 'singleton', props: {}, children: [] },
+};
+
+const descriptors = [containerDescriptor, buttonDescriptor, leafDescriptor, singletonDescriptor];
 const catalog = createComponentCatalog(descriptors);
 
 describe('editing-thunks', () => {
   let store: BuilderStore;
   let seedCounter = 100;
 
-  function makeSession(initialChildren: any[] = []): EditorSessionDto {
+  function makeSession(initialChildren: any[] = [], canRestructure = true): EditorSessionDto {
     return {
-      canRestructure: true,
+      canRestructure,
       components: descriptors,
       page: {
         id: 'page1',
@@ -108,9 +129,9 @@ describe('editing-thunks', () => {
     };
   }
 
-  function setupStore(initialChildren: any[] = []) {
+  function setupStore(initialChildren: any[] = [], canRestructure = true) {
     seedCounter = 100;
-    return createBuilderStore(makeSession(initialChildren), {
+    return createBuilderStore(makeSession(initialChildren, canRestructure), {
       catalog,
       savePageConfig: vi.fn(),
       createIdSeed: () => `seed${seedCounter++}`,
@@ -190,6 +211,77 @@ describe('editing-thunks', () => {
       expect(state.children).toHaveLength(2);
       expect(state.selectedNodeId).toBe(nodeAt(state.children, 1).id);
       expect(nodeAt(state.children, 1).id).not.toBe(originalNode.id);
+    });
+
+    it('refuses duplicating a singleton component or a container holding one', () => {
+      store.dispatch(insertComponent('singleton'));
+      const singletonId = nodeAt(store.getState().document.history.present.children, 0).id;
+
+      store.dispatch(duplicateNodeById(singletonId));
+      expect(store.getState().document.history.present.children).toHaveLength(1);
+      expect(store.getState().ui.noticeCode).toBe(BUILDER_VALIDATION_CODES.singletonExceeded);
+
+      store = setupStore([
+        {
+          id: parsePageNodeId('sec-1')._unsafeUnwrap(),
+          type: 'container',
+          props: {},
+          children: [
+            {
+              id: parsePageNodeId('sing-1')._unsafeUnwrap(),
+              type: 'singleton',
+              props: {},
+              children: [],
+            },
+          ],
+        },
+      ]);
+      store.dispatch(duplicateNodeById(parsePageNodeId('sec-1')._unsafeUnwrap()));
+      expect(store.getState().document.history.present.children).toHaveLength(1);
+      expect(store.getState().ui.noticeCode).toBe(BUILDER_VALIDATION_CODES.singletonExceeded);
+    });
+  });
+
+  describe('edit-scope guards, visibility undo, and stale save errors', () => {
+    it('refuses structural thunks when canRestructure is false', () => {
+      const btnId = parsePageNodeId('btn-1')._unsafeUnwrap();
+      store = setupStore([{ id: btnId, type: 'button', props: {}, children: [] }], false);
+
+      store.dispatch(insertComponent('button'));
+      expect(store.getState().document.history.present.children).toHaveLength(1);
+      expect(store.getState().ui.noticeCode).toBe(BUILDER_ERROR_CODES.structureChangeNotPermitted);
+
+      store.dispatch(removeNodeById(btnId));
+      store.dispatch(duplicateNodeById(btnId));
+      expect(store.getState().document.history.present.children).toHaveLength(1);
+    });
+
+    it('keeps visibility toggle as its own undo step even during prop coalescing', () => {
+      store.dispatch(insertComponent('button'));
+      const btnId = nodeAt(store.getState().document.history.present.children, 0).id;
+      const pastBefore = store.getState().document.history.past.length;
+
+      store.dispatch(editNodeProps(btnId, { label: 'Typed' }));
+      expect(store.getState().document.history.isCoalescingProps).toBe(true);
+
+      store.dispatch(setNodeVisibility(btnId, false));
+      expect(store.getState().document.history.isCoalescingProps).toBe(false);
+      expect(store.getState().document.history.past.length).toBe(pastBefore + 2);
+    });
+
+    it('clears transient save errors on edit while keeping version conflicts visible for reload', () => {
+      store.dispatch(saveFailed(BUILDER_ERROR_CODES.persistenceFailed));
+      expect(store.getState().save.status).toBe('error');
+
+      store.dispatch(insertComponent('button'));
+      expect(store.getState().save).toEqual({ status: 'idle', errorCode: null });
+
+      store.dispatch(saveFailed(BUILDER_ERROR_CODES.pageVersionConflict));
+      store.dispatch(insertComponent('button'));
+      expect(store.getState().save).toEqual({
+        status: 'error',
+        errorCode: BUILDER_ERROR_CODES.pageVersionConflict,
+      });
     });
   });
 

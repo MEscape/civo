@@ -11,7 +11,9 @@ import { BookingServiceControl } from '@modules/builder/presentation/components/
 import { CategoryControl } from '@modules/builder/presentation/components/properties/controls/category-control';
 import { ColumnsControl } from '@modules/builder/presentation/components/properties/controls/columns-control';
 import type { ControlProps } from '@modules/builder/presentation/components/properties/controls/control-props';
+import { DatasetControl } from '@modules/builder/presentation/components/properties/controls/dataset-control';
 import { DatasetsControl } from '@modules/builder/presentation/components/properties/controls/datasets-control';
+import { ItemsControl } from '@modules/builder/presentation/components/properties/controls/items-control';
 import { NumberControl } from '@modules/builder/presentation/components/properties/controls/number-control';
 import enBuilder from '@modules/builder/presentation/i18n/en.json';
 import { BuilderSessionContext } from '@modules/builder/presentation/state/builder-session-context';
@@ -67,7 +69,9 @@ const SESSION: BuilderSession = {
     ],
     categories: ['Ausweise', 'Meldewesen'],
   },
+  bypassBeforeUnloadRef: { current: false },
   discard: vi.fn(),
+  reloadPage: vi.fn(),
 };
 
 function renderControl(ui: ReactElement) {
@@ -111,6 +115,19 @@ describe('NumberControl', () => {
     fireEvent.blur(input);
     expect(input).toHaveValue(3);
     expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores out-of-bounds and decimal input until a valid whole number is entered', () => {
+    const onChange = vi.fn();
+    renderControl(<NumberControl {...controlProps({ field: limit, value: 3, onChange })} />);
+    const input = screen.getByRole('spinbutton');
+
+    fireEvent.change(input, { target: { value: '99' } });
+    fireEvent.change(input, { target: { value: '2.5' } });
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.blur(input);
+    expect(input).toHaveValue(3);
   });
 });
 
@@ -260,6 +277,20 @@ describe('the booking component controls', () => {
     expect(screen.getByRole('combobox')).toHaveTextContent('Saved service (no longer bookable)');
   });
 
+  it('distinguishes a service in another category from a removed service', () => {
+    renderControl(
+      <BookingServiceControl
+        {...controlProps({
+          field: field({ control: 'booking-service' }),
+          value: 'svc-id',
+          nodeProps: { category: 'Meldewesen' },
+        })}
+      />,
+    );
+
+    expect(screen.getByRole('combobox')).toHaveTextContent('Personalausweis (in another category)');
+  });
+
   it('stores the chosen category, and clears it with "all categories"', async () => {
     const onChange = vi.fn();
     renderControl(
@@ -326,5 +357,60 @@ describe('CategoryControl', () => {
     );
 
     expect(screen.getByRole('combobox')).toHaveTextContent('Bezirk Z (not in the data)');
+  });
+});
+
+describe('DatasetControl', () => {
+  const dataset = field({ control: 'dataset', canonicalKind: 'WasteCollectionEntry' });
+
+  it('treats empty string as unset and preserves a stale stored dataset id visibly', () => {
+    const { rerender } = renderControl(
+      <DatasetControl {...controlProps({ field: dataset, value: '' })} />,
+    );
+    expect(screen.getByRole('combobox')).toHaveTextContent('Sample data (no dataset)');
+
+    rerender(
+      <NextIntlClientProvider locale="en" messages={enBuilder} timeZone="UTC">
+        <BuilderSessionContext.Provider value={SESSION}>
+          <DatasetControl {...controlProps({ field: dataset, value: 'ds-deleted' })} />
+        </BuilderSessionContext.Provider>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole('combobox')).toHaveTextContent('Saved dataset (not in this list)');
+  });
+});
+
+describe('ItemsControl', () => {
+  const items = field({
+    control: 'items',
+    bounds: null,
+    itemFields: [{ key: 'title', labelKey: 'title', multiline: false }],
+  });
+
+  it('allows adding entries when bounds are absent and keeps fieldset accessible name clean', () => {
+    const onChange = vi.fn();
+    renderControl(
+      <ItemsControl {...controlProps({ field: items, value: [{ title: 'First' }], onChange })} />,
+    );
+
+    const add = screen.getByRole('button', { name: 'Add entry' });
+    expect(add).toBeEnabled();
+    expect(screen.getByRole('group', { name: 'Entry 1' })).toBeInTheDocument();
+
+    fireEvent.click(add);
+    expect(onChange).toHaveBeenCalledWith([{ title: 'First' }, {}]);
+  });
+
+  it('disables remove when at minimum entries', () => {
+    renderControl(
+      <ItemsControl
+        {...controlProps({
+          field: { ...items, bounds: { min: 1, max: 3 } },
+          value: [{ title: 'Only' }],
+        })}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Remove entry 1' })).toBeDisabled();
   });
 });
