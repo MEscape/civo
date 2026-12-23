@@ -1,9 +1,9 @@
-// @ui-plain button editor chrome: a gesture surface (pointer and keyboard drag) with its own focus ring and hit area, which Button would change
+// @ui-plain button editor chrome: compact 28px toolbar toggle/icon control with tight custom sizing and pressed surface state
 import type { ReactNode } from 'react';
 
 import { cn } from '@lib/utils';
 
-export interface ToolbarIconButtonProps {
+interface ToolbarIconButtonProps {
   readonly icon: ReactNode;
   readonly label: string;
   /** Set only for toggles; plain actions must not announce a pressed state. */

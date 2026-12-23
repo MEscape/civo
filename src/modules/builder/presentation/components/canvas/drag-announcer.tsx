@@ -8,20 +8,20 @@ import { selectChildren } from '../../state/builder-selectors';
 import type { PageNodeId } from '../../../application/contracts/editor-model';
 import type { CanvasDnd } from '../../hooks/use-canvas-dnd';
 
-export interface DragAnnouncerProps {
-  readonly dnd: Pick<CanvasDnd, 'session' | 'target' | 'isKeyboard'>;
+interface DragAnnouncerProps {
+  readonly dnd: Pick<CanvasDnd, 'session' | 'target' | 'isKeyboard' | 'lastAnnouncement'>;
 }
 
 /**
- * Speaks keyboard drag progress through a live region. Pointer drags are
- * not announced: a pointer user sees the indicator, and announcing every
- * pointer move would only be noise.
+ * Speaks keyboard drag progress, drop, and cancellation through a live region.
+ * Pointer drags are not announced: a pointer user sees the indicator, and
+ * announcing every pointer move would only be noise.
  */
 export function DragAnnouncer({ dnd }: DragAnnouncerProps) {
   const t = useTranslations('builder');
   const nodes = useBuilderSelector(selectChildren);
   const text = useComponentText();
-  const { session, target, isKeyboard } = dnd;
+  const { session, target, isKeyboard, lastAnnouncement } = dnd;
 
   function labelOfNode(nodeId: PageNodeId): string {
     const node = findNode(nodes, nodeId);
@@ -30,7 +30,12 @@ export function DragAnnouncer({ dnd }: DragAnnouncerProps) {
 
   function message(): string {
     if (session === null || !isKeyboard) {
-      return '';
+      if (lastAnnouncement === null) {
+        return '';
+      }
+      return lastAnnouncement.kind === 'dropped'
+        ? t('drag.dropped', { label: lastAnnouncement.label })
+        : t('drag.cancelled');
     }
     if (target === null) {
       return t('drag.pickedUp', { label: session.label });
@@ -49,7 +54,7 @@ export function DragAnnouncer({ dnd }: DragAnnouncerProps) {
   }
 
   return (
-    <div role="status" aria-live="polite" className="sr-only">
+    <div role="status" className="sr-only">
       {message()}
     </div>
   );

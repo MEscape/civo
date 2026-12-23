@@ -1,6 +1,6 @@
 import { Skeleton } from '@components/ui/skeleton';
 
-export interface RenderSkeletonProps {
+interface RenderSkeletonProps {
   /** Said once to assistive technology; the blocks themselves are decorative. */
   readonly label: string;
   /** The popover's small stage needs fewer, smaller blocks than the canvas. */

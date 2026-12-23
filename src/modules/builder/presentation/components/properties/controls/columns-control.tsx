@@ -1,4 +1,4 @@
-// @ui-plain button editor chrome: a gesture surface (pointer and keyboard drag) with its own focus ring and hit area, which Button would change
+// @ui-plain button editor chrome: segmented column-count toggle buttons with pressed state and compact square hit targets
 import { cn } from '@lib/utils';
 
 import type { ControlProps } from './control-props';

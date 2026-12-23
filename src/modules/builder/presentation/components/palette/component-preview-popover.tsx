@@ -14,11 +14,12 @@ import { RenderSkeleton } from '../canvas/render-skeleton';
 import type { ThemeStyle } from '../canvas/canvas-theme-scope';
 
 const PREVIEW_SCALE = 0.4;
+const POPOVER_WIDTH_PX = 360;
 const POPOVER_HEIGHT_PX = 250;
 const VIEWPORT_PADDING_PX = 20;
 const ANCHOR_GAP_PX = 10;
 
-export interface ComponentPreviewPopoverProps {
+interface ComponentPreviewPopoverProps {
   readonly componentType: string | null;
   readonly anchorRect: DOMRect | null;
   readonly themeStyle: ThemeStyle;
@@ -30,14 +31,18 @@ function popoverTop(anchor: DOMRect): number {
   return fitsBelow ? anchor.top : Math.max(VIEWPORT_PADDING_PX, anchor.bottom - POPOVER_HEIGHT_PX);
 }
 
+/** Placed beside the palette when the viewport has room; returns null on narrow screens. */
+function popoverLeft(anchor: DOMRect): number | null {
+  const left = anchor.right + ANCHOR_GAP_PX;
+  return left + POPOVER_WIDTH_PX + VIEWPORT_PADDING_PX <= window.innerWidth ? left : null;
+}
+
 /**
  * A scaled-down live rendering of the hovered component, clipped by the
- * popover's fixed-size stage (a transform does not shrink the layout box, but
- * the clipped overflow is never seen, so the content needs no measuring: a
- * measured wrapper showed the unscaled page for a frame on every hover). A visual aid
- * only, so it is hidden from assistive technology: the palette button's
- * own name is the accessible one. It exists only after a hover or focus,
- * i.e. on the client, so touching `document` here is safe.
+ * popover's fixed-size stage. A visual aid only, so it is hidden from
+ * assistive technology: the palette button's own name is the accessible one.
+ * It exists only after a hover or focus, i.e. on the client, so touching
+ * `document` here is safe.
  */
 export function ComponentPreviewPopover({
   componentType,
@@ -47,10 +52,11 @@ export function ComponentPreviewPopover({
   const t = useTranslations('builder');
   const { catalog } = useBuilderSession();
   const text = useComponentText();
-  const { node, isLoading, errorCode } = useComponentPreview(componentType);
+  const left = anchorRect === null ? null : popoverLeft(anchorRect);
+  const { node, isLoading, errorCode } = useComponentPreview(left === null ? null : componentType);
 
   const descriptor = componentType === null ? null : catalog.describe(componentType);
-  if (descriptor === null || anchorRect === null) {
+  if (descriptor === null || anchorRect === null || left === null) {
     return null;
   }
   const description = text.componentDescription(descriptor.type);
@@ -59,10 +65,7 @@ export function ComponentPreviewPopover({
     <div
       aria-hidden="true"
       className="pointer-events-none fixed z-30 flex h-62.5 w-90 flex-col overflow-hidden rounded-token border border-border bg-surface shadow-lg"
-      style={{
-        top: popoverTop(anchorRect),
-        left: anchorRect.right + ANCHOR_GAP_PX,
-      }}
+      style={{ top: popoverTop(anchorRect), left }}
     >
       <div className="flex-none border-b border-border px-3.5 py-2.5">
         <div className="text-xs font-semibold text-copy">

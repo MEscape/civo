@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { RefObject } from 'react';
 
 import { invariant } from '@lib/utils';
 
@@ -12,8 +13,12 @@ export interface BuilderSession {
   readonly datasetOptions: DatasetOptionsByKind;
   readonly categoryOptions: CategoryOptionsDto;
   readonly bookingChoices: BookingChoicesDto;
+  /** Shared bypass ref so explicit reload / confirmed leave skip the native beforeunload prompt. */
+  readonly bypassBeforeUnloadRef: RefObject<boolean>;
   /** Drops unsaved edits: the session starts again from the last saved revision. */
   readonly discard: () => void;
+  /** Reloads the current page after bypassing the unsaved-changes beforeunload prompt. */
+  readonly reloadPage: () => void;
 }
 
 export const BuilderSessionContext = createContext<BuilderSession | null>(null);

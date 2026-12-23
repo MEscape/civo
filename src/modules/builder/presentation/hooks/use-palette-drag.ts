@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 
 import { hasExceededActivationDistance } from '../dnd/drag-activation';
@@ -11,16 +11,26 @@ type PaletteDndApi = Pick<CanvasDnd, 'beginPaletteDrag' | 'movePalettePointer' |
  * Starts canvas drag sessions from palette items. The palette only STARTS
  * a drag; the controller resolves targets from there. A drag that ends on
  * the same button would still fire `click`, which `wasDragged` lets the
- * caller ignore.
+ * caller ignore. Active window listeners are always cleaned up on unmount.
  */
 export function usePaletteDrag(dnd: PaletteDndApi) {
   const isDraggingRef = useRef(false);
+  const detachActiveRef = useRef<(() => void) | null>(null);
+
+  useEffect(
+    () => () => {
+      detachActiveRef.current?.();
+      detachActiveRef.current = null;
+    },
+    [],
+  );
 
   function handlePointerDown(event: ReactPointerEvent<HTMLElement>, componentType: string): void {
     // On a touch screen the list scrolls under the finger and a tap adds: no drag there.
     if (event.button !== 0 || event.pointerType === 'touch') {
       return;
     }
+    detachActiveRef.current?.();
     const start = { x: event.clientX, y: event.clientY };
     isDraggingRef.current = false;
 
@@ -28,6 +38,7 @@ export function usePaletteDrag(dnd: PaletteDndApi) {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleCancel);
+      detachActiveRef.current = null;
       // Reset after the click that follows pointerup, which must still read `true`.
       setTimeout(() => {
         isDraggingRef.current = false;
@@ -59,6 +70,13 @@ export function usePaletteDrag(dnd: PaletteDndApi) {
       }
       detach();
     }
+
+    detachActiveRef.current = () => {
+      if (isDraggingRef.current) {
+        dnd.cancel();
+      }
+      detach();
+    };
 
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);

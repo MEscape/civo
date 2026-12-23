@@ -18,6 +18,7 @@
       "persistenceFailed": "Die Seite konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
       "pageLimitExceeded": "Diese Website hat mehr Seiten, als auf einmal verarbeitet werden können.",
       "rateLimited": "Sie ändern zu schnell. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
+      "networkFailed": "Der Server konnte nicht erreicht werden. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
       "unavailable": "Das ist gerade nicht verfügbar. Bitte versuchen Sie es später erneut.",
       "unexpected": "Ein unerwarteter Fehler ist aufgetreten."
     },
@@ -67,7 +68,8 @@
       "label": "Seitenansicht",
       "empty": {
         "title": "Diese Seite ist noch leer.",
-        "hint": "Komponente aus der linken Liste hinzufügen, um zu beginnen."
+        "hint": "Komponente aus der linken Liste hinzufügen, um zu beginnen.",
+        "restrictedHint": "Auf dieser Seite wurden noch keine Komponenten platziert."
       },
       "rendering": "Wird gerendert…",
       "unknownComponent": "Komponente",
@@ -78,6 +80,7 @@
         "delete": "Löschen"
       },
       "handle": {
+        "select": "{label} auswählen",
         "move": "{label} verschieben",
         "moving": "{label} wird verschoben. Pfeiltasten zum Verschieben, Eingabe zum Ablegen, Escape zum Abbrechen."
       }
@@ -87,7 +90,9 @@
       "before": "{label} vor {target}.",
       "after": "{label} nach {target}.",
       "inside": "{label} in {target}.",
-      "root": "{label} an den Anfang der Seite."
+      "root": "{label} an den Anfang der Seite.",
+      "dropped": "{label} abgelegt.",
+      "cancelled": "Verschieben abgebrochen."
     },
     "preview": {
       "empty": "Nichts zu sehen – die Seite ist leer.",
@@ -121,6 +126,7 @@
         "placeholder": "Beispieldaten (kein Datensatz)",
         "unavailable": "Kontext fehlt.",
         "option": "{name} ({source})",
+        "staleValue": "Gespeicherter Datensatz (nicht in dieser Liste)",
         "truncated": "Es wird nur ein Teil der passenden Datensätze angezeigt. Ein fehlender Datensatz kann außerhalb dieser Liste liegen."
       },
       "datasets": {
@@ -143,6 +149,7 @@
         "allCategories": "Alle Kategorien",
         "serviceOption": "{name} ({category})",
         "staleService": "Gespeicherter Service (nicht mehr buchbar)",
+        "categoryMismatch": "{name} (in einer anderen Kategorie)",
         "staleCategory": "{value} (von keinem Service genutzt)"
       },
       "visibleHint": "Diese Komponente wird auf der Seite angezeigt.",
@@ -217,7 +224,7 @@
     },
     "websiteOverview": {
       "title": "Seiten",
-      "latest": "Zuletzt geändert",
+      "latest": "Zuletzt geändert: {title}",
       "empty": "Noch keine Seite. Legen Sie die erste im Editor an."
     }
   }

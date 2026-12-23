@@ -18,6 +18,7 @@
       "persistenceFailed": "The page could not be saved. Please try again.",
       "pageLimitExceeded": "This website has more pages than can be processed at once.",
       "rateLimited": "You are making changes too quickly. Please wait a moment and try again.",
+      "networkFailed": "Could not reach the server. Please check your connection and try again.",
       "unavailable": "This is not available right now. Please try again later.",
       "unexpected": "An unexpected error occurred."
     },
@@ -67,7 +68,8 @@
       "label": "Page canvas",
       "empty": {
         "title": "This page is still empty.",
-        "hint": "Add a component from the list on the left to get started."
+        "hint": "Add a component from the list on the left to get started.",
+        "restrictedHint": "No components have been placed on this page yet."
       },
       "rendering": "Rendering…",
       "unknownComponent": "Component",
@@ -78,6 +80,7 @@
         "delete": "Delete"
       },
       "handle": {
+        "select": "Select {label}",
         "move": "Move {label}",
         "moving": "Moving {label}. Arrow keys to move, Enter to drop, Escape to cancel."
       }
@@ -87,7 +90,9 @@
       "before": "{label} before {target}.",
       "after": "{label} after {target}.",
       "inside": "{label} inside {target}.",
-      "root": "{label} at the start of the page."
+      "root": "{label} at the start of the page.",
+      "dropped": "{label} placed.",
+      "cancelled": "Move cancelled."
     },
     "preview": {
       "empty": "Nothing to see: the page is empty.",
@@ -121,6 +126,7 @@
         "placeholder": "Sample data (no dataset)",
         "unavailable": "Context missing.",
         "option": "{name} ({source})",
+        "staleValue": "Saved dataset (not in this list)",
         "truncated": "Only some compatible datasets are shown. A missing dataset may be outside this list."
       },
       "datasets": {
@@ -143,6 +149,7 @@
         "allCategories": "All categories",
         "serviceOption": "{name} ({category})",
         "staleService": "Saved service (no longer bookable)",
+        "categoryMismatch": "{name} (in another category)",
         "staleCategory": "{value} (used by no service)"
       },
       "visibleHint": "This component is shown on the page.",
@@ -217,7 +224,7 @@
     },
     "websiteOverview": {
       "title": "Pages",
-      "latest": "Latest changes",
+      "latest": "Latest changes: {title}",
       "empty": "No page yet. Create the first one in the editor."
     }
   }

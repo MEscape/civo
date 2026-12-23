@@ -1,5 +1,4 @@
-export const BUILDER_MODES = ['select', 'preview'] as const;
-export type BuilderMode = (typeof BUILDER_MODES)[number];
+export type BuilderMode = 'select' | 'preview';
 
 export const VIEWPORTS = ['desktop', 'tablet', 'mobile'] as const;
 export type Viewport = (typeof VIEWPORTS)[number];

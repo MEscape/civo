@@ -6,7 +6,7 @@ import { ToolbarViewportControls } from './toolbar-viewport-controls';
 
 import type { EditorLinks } from '../../navigation/editor-links';
 
-export interface BuilderToolbarProps {
+interface BuilderToolbarProps {
   readonly pageTitle: string;
   readonly links: EditorLinks;
 }

@@ -19,7 +19,7 @@ import { useBuilderDispatch } from '../../state/builder-hooks';
 
 import type { PageNode } from '../../../application/contracts/editor-model';
 
-export interface NodeBreadcrumbProps {
+interface NodeBreadcrumbProps {
   readonly ancestors: readonly PageNode[];
   readonly currentLabel: string;
 }

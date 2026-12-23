@@ -28,11 +28,17 @@ export interface DragSession extends ActiveDrag {
 
 export type { IndicatorRect };
 
+export interface DragAnnouncement {
+  readonly kind: 'dropped' | 'cancelled';
+  readonly label: string;
+}
+
 export interface DragState {
   readonly session: DragSession | null;
   readonly target: DropTarget | null;
   readonly indicator: IndicatorRect | null;
   readonly isKeyboard: boolean;
+  readonly lastAnnouncement: DragAnnouncement | null;
 }
 
 /** The slice of a keyboard event the controller needs; React's and the DOM's both fit. */
@@ -42,7 +48,7 @@ export interface KeyEventLike {
   stopPropagation(): void;
 }
 
-export interface CanvasDragControllerOptions {
+interface CanvasDragControllerOptions {
   getContainer(): HTMLElement | null;
   getChildren(): readonly PageNode[];
   isEnabled(): boolean;
@@ -55,7 +61,7 @@ export interface CanvasDragControllerOptions {
 /** Keyboard steps through drop targets in render order. */
 const ARROW_DIRECTIONS: Readonly<Partial<Record<string, -1 | 1>>> = { ArrowUp: -1, ArrowDown: 1 };
 
-export interface CanvasDragController {
+interface CanvasDragController {
   readonly subscribe: (listener: () => void) => () => void;
   readonly getSnapshot: () => DragState;
   /** Wires pointer dragging of canvas nodes; returns the detach function. */
@@ -65,6 +71,7 @@ export interface CanvasDragController {
   readonly drop: () => void;
   readonly cancel: () => void;
   readonly handleGripKey: (nodeId: PageNodeId, event: KeyEventLike) => void;
+  readonly handleGripBlur: (nodeId: PageNodeId) => void;
 }
 
 const IDLE: DragState = {
@@ -72,7 +79,14 @@ const IDLE: DragState = {
   target: null,
   indicator: null,
   isKeyboard: false,
+  lastAnnouncement: null,
 };
+
+function clearWindowSelection(): void {
+  if (typeof window !== 'undefined') {
+    window.getSelection()?.removeAllRanges();
+  }
+}
 
 /**
  * Drag and drop on the REAL rendered markup: nodes are found through
@@ -93,10 +107,6 @@ export function createCanvasDragController(
     listeners.forEach((listener) => {
       listener();
     });
-  }
-
-  function labelOf(type: string): string {
-    return options.labelOf(type);
   }
 
   function indicatorFor(target: DropTarget | null): IndicatorRect | null {
@@ -122,12 +132,10 @@ export function createCanvasDragController(
     if (!options.isEnabled()) {
       return;
     }
-    if (typeof window !== 'undefined') {
-      window.getSelection()?.removeAllRanges();
-    }
+    clearWindowSelection();
     const container = options.getContainer();
     rects = container === null ? new Map<PageNodeId, Rect>() : measureAllNodeRects(container);
-    setState({ session, target: null, indicator: null, isKeyboard });
+    setState({ session, target: null, indicator: null, isKeyboard, lastAnnouncement: null });
   }
 
   function computeTarget(
@@ -168,13 +176,27 @@ export function createCanvasDragController(
   }
 
   function cancel(): void {
-    setState(IDLE);
+    if (state.session === null) {
+      return;
+    }
+    const { session, isKeyboard } = state;
+    setState(
+      isKeyboard
+        ? { ...IDLE, lastAnnouncement: { kind: 'cancelled', label: session.label } }
+        : IDLE,
+    );
   }
 
   function drop(): void {
-    const { session, target } = state;
-    setState(IDLE);
-    if (session !== null && target !== null) {
+    const { session, target, isKeyboard } = state;
+    if (session === null) {
+      return;
+    }
+    const announcement: DragAnnouncement | null = isKeyboard
+      ? { kind: target !== null ? 'dropped' : 'cancelled', label: session.label }
+      : null;
+    setState(announcement === null ? IDLE : { ...IDLE, lastAnnouncement: announcement });
+    if (target !== null) {
       options.onDrop(session, target);
     }
   }
@@ -182,7 +204,7 @@ export function createCanvasDragController(
   function beginNodeDrag(nodeId: PageNodeId, isKeyboard: boolean): void {
     const node = findNode(options.getChildren(), nodeId);
     if (node !== null) {
-      begin({ id: nodeId, type: node.type, label: labelOf(node.type) }, isKeyboard);
+      begin({ id: nodeId, type: node.type, label: options.labelOf(node.type) }, isKeyboard);
     }
   }
 
@@ -236,12 +258,15 @@ export function createCanvasDragController(
     }
   }
 
+  /** Tabbing away from an active keyboard drag cancels it so focus never gets stuck. */
+  function handleGripBlur(nodeId: PageNodeId): void {
+    if (state.isKeyboard && state.session?.id === nodeId) {
+      cancel();
+    }
+  }
+
   function attach(container: HTMLElement): () => void {
-    let pending: {
-      readonly x: number;
-      readonly y: number;
-      readonly id: PageNodeId;
-    } | null = null;
+    let pending: { readonly x: number; readonly y: number; readonly id: PageNodeId } | null = null;
 
     function handlePointerDown(event: PointerEvent): void {
       const id = findNodeId(event.target);
@@ -256,19 +281,14 @@ export function createCanvasDragController(
         return;
       }
       if (state.session === null) {
-        const current = { x: event.clientX, y: event.clientY };
-        if (!hasExceededActivationDistance(pending, current)) {
+        if (!hasExceededActivationDistance(pending, { x: event.clientX, y: event.clientY })) {
           return;
         }
-        if (typeof window !== 'undefined') {
-          window.getSelection()?.removeAllRanges();
-        }
+        clearWindowSelection();
         beginNodeDrag(pending.id, false);
       }
       if (state.session !== null) {
-        if (typeof window !== 'undefined') {
-          window.getSelection()?.removeAllRanges();
-        }
+        clearWindowSelection();
         if (event.cancelable) {
           event.preventDefault();
         }
@@ -314,11 +334,12 @@ export function createCanvasDragController(
     getSnapshot: () => state,
     attach,
     beginPaletteDrag: (componentType) => {
-      begin({ id: null, type: componentType, label: labelOf(componentType) }, false);
+      begin({ id: null, type: componentType, label: options.labelOf(componentType) }, false);
     },
     movePointer,
     drop,
     cancel,
     handleGripKey,
+    handleGripBlur,
   };
 }

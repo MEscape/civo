@@ -22,7 +22,7 @@ import {
 import type { DocumentHistory, PageConfig } from '../../application/contracts/editor-model';
 import type { UnknownAction } from '@reduxjs/toolkit';
 
-export interface DocumentState {
+interface DocumentState {
   /** The website the page belongs to: every save and render names it, and the server authorizes it. */
   readonly websiteId: string;
   readonly pageId: string;

@@ -1,5 +1,3 @@
-'use client';
-
 import { Eye, PanelLeft, PanelRight } from '@components/icons/icons';
 import { Button } from '@components/ui/button';
 
@@ -13,7 +11,7 @@ import { selectSelectedNodeId } from '../state/builder-selectors';
 /** The three areas of the editor; on a narrow screen one is shown at a time. */
 export type BuilderPanel = 'palette' | 'canvas' | 'properties';
 
-export interface BuilderPanelTabsProps {
+interface BuilderPanelTabsProps {
   readonly active: BuilderPanel;
   readonly onChange: (panel: BuilderPanel) => void;
   /** Whoever may not restructure the page has no palette to switch to. */

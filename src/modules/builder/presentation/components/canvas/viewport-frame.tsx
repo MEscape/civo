@@ -10,7 +10,7 @@ const VIEWPORT_CLASS = {
   mobile: 'max-w-sm',
 } as const satisfies Record<Viewport, string>;
 
-export interface ViewportFrameProps {
+interface ViewportFrameProps {
   readonly viewport: Viewport;
   readonly children: ReactNode;
 }

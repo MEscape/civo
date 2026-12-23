@@ -4,7 +4,7 @@ import { cn } from '@lib/utils';
 
 import { MESSAGE_PARAMS, messageKeyForCode } from '../../messages/message-keys';
 
-export interface ErrorMessageProps {
+interface ErrorMessageProps {
   /** A stable code from the server or the client; never prose. */
   readonly code: string;
   readonly className?: string;

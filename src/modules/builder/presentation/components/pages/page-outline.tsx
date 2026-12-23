@@ -4,7 +4,7 @@ import type { PageListItemDto } from '../../dto/page-dto';
 
 type OutlineBlock = NonNullable<PageListItemDto['outline']>[number];
 
-export interface PageOutlineProps {
+interface PageOutlineProps {
   /** `null` when the page's config could not be read. */
   readonly outline: readonly OutlineBlock[] | null;
 }

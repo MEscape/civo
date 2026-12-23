@@ -5,7 +5,7 @@ import { cn } from '@lib/utils';
 /** The website theme as CSS custom properties, computed by the route from the website module. */
 export type ThemeStyle = Readonly<Record<string, string>>;
 
-export interface CanvasThemeScopeProps {
+interface CanvasThemeScopeProps {
   readonly themeStyle: ThemeStyle;
   readonly className?: string;
   readonly children: ReactNode;

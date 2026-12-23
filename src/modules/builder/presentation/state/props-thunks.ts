@@ -20,9 +20,13 @@ export function editNodeProps(nodeId: PageNodeId, patch: PageNodePropsPatch): Bu
   };
 }
 
-/** A toggle is one discrete edit, so it closes its own undo step. */
+/**
+ * A toggle is one discrete edit, so it closes any open typing burst first
+ * and closes its own undo step immediately after.
+ */
 export function setNodeVisibility(nodeId: PageNodeId, isVisible: boolean): BuilderThunk {
   return (dispatch) => {
+    dispatch(propsEditFinished());
     dispatch(editNodeProps(nodeId, { [VISIBILITY_PROP_KEY]: isVisible }));
     dispatch(propsEditFinished());
   };

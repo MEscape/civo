@@ -9,6 +9,7 @@ import {
   selectSaveErrorCode,
   selectSaveStatus,
 } from '../../state/builder-selectors';
+import { useBuilderSession } from '../../state/builder-session-context';
 import { saveDraft } from '../../state/save-thunk';
 import { ErrorMessage } from '../feedback/error-message';
 
@@ -17,35 +18,15 @@ import type { SaveStatus } from '../../state/save-reducer';
 /** On a phone the words are read out, not shown: the save button already says what is left to do. */
 const MUTED = 'text-xs text-copy-muted max-sm:sr-only';
 
-interface SaveStatusMessageProps {
+interface SaveStatusTextProps {
   readonly status: SaveStatus;
-  readonly errorCode: string | null;
   readonly isDirty: boolean;
 }
 
-/** One message per state, in priority order: a failure beats everything, then progress, then dirtiness. */
-function SaveStatusMessage({ status, errorCode, isDirty }: SaveStatusMessageProps) {
+/** Polite status text for non-error states; errors announce through their own alert region. */
+function SaveStatusText({ status, isDirty }: SaveStatusTextProps) {
   const t = useTranslations('builder');
 
-  if (status === 'error' && errorCode !== null) {
-    return (
-      <>
-        <ErrorMessage code={errorCode} />
-        {errorCode === BUILDER_ERROR_CODES.pageVersionConflict && (
-          // A full reload is deliberate: the stale draft is discarded in favour of the stored revision.
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              window.location.reload();
-            }}
-          >
-            {t('save.reload')}
-          </Button>
-        )}
-      </>
-    );
-  }
   if (status === 'saving') {
     return <span className={MUTED}>{t('save.saving')}</span>;
   }
@@ -58,21 +39,39 @@ function SaveStatusMessage({ status, errorCode, isDirty }: SaveStatusMessageProp
   return null;
 }
 
-/** Save status as a polite live region, plus the save button. */
+/** Persistent polite status region, error alert with optional reload, and the save button. */
 export function SaveControls() {
   const t = useTranslations('builder');
   const dispatch = useBuilderDispatch();
+  const { reloadPage } = useBuilderSession();
   const status = useBuilderSelector(selectSaveStatus);
   const errorCode = useBuilderSelector(selectSaveErrorCode);
   const isDirty = useBuilderSelector(selectIsDirty);
   const isSaving = status === 'saving';
+  const hasError = status === 'error' && errorCode !== null;
 
   return (
     <>
-      <div role="status" aria-live="polite" className="flex items-center gap-2">
-        <SaveStatusMessage status={status} errorCode={errorCode} isDirty={isDirty} />
+      <div role="status" className="flex items-center gap-2">
+        {!hasError && <SaveStatusText status={status} isDirty={isDirty} />}
       </div>
-      <Button size="sm" disabled={isSaving || !isDirty} onClick={() => void dispatch(saveDraft())}>
+      {hasError && (
+        <div className="flex min-w-0 items-center gap-2">
+          <ErrorMessage code={errorCode} className="truncate" />
+          {errorCode === BUILDER_ERROR_CODES.pageVersionConflict && (
+            // A full reload is deliberate: the stale draft is discarded in favour of the stored revision.
+            <Button type="button" variant="outline" size="sm" onClick={reloadPage}>
+              {t('save.reload')}
+            </Button>
+          )}
+        </div>
+      )}
+      <Button
+        type="button"
+        size="sm"
+        disabled={isSaving || !isDirty}
+        onClick={() => void dispatch(saveDraft())}
+      >
         {isSaving ? t('toolbar.saving') : t('toolbar.save')}
       </Button>
     </>

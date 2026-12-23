@@ -2,7 +2,7 @@ import { unique } from '@lib/utils';
 
 import type { CategoryOptionsDto } from '../dto/category-options-dto';
 
-export interface CategoryChoiceRequest {
+interface CategoryChoiceRequest {
   readonly kind: string;
   /** The datasets the node is bound to; empty while it shows sample data. */
   readonly datasetIds: readonly string[];

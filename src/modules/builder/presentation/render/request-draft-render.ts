@@ -5,7 +5,7 @@ import { CLIENT_ERROR_CODES } from '../messages/message-keys';
 
 import type { PageConfigInput } from '../../application/contracts/page-inputs';
 
-export type DraftRenderOutcome =
+type DraftRenderOutcome =
   | { readonly ok: true; readonly node: ReactNode }
   | { readonly ok: false; readonly errorCode: string };
 

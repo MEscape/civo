@@ -1,9 +1,6 @@
 import { I18nProvider } from '@components/providers/i18n-provider';
-import { Alert } from '@components/ui/alert';
 
 import type { Locale } from '@i18n';
-
-import { getTranslations } from '@i18n/server';
 
 import { loadEditorSession } from '../../composition';
 import { loadBuilderEditor } from '../loaders/load-builder-editor';
@@ -43,7 +40,6 @@ export async function BuilderEditor({
   themeStyle,
   publicSiteHref,
 }: BuilderEditorProps) {
-  const t = await getTranslations({ locale, namespace: 'builder' });
   const view = await loadBuilderEditor({
     websiteId,
     pageId,
@@ -53,11 +49,6 @@ export async function BuilderEditor({
 
   return (
     <I18nProvider locale={locale} namespaces={['builder', 'componentPlatform', 'map', 'media']}>
-      {view.isDatasetListTruncated && (
-        <Alert variant="warning" role="status">
-          {t('properties.dataset.truncated')}
-        </Alert>
-      )}
       <BuilderSessionProvider
         key={view.session.page.id}
         session={view.session}
@@ -69,8 +60,9 @@ export async function BuilderEditor({
         <BuilderShell
           pageTitle={view.page.title}
           themeStyle={themeStyle}
+          isDatasetListTruncated={view.isDatasetListTruncated}
           links={{
-            pages: builderRoutes.pages(websiteId),
+            pages: builderRoutes.pages(view.session.page.websiteId),
             publicSite: publicSiteHref(view.page.path),
           }}
         />

@@ -2,8 +2,11 @@
 
 import { useId } from 'react';
 
-import { FieldMessage } from '@components/shared/field';
+import { useWatch } from 'react-hook-form';
+
+import { FieldMessage, TextField } from '@components/shared/field';
 import { Wizard, WizardActions } from '@components/shared/wizard';
+import { Alert } from '@components/ui/alert';
 
 import { useTranslations } from '@i18n/client';
 
@@ -12,13 +15,35 @@ import { useCreatePageForm } from '../../hooks/use-create-page-form';
 import { MESSAGE_PARAMS, messageKeyForCode } from '../../messages/message-keys';
 import { builderRoutes } from '../../routes';
 
-import { CreatePageFormFields } from './create-page-form-fields.client';
-
 import type { NewPageStep } from '../../forms/new-page-steps';
+import type { NewPage } from '../../schemas/new-page-schema';
+import type { Control } from 'react-hook-form';
 
 interface CreatePageFormProps {
   readonly websiteId: string;
   readonly step: NewPageStep;
+}
+
+/** Isolated so `useWatch` only subscribes during review and never re-renders step 1 on keystrokes. */
+function ReviewStep({ control }: { readonly control: Control<NewPage> }) {
+  const t = useTranslations('builder');
+  const values = useWatch({ control });
+
+  return (
+    <div className="space-y-6">
+      <dl className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <dt className="text-xs text-copy-muted">{t('pages.createForm.title')}</dt>
+          <dd className="font-medium text-copy [overflow-wrap:anywhere]">{values.title}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-copy-muted">{t('pages.createForm.path')}</dt>
+          <dd className="font-mono text-sm text-copy [overflow-wrap:anywhere]">/{values.path}</dd>
+        </div>
+      </dl>
+      <Alert variant="info">{t('pages.createForm.afterCreate')}</Alert>
+    </div>
+  );
 }
 
 /** The "new page" wizard: title and path, then review. Success opens the empty page in the editor. */
@@ -63,7 +88,29 @@ export function CreatePageForm({ websiteId, step }: CreatePageFormProps) {
           />
         }
       >
-        <CreatePageFormFields key={step} id={id} step={step} screen={screen} />
+        {step === 'page' ? (
+          <>
+            <TextField
+              id={`${id}-title`}
+              label={t('pages.createForm.title')}
+              placeholder={t('pages.createForm.titlePlaceholder')}
+              autoComplete="off"
+              error={screen.errorText(screen.errors.title?.message)}
+              {...screen.form.register('title', { onChange: screen.handleTitleChange })}
+            />
+            <TextField
+              id={`${id}-path`}
+              label={t('pages.createForm.path')}
+              placeholder={t('pages.createForm.pathPlaceholder')}
+              hint={t('pages.createForm.pathHint')}
+              autoComplete="off"
+              error={screen.errorText(screen.errors.path?.message)}
+              {...screen.form.register('path', { onBlur: screen.handlePathBlur })}
+            />
+          </>
+        ) : (
+          <ReviewStep control={screen.form.control} />
+        )}
       </Wizard>
     </form>
   );

@@ -11,7 +11,7 @@ import { modeChanged } from '../../state/builder-actions';
 import { useBuilderDispatch, useBuilderSelector } from '../../state/builder-hooks';
 import { selectMode } from '../../state/builder-selectors';
 
-export interface ToolbarModeLinksProps {
+interface ToolbarModeLinksProps {
   readonly publicSiteHref: string;
 }
 
@@ -26,6 +26,7 @@ export function ToolbarModeLinks({ publicSiteHref }: ToolbarModeLinksProps) {
   return (
     <>
       <Button
+        type="button"
         variant="outline"
         size="sm"
         onClick={() => dispatch(modeChanged(isPreview ? 'select' : 'preview'))}

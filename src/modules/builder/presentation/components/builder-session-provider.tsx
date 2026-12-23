@@ -13,7 +13,7 @@ import type { CategoryOptionsDto } from '../dto/category-options-dto';
 import type { DatasetOptionsByKind } from '../dto/dataset-options-dto';
 import type { EditorSessionDto } from '../dto/editor-session-dto';
 
-export interface BuilderSessionProviderProps {
+interface BuilderSessionProviderProps {
   readonly session: EditorSessionDto;
   readonly datasetOptions: DatasetOptionsByKind;
   /** Category values for `category` controls; omitted when no component asks for them. */
@@ -48,7 +48,7 @@ export function BuilderSessionProvider({
 
   return (
     <Provider store={store}>
-      <BuilderSessionContext.Provider value={context}>{children}</BuilderSessionContext.Provider>
+      <BuilderSessionContext value={context}>{children}</BuilderSessionContext>
     </Provider>
   );
 }

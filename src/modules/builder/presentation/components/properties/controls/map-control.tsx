@@ -11,7 +11,7 @@ export function MapControl({ id, value, onChange, onCommit }: ControlProps) {
     <MapPicker
       id={id}
       websiteId={websiteId}
-      value={typeof value === 'string' ? value : undefined}
+      value={typeof value === 'string' && value !== '' ? value : undefined}
       onChange={onChange}
       onCommit={onCommit}
     />

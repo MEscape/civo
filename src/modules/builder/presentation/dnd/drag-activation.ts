@@ -1,5 +1,5 @@
 /** A pointer must travel this far before a press becomes a drag, so plain clicks stay clicks. */
-export const ACTIVATION_DISTANCE_PX = 4;
+const ACTIVATION_DISTANCE_PX = 4;
 
 interface Point {
   readonly x: number;

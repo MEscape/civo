@@ -16,6 +16,7 @@ import { Link, requireLocale } from '@i18n';
 import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
+import { normalizeUuid } from '@lib/utils';
 
 import { requireWebsiteAccess } from '@/app/_lib/website-access';
 
@@ -31,7 +32,8 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 }
 
 async function BuilderPagesContent({ params, searchParams }: RouteProps) {
-  const { locale: rawLocale, websiteId } = await params;
+  const { locale: rawLocale, websiteId: rawWebsiteId } = await params;
+  const websiteId = normalizeUuid(rawWebsiteId) ?? rawWebsiteId;
   const locale = requireLocale(rawLocale);
   const [t, access, query] = await Promise.all([
     getTranslations({ locale, namespace: 'builder' }),

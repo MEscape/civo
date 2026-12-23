@@ -11,7 +11,7 @@ import { ViewportFrame } from './viewport-frame';
 
 import type { ThemeStyle } from './canvas-theme-scope';
 
-export interface PreviewCanvasProps {
+interface PreviewCanvasProps {
   readonly themeStyle: ThemeStyle;
 }
 
@@ -36,8 +36,9 @@ export function PreviewCanvas({ themeStyle }: PreviewCanvasProps) {
 
   return (
     <ViewportFrame viewport={viewport}>
+      {errorCode !== null && <ErrorMessage code={errorCode} className="mb-4 text-center text-sm" />}
       {isRendering && node === null && <RenderSkeleton label={t('preview.rendering')} />}
-      {(node !== null || !isRendering) && (
+      {node !== null && (
         <CanvasThemeScope
           themeStyle={themeStyle}
           className="min-h-dvh shadow-2xl ring-1 ring-border"
@@ -45,7 +46,6 @@ export function PreviewCanvas({ themeStyle }: PreviewCanvasProps) {
           {node}
         </CanvasThemeScope>
       )}
-      {errorCode !== null && <ErrorMessage code={errorCode} className="mt-4 text-center text-sm" />}
     </ViewportFrame>
   );
 }

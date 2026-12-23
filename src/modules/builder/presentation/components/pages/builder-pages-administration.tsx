@@ -1,5 +1,4 @@
 // @ui-plain pagination PageList frames the list in a DataPanel and draws these page links in its footer.
-import { I18nProvider } from '@components/providers/i18n-provider';
 import { Pagination } from '@components/shared/pagination';
 
 import type { Locale } from '@i18n';
@@ -24,7 +23,8 @@ interface BuilderPagesAdministrationProps {
 
 /**
  * The page list of one website; a new page is made in its own wizard. Route pages mount this;
- * the loader owns address parsing and data loading, like auth, audit and media.
+ * the loader owns address parsing and data loading, like auth, audit and media. Entirely server-
+ * rendered, so no client i18n bundle is shipped here.
  */
 export async function BuilderPagesAdministration({
   locale,
@@ -39,26 +39,22 @@ export async function BuilderPagesAdministration({
   ]);
 
   return (
-    <I18nProvider locale={locale} namespaces={['builder']}>
-      <div className="space-y-6">
-        <PageList
-          locale={locale}
-          websiteId={websiteId}
-          pages={pages.items}
-          total={pages.total}
-          canCreate={canCreate}
-          pagination={
-            pages.pageCount > 1 ? (
-              <Pagination
-                locale={locale}
-                slice={pages}
-                hrefFor={hrefFor}
-                label={t('pages.list.paginationNav')}
-              />
-            ) : undefined
-          }
-        />
-      </div>
-    </I18nProvider>
+    <PageList
+      locale={locale}
+      websiteId={websiteId}
+      pages={pages.items}
+      total={pages.total}
+      canCreate={canCreate}
+      pagination={
+        pages.pageCount > 1 ? (
+          <Pagination
+            locale={locale}
+            slice={pages}
+            hrefFor={hrefFor}
+            label={t('pages.list.paginationNav')}
+          />
+        ) : undefined
+      }
+    />
   );
 }

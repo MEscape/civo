@@ -10,7 +10,7 @@ import { setNodeVisibility } from '../../state/props-thunks';
 
 import type { PageNodeId } from '../../../application/contracts/editor-model';
 
-export interface VisibilityToggleProps {
+interface VisibilityToggleProps {
   readonly nodeId: PageNodeId;
   readonly isVisible: boolean;
 }

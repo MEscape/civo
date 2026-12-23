@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 
 import { ConfirmDialog } from '@components/shared/dialog';
+import { Alert } from '@components/ui/alert';
 
 import { useBeforeUnloadGuard } from '@hooks/use-before-unload-guard';
 import { useUnsavedNavigationGuard } from '@hooks/use-unsaved-navigation-guard';
@@ -31,10 +32,11 @@ import type { BuilderPanel } from './builder-panel-tabs';
 import type { EditorLinks } from '../navigation/editor-links';
 import type { ThemeStyle } from './canvas/canvas-theme-scope';
 
-export interface BuilderShellProps {
+interface BuilderShellProps {
   readonly pageTitle: string;
   /** CSS custom properties of the website's theme, computed by the route. */
   readonly themeStyle: ThemeStyle;
+  readonly isDatasetListTruncated?: boolean;
   readonly links: EditorLinks;
 }
 
@@ -53,23 +55,33 @@ function shownOn(panel: BuilderPanel, active: BuilderPanel): string {
  * Composes the editor: three columns on a wide screen, one area at a time
  * with a tab bar on a narrow one. Capability-gated panels are omitted, not hidden.
  */
-export function BuilderShell({ pageTitle, themeStyle, links }: BuilderShellProps) {
+export function BuilderShell({
+  pageTitle,
+  themeStyle,
+  isDatasetListTruncated = false,
+  links,
+}: BuilderShellProps) {
   const t = useTranslations('builder');
   const mode = useBuilderSelector(selectMode);
   const isDirty = useBuilderSelector(selectIsDirty);
   const canEditStructure = useBuilderSelector(selectCanRestructure);
+  const { bypassBeforeUnloadRef, discard } = useBuilderSession();
   const canvasRef = useRef<HTMLDivElement>(null);
   const dnd = useCanvasDnd(canvasRef);
   const [panel, setPanel] = useState<BuilderPanel>('canvas');
 
   useEditorShortcuts(canEditStructure);
-  useBeforeUnloadGuard(isDirty);
+  useBeforeUnloadGuard(isDirty, bypassBeforeUnloadRef);
   const leaveGuard = useUnsavedNavigationGuard(isDirty);
-  const { discard } = useBuilderSession();
 
   return (
     <div className="flex h-website-body flex-col">
       <BuilderToolbar pageTitle={pageTitle} links={links} />
+      {isDatasetListTruncated && (
+        <Alert variant="warning" role="status" className="rounded-none border-x-0 border-t-0">
+          {t('properties.dataset.truncated')}
+        </Alert>
+      )}
       <EditNotice />
 
       {mode === 'preview' ? (
@@ -77,48 +89,48 @@ export function BuilderShell({ pageTitle, themeStyle, links }: BuilderShellProps
           <PreviewCanvas themeStyle={themeStyle} />
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1">
-          {canEditStructure && (
-            <aside
-              aria-label={t('palette.label')}
+        <>
+          <div className="flex min-h-0 flex-1">
+            {canEditStructure && (
+              <aside
+                aria-label={t('palette.label')}
+                className={cn(
+                  PANEL,
+                  'lg:w-60 lg:border-r lg:border-border',
+                  shownOn('palette', panel),
+                )}
+              >
+                <ComponentPalette
+                  dnd={dnd}
+                  themeStyle={themeStyle}
+                  onInserted={() => {
+                    setPanel('canvas');
+                  }}
+                />
+              </aside>
+            )}
+            <section
+              aria-label={t('canvas.label')}
               className={cn(
-                PANEL,
-                'lg:w-60 lg:border-r lg:border-border',
-                shownOn('palette', panel),
+                'relative min-w-0 overflow-y-auto bg-canvas p-3 sm:p-6 lg:block lg:flex-1',
+                panel === 'canvas' ? 'flex-1' : 'hidden',
               )}
             >
-              <ComponentPalette
-                dnd={dnd}
-                themeStyle={themeStyle}
-                onInserted={() => {
-                  setPanel('canvas');
-                }}
-              />
+              <BuilderCanvas themeStyle={themeStyle} containerRef={canvasRef} dnd={dnd} />
+            </section>
+            <aside
+              aria-label={t('properties.label')}
+              className={cn(
+                PANEL,
+                'lg:w-72 lg:border-l lg:border-border',
+                shownOn('properties', panel),
+              )}
+            >
+              <PropertiesPanel />
             </aside>
-          )}
-          <section
-            aria-label={t('canvas.label')}
-            className={cn(
-              'relative min-w-0 overflow-y-auto bg-canvas p-3 sm:p-6 lg:block lg:flex-1',
-              panel === 'canvas' ? 'flex-1' : 'hidden',
-            )}
-          >
-            <BuilderCanvas themeStyle={themeStyle} containerRef={canvasRef} dnd={dnd} />
-          </section>
-          <aside
-            aria-label={t('properties.label')}
-            className={cn(
-              PANEL,
-              'lg:w-72 lg:border-l lg:border-border',
-              shownOn('properties', panel),
-            )}
-          >
-            <PropertiesPanel />
-          </aside>
-        </div>
-      )}
-      {mode !== 'preview' && (
-        <BuilderPanelTabs active={panel} onChange={setPanel} hasPalette={canEditStructure} />
+          </div>
+          <BuilderPanelTabs active={panel} onChange={setPanel} hasPalette={canEditStructure} />
+        </>
       )}
 
       <DragOverlayCursor session={dnd.session} isKeyboard={dnd.isKeyboard} />
@@ -130,9 +142,10 @@ export function BuilderShell({ pageTitle, themeStyle, links }: BuilderShellProps
         confirmLabel={t('leave.confirm')}
         cancelLabel={t('leave.stay')}
         onConfirm={() => {
-          leaveGuard.confirm();
-          // The page stays mounted while hidden; without this the edits would be back on return.
+          bypassBeforeUnloadRef.current = true;
+          // Discard before confirming navigation so hard-navigating controls never double-prompt.
           discard();
+          leaveGuard.confirm();
         }}
         onCancel={leaveGuard.cancel}
       />

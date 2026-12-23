@@ -20,7 +20,7 @@ export function EditNotice() {
   return (
     <div className="flex items-center justify-between gap-4 border-b border-border bg-surface px-4 py-2">
       <ErrorMessage code={code} className="text-sm" />
-      <Button variant="outline" size="sm" onClick={() => dispatch(noticeDismissed())}>
+      <Button type="button" variant="outline" size="sm" onClick={() => dispatch(noticeDismissed())}>
         {t('notice.dismiss')}
       </Button>
     </div>

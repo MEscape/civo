@@ -24,7 +24,7 @@ interface HoveredItem {
   readonly rect: DOMRect;
 }
 
-export interface ComponentPaletteProps {
+interface ComponentPaletteProps {
   readonly dnd: CanvasDnd;
   readonly themeStyle: ThemeStyle;
   /** After a component was added by a tap or Enter: a narrow screen then shows the page it went into. */
@@ -84,7 +84,12 @@ export function ComponentPalette({ dnd, themeStyle, onInserted }: ComponentPalet
   }
 
   return (
-    <div className="p-4">
+    <div
+      className="p-4"
+      onWheel={() => {
+        setHovered(null);
+      }}
+    >
       <h2 className={cn('mb-4', HEADING)}>{t('palette.title')}</h2>
       {COMPONENT_CATEGORIES.map((category) => {
         const items = catalog.descriptors.filter((descriptor) => descriptor.category === category);

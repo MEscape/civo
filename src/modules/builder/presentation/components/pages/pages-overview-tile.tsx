@@ -9,7 +9,7 @@ import { orNull } from '@lib/errors/or-null';
 import { getBuilderQueries } from '../../../composition';
 import { builderRoutes } from '../../routes';
 
-export interface PagesOverviewTileProps {
+interface PagesOverviewTileProps {
   readonly locale: Locale;
   readonly websiteId: string;
 }
@@ -30,7 +30,9 @@ export async function PagesOverviewTile({ locale, websiteId }: PagesOverviewTile
     <OverviewTile
       label={t('websiteOverview.title')}
       value={format.number(pages.total)}
-      detail={latest === undefined ? undefined : `${t('websiteOverview.latest')}: ${latest.title}`}
+      detail={
+        latest === undefined ? undefined : t('websiteOverview.latest', { title: latest.title })
+      }
       hint={latest === undefined ? t('websiteOverview.empty') : undefined}
       href={builderRoutes.pages(websiteId)}
     />

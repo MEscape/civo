@@ -63,14 +63,16 @@ function ItemFieldInput({ itemField, value, onChange, onCommit }: ItemFieldInput
 
 /**
  * Edits a bounded list of small records (FAQ entries, tabs, cards, links).
- * Every entry is a fieldset of the platform's item fields; the platform
- * validates the stored list, so an incomplete entry only falls back on
- * render and is never lost while it is being typed.
+ * Every entry is a fieldset of the platform's item fields; the remove button
+ * sits beside the visible heading rather than inside `<legend>` so the
+ * fieldset's accessible name stays clean.
  */
 export function ItemsControl({ labelId, field, value, onChange, onCommit }: ControlProps) {
   const t = useTranslations('builder');
   const entries = toEntries(value);
-  const max = field.bounds?.max ?? entries.length;
+  const min = field.bounds?.min ?? 0;
+  const max = field.bounds?.max ?? null;
+  const isAtMax = max !== null && entries.length >= max;
 
   const replace = (next: readonly Entry[]) => {
     onChange([...next]);
@@ -84,17 +86,20 @@ export function ItemsControl({ labelId, field, value, onChange, onCommit }: Cont
       <ol className="space-y-3">
         {entries.map((entry, index) => {
           const number = index + 1;
+          const heading = t('properties.items.entry', { number });
           return (
             // Entries have no identity of their own; their position is what the editor edits.
             // eslint-disable-next-line react/no-array-index-key -- see above
             <li key={index}>
               <fieldset className="space-y-2 rounded-token-sm border border-border p-3">
-                <legend className="flex w-full items-center justify-between gap-2 px-1 text-xs font-medium text-copy">
-                  {t('properties.items.entry', { number })}
+                <legend className="sr-only">{heading}</legend>
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-copy">
+                  <span aria-hidden="true">{heading}</span>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
+                    disabled={entries.length <= min}
                     aria-label={t('properties.items.remove', { number })}
                     onClick={() => {
                       replace(removeAt(entries, index));
@@ -103,7 +108,7 @@ export function ItemsControl({ labelId, field, value, onChange, onCommit }: Cont
                   >
                     <Close aria-hidden="true" />
                   </Button>
-                </legend>
+                </div>
                 {field.itemFields.map((itemField) => (
                   <ItemFieldInput
                     key={itemField.key}
@@ -124,7 +129,7 @@ export function ItemsControl({ labelId, field, value, onChange, onCommit }: Cont
         type="button"
         variant="outline"
         size="sm"
-        disabled={entries.length >= max}
+        disabled={isAtMax}
         onClick={() => {
           replace([...entries, {}]);
           onCommit();
@@ -132,9 +137,7 @@ export function ItemsControl({ labelId, field, value, onChange, onCommit }: Cont
       >
         {t('properties.items.add')}
       </Button>
-      {entries.length >= max && (
-        <p className="text-xs text-copy-muted">{t('properties.items.limit', { max })}</p>
-      )}
+      {isAtMax && <p className="text-xs text-copy-muted">{t('properties.items.limit', { max })}</p>}
     </div>
   );
 }

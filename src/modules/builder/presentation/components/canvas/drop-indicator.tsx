@@ -1,6 +1,6 @@
 import type { IndicatorRect } from '../../dnd/canvas-drag-controller';
 
-export interface DropIndicatorProps {
+interface DropIndicatorProps {
   readonly rect: IndicatorRect | null;
 }
 

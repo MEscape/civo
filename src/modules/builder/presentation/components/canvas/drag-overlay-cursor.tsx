@@ -5,7 +5,7 @@ import type { DragSession } from '../../dnd/canvas-drag-controller';
 const CURSOR_OFFSET_PX = 12;
 const OFFSCREEN_TRANSFORM = 'translate(-9999px, -9999px)';
 
-export interface DragOverlayCursorProps {
+interface DragOverlayCursorProps {
   readonly session: DragSession | null;
   readonly isKeyboard: boolean;
 }

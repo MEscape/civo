@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 
 import { useTranslations } from '@i18n/client';
 
+import { cn } from '@lib/utils';
+
 import { findNode } from '../../../application/contracts/editor-model';
 import { useComponentText } from '../../hooks/use-component-text';
 import { useBuilderSession } from '../../state/builder-session-context';
@@ -17,15 +19,18 @@ const OUTLINE_CLASS = {
 } as const;
 
 const LABEL_BASE =
-  'absolute -top-6 left-0 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-accent-foreground';
+  'absolute left-0 flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
 
 /** A hover label lets clicks pass through to select the node; the selected one carries its actions. */
 const LABEL_CLASS = {
-  hover: `${LABEL_BASE} pointer-events-none bg-secondary opacity-80`,
-  selected: `${LABEL_BASE} pointer-events-auto bg-accent`,
+  hover: `${LABEL_BASE} pointer-events-none bg-secondary text-secondary-foreground opacity-90`,
+  selected: `${LABEL_BASE} pointer-events-auto bg-accent text-accent-foreground`,
 } as const;
 
-export interface NodeOutlineProps {
+/** Minimum top offset before placing the label pill above the node would clip past the canvas edge. */
+const LABEL_CLEARANCE_PX = 28;
+
+interface NodeOutlineProps {
   readonly variant: keyof typeof OUTLINE_CLASS;
   readonly nodes: readonly PageNode[];
   readonly nodeId: PageNodeId;
@@ -54,7 +59,7 @@ export function NodeOutline({ variant, nodes, nodeId, rect, children }: NodeOutl
         height: rect.height,
       }}
     >
-      <div className={LABEL_CLASS[variant]}>
+      <div className={cn(LABEL_CLASS[variant], rect.top < LABEL_CLEARANCE_PX ? 'top-0' : '-top-7')}>
         <span>{label}</span>
         {children}
       </div>

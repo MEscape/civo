@@ -10,7 +10,7 @@ export interface IndicatorRect extends Rect {
 }
 
 /** Thickness of the insertion line drawn between siblings. */
-export const INSERTION_LINE_THICKNESS_PX = 4;
+const INSERTION_LINE_THICKNESS_PX = 4;
 
 interface IndicatorInput {
   readonly target: DropTarget | null;

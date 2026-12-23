@@ -9,11 +9,17 @@ import type { PageNode } from '../../application/contracts/editor-model';
 
 const RENDER_DEBOUNCE_MS = 250;
 
-export interface CanvasRenderState {
+interface CanvasRenderState {
   readonly node: ReactNode;
   readonly isRendering: boolean;
   readonly errorCode: string | null;
 }
+
+const EMPTY_STATE: CanvasRenderState = {
+  node: null,
+  isRendering: false,
+  errorCode: null,
+};
 
 const INITIAL_STATE: CanvasRenderState = {
   node: null,
@@ -23,15 +29,9 @@ const INITIAL_STATE: CanvasRenderState = {
 
 /**
  * Debounce-renders the draft through the server, so rapid prop edits do
- * not cost a round trip per keystroke. A superseded request is ignored by
- * its effect cleanup, never applied late. The last good render stays on
- * screen while a newer one is pending or has failed.
- *
- * A render is applied in a transition: its client components (the map, the
- * charts) arrive as lazily loaded chunks of the server's payload, and without
- * a transition React would fall back to the nearest Suspense boundary, hide the
- * content already on the canvas and tear down its effects on every edit. In a
- * transition the old content stays until the new one is ready.
+ * not cost a round trip per keystroke. Empty pages skip the round trip
+ * completely and reset rendered state immediately so deleting the last node
+ * and adding a new one never resurrects stale markup or collapses to blank.
  */
 export function useCanvasRender(
   children: readonly PageNode[],
@@ -39,9 +39,19 @@ export function useCanvasRender(
 ): CanvasRenderState {
   const websiteId = useBuilderSelector(selectWebsiteId);
   const pageId = useBuilderSelector(selectPageId);
-  const [state, setState] = useState(INITIAL_STATE);
+  const isEmpty = children.length === 0;
+  const [wasEmpty, setWasEmpty] = useState(isEmpty);
+  const [state, setState] = useState<CanvasRenderState>(isEmpty ? EMPTY_STATE : INITIAL_STATE);
+
+  if (wasEmpty !== isEmpty) {
+    setWasEmpty(isEmpty);
+    setState(isEmpty ? EMPTY_STATE : INITIAL_STATE);
+  }
 
   useEffect(() => {
+    if (isEmpty) {
+      return undefined;
+    }
     let isCurrent = true;
     const timeout = setTimeout(() => {
       setState((previous) =>
@@ -65,7 +75,7 @@ export function useCanvasRender(
       isCurrent = false;
       clearTimeout(timeout);
     };
-  }, [websiteId, pageId, children, view]);
+  }, [websiteId, pageId, children, view, isEmpty]);
 
-  return state;
+  return isEmpty ? EMPTY_STATE : state;
 }

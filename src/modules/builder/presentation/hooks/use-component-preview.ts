@@ -14,9 +14,7 @@ const HOVER_INTENT_MS = 300;
 /** Fixed, valid seed: a preview node's id never reaches the document. */
 const PREVIEW_ID_SEED = 'preview';
 
-type PreviewEntry = { readonly node: ReactNode } | { readonly errorCode: string };
-
-export interface PreviewState {
+interface PreviewState {
   readonly node: ReactNode;
   readonly isLoading: boolean;
   readonly errorCode: string | null;
@@ -28,36 +26,27 @@ const LOADING: PreviewState = { node: null, isLoading: true, errorCode: null };
 /**
  * A live preview of one component, rendered by the same pipeline as the
  * canvas from the component's default blueprint plus its translated sample
- * content (components whose defaults are empty, like an accordion, would
- * otherwise preview as nothing). Data-aware components preview their sample
- * data, never a website's real data, so no data source is needed. Successful results are cached for
- * the lifetime of the palette (owner: this hook instance; it disappears
- * with the editing session); failures are retried on the next hover. A
- * short hover-intent delay stops a sweep across the list from costing
- * a request per row.
+ * content. Successful results are cached for the lifetime of the palette;
+ * failures are cleared when leaving the item so the next hover shows the
+ * loading state while retrying.
  */
 export function useComponentPreview(componentType: string | null): PreviewState {
   const websiteId = useBuilderSelector(selectWebsiteId);
   const pageId = useBuilderSelector(selectPageId);
   const { catalog } = useBuilderSession();
   const messages = useMessages();
-  const [entries, setEntries] = useState<ReadonlyMap<string, PreviewEntry>>(new Map());
-  const cached = componentType === null ? undefined : entries.get(componentType);
-  const needsFetch = componentType !== null && (cached === undefined || 'errorCode' in cached);
+  const [cachedNodes, setCachedNodes] = useState<ReadonlyMap<string, ReactNode>>(new Map());
+  const [failed, setFailed] = useState<{ readonly type: string; readonly code: string } | null>(
+    null,
+  );
+  const cachedNode = componentType === null ? undefined : cachedNodes.get(componentType);
+  const needsFetch = componentType !== null && cachedNode === undefined;
 
   useEffect(() => {
     if (componentType === null || !needsFetch) {
       return undefined;
     }
     let isCurrent = true;
-
-    function remember(entry: PreviewEntry): void {
-      if (isCurrent && componentType !== null) {
-        startTransition(() => {
-          setEntries((previous) => new Map(previous).set(componentType, entry));
-        });
-      }
-    }
 
     const timeout = setTimeout(() => {
       const descriptor = catalog.describe(componentType);
@@ -74,11 +63,23 @@ export function useComponentPreview(componentType: string | null): PreviewState 
       createNodeFromBlueprint(blueprint, PREVIEW_ID_SEED).match(
         (node) => {
           void requestDraftRender({ websiteId, pageId }, [node]).then((outcome) => {
-            remember(outcome.ok ? { node: outcome.node } : { errorCode: outcome.errorCode });
+            if (!isCurrent) {
+              return;
+            }
+            startTransition(() => {
+              if (outcome.ok) {
+                setCachedNodes((previous) => new Map(previous).set(componentType, outcome.node));
+                setFailed(null);
+              } else {
+                setFailed({ type: componentType, code: outcome.errorCode });
+              }
+            });
           });
         },
         (error) => {
-          remember({ errorCode: error.code });
+          if (isCurrent) {
+            setFailed({ type: componentType, code: error.code });
+          }
         },
       );
     }, HOVER_INTENT_MS);
@@ -86,16 +87,18 @@ export function useComponentPreview(componentType: string | null): PreviewState 
     return () => {
       isCurrent = false;
       clearTimeout(timeout);
+      setFailed((previous) => (previous?.type === componentType ? null : previous));
     };
   }, [componentType, needsFetch, websiteId, pageId, catalog, messages]);
 
   if (componentType === null) {
     return IDLE;
   }
-  if (cached === undefined) {
-    return LOADING;
+  if (cachedNode !== undefined) {
+    return { node: cachedNode, isLoading: false, errorCode: null };
   }
-  return 'errorCode' in cached
-    ? { node: null, isLoading: false, errorCode: cached.errorCode }
-    : { node: cached.node, isLoading: false, errorCode: null };
+  if (failed?.type === componentType) {
+    return { node: null, isLoading: false, errorCode: failed.code };
+  }
+  return LOADING;
 }

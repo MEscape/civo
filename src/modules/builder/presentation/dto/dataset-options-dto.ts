@@ -14,7 +14,7 @@ export interface DatasetOptionDto {
 export type DatasetOptionsByKind = Readonly<Record<string, readonly DatasetOptionDto[]>>;
 
 /** One dataset as the route hands it over: the builder's own shape, not the data-sources view. */
-export interface DatasetOptionInput extends DatasetOptionDto {
+interface DatasetOptionInput extends DatasetOptionDto {
   readonly canonicalKind: string;
 }
 

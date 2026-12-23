@@ -3,10 +3,11 @@ import { z } from 'zod';
 import {
   BUILDER_VALIDATION_CODES as CODES,
   HOME_PAGE_PATH,
-  ID_MAX_LENGTH,
   INITIAL_PAGE_VERSION,
   PAGE_LIMITS,
   PAGE_PATH_PATTERN,
+  RESERVED_LEGAL_PAGE_PATHS,
+  isValidWebsiteId,
 } from '../../application/contracts/builder-constraints';
 
 /**
@@ -16,8 +17,7 @@ import {
  */
 export const idSchema = z
   .string({ message: CODES.idInvalid })
-  .min(1, { message: CODES.idInvalid })
-  .max(ID_MAX_LENGTH, { message: CODES.idInvalid });
+  .refine(isValidWebsiteId, { message: CODES.idInvalid });
 
 export const pageVersionSchema = z
   .number({ message: CODES.versionInvalid })
@@ -36,4 +36,7 @@ export const pagePathSchema = z
   .max(PAGE_LIMITS.pathMax, { message: CODES.pathTooLong })
   .refine((path) => path === HOME_PAGE_PATH || PAGE_PATH_PATTERN.test(path), {
     message: CODES.pathInvalid,
+  })
+  .refine((path) => path === HOME_PAGE_PATH || !RESERVED_LEGAL_PAGE_PATHS.has(path.toLowerCase()), {
+    message: CODES.pathReserved,
   });

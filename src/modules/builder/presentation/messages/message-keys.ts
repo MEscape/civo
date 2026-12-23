@@ -22,6 +22,12 @@ export const CLIENT_ERROR_CODES = {
   networkFailed: 'builder.client.network_failed',
 } as const;
 
+type ClientErrorCode = (typeof CLIENT_ERROR_CODES)[keyof typeof CLIENT_ERROR_CODES];
+
+const CLIENT_MESSAGE_KEY_BY_CODE = {
+  [CLIENT_ERROR_CODES.networkFailed]: fieldPath('errors', 'networkFailed'),
+} as const satisfies Record<ClientErrorCode, ValidKeys>;
+
 /**
  * Codes -> translation keys, relative to the `builder` namespace.
  * `satisfies Record<BuilderCode, ...>` makes a new code fail to compile
@@ -68,15 +74,27 @@ export const MESSAGE_KEY_BY_CODE = {
 
 export const GENERIC_ERROR_MESSAGE_KEY = fieldPath('errors', 'unexpected');
 
-export type MessageKey =
-  (typeof MESSAGE_KEY_BY_CODE)[BuilderCode] | typeof GENERIC_ERROR_MESSAGE_KEY;
+type MessageKey =
+  | (typeof MESSAGE_KEY_BY_CODE)[BuilderCode]
+  | (typeof CLIENT_MESSAGE_KEY_BY_CODE)[ClientErrorCode]
+  | typeof GENERIC_ERROR_MESSAGE_KEY;
 
 function isBuilderCode(code: string): code is BuilderCode {
   return Object.hasOwn(MESSAGE_KEY_BY_CODE, code);
 }
 
+function isClientErrorCode(code: string): code is ClientErrorCode {
+  return Object.hasOwn(CLIENT_MESSAGE_KEY_BY_CODE, code);
+}
+
 export function messageKeyForCode(code: string): MessageKey {
-  return isBuilderCode(code) ? MESSAGE_KEY_BY_CODE[code] : GENERIC_ERROR_MESSAGE_KEY;
+  if (isBuilderCode(code)) {
+    return MESSAGE_KEY_BY_CODE[code];
+  }
+  if (isClientErrorCode(code)) {
+    return CLIENT_MESSAGE_KEY_BY_CODE[code];
+  }
+  return GENERIC_ERROR_MESSAGE_KEY;
 }
 
 /** Interpolation values for messages that mention a limit. */

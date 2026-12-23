@@ -9,7 +9,7 @@ import { NodeOutline } from './node-outline';
 import type { PageNode, PageNodeId, Rect } from '../../../application/contracts/editor-model';
 import type { CanvasDnd } from '../../hooks/use-canvas-dnd';
 
-export interface CanvasOverlayProps {
+interface CanvasOverlayProps {
   readonly nodes: readonly PageNode[];
   readonly rects: ReadonlyMap<PageNodeId, Rect>;
   readonly selectedNodeId: PageNodeId | null;
@@ -17,6 +17,11 @@ export interface CanvasOverlayProps {
   readonly dnd: CanvasDnd;
 }
 
+/**
+ * Renders keyboard handles before the selected node's contextual actions so
+ * focusing a handle and selecting its node never inserts focusable buttons
+ * ahead of the handle in DOM order (preserving Shift+Tab backward navigation).
+ */
 export function CanvasOverlay({
   nodes,
   rects,
@@ -36,12 +41,17 @@ export function CanvasOverlay({
       {hoveredNodeId !== null && hoveredRect !== undefined && (
         <NodeOutline variant="hover" nodes={nodes} nodeId={hoveredNodeId} rect={hoveredRect} />
       )}
+      <CanvasDragHandles
+        nodes={nodes}
+        rects={rects}
+        dnd={dnd}
+        canEditStructure={canEditStructure}
+      />
       {selectedNodeId !== null && selectedRect !== undefined && (
         <NodeOutline variant="selected" nodes={nodes} nodeId={selectedNodeId} rect={selectedRect}>
           {canEditStructure && <CanvasNodeActions nodeId={selectedNodeId} />}
         </NodeOutline>
       )}
-      {canEditStructure && <CanvasDragHandles nodes={nodes} rects={rects} dnd={dnd} />}
       <DropIndicator rect={dnd.indicator} />
     </div>
   );

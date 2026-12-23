@@ -8,13 +8,13 @@ import type { ControlProps } from './control-props';
 
 /**
  * Further datasets of the component's kind, read together with its primary
- * dataset (one per district or waste type, for example). The options were
- * loaded on the server for this page's own website, like the primary
- * dataset's. An empty selection clears the prop.
+ * dataset (one per district or waste type, for example). Any stale stored ids
+ * stay checkable so the editor can remove them. An empty selection clears the prop.
  */
 export function DatasetsControl({ id, labelId, ...control }: ControlProps) {
   const t = useTranslations('builder');
-  const { kind, choices, selected, max, isFull, toggle } = useDatasetsControl(control);
+  const { kind, choices, selected, staleSelected, max, isFull, toggle } =
+    useDatasetsControl(control);
 
   if (kind === null) {
     return (
@@ -23,12 +23,23 @@ export function DatasetsControl({ id, labelId, ...control }: ControlProps) {
       </p>
     );
   }
-  if (choices.length === 0) {
+  if (choices.length === 0 && staleSelected.length === 0) {
     return <p className="text-xs text-copy-muted">{t('properties.datasets.empty')}</p>;
   }
 
   return (
-    <div id={id} role="group" aria-labelledby={labelId} className="space-y-2">
+    <div role="group" aria-labelledby={labelId} className="space-y-2">
+      {staleSelected.map((staleId) => (
+        <CheckboxField
+          key={staleId}
+          id={`${id}-${staleId}`}
+          label={t('properties.dataset.staleValue')}
+          checked
+          onChange={(event) => {
+            toggle(staleId, event.target.checked);
+          }}
+        />
+      ))}
       {choices.map((option) => {
         const isChecked = selected.includes(option.id);
         return (
@@ -44,7 +55,9 @@ export function DatasetsControl({ id, labelId, ...control }: ControlProps) {
           />
         );
       })}
-      <p className="text-xs text-copy-muted">{t('properties.datasets.limit', { max })}</p>
+      {max !== null && (
+        <p className="text-xs text-copy-muted">{t('properties.datasets.limit', { max })}</p>
+      )}
     </div>
   );
 }

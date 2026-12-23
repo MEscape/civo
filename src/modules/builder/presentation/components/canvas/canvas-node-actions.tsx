@@ -1,4 +1,4 @@
-// @ui-plain button editor chrome: a gesture surface (pointer and keyboard drag) with its own focus ring and hit area, which Button would change
+// @ui-plain button editor chrome: compact 24px action triggers embedded inside the selected node outline pill
 import { ChevronDown, ChevronUp, Copy, Trash2 } from '@components/icons/icons';
 
 import { useTranslations } from '@i18n/client';
@@ -11,10 +11,10 @@ import { duplicateNodeById, moveNodeBy, removeNodeById } from '../../state/editi
 import type { PageNodeId } from '../../../application/contracts/editor-model';
 
 const ACTION =
-  'rounded-token-sm p-0.5 hover:bg-accent-foreground/10 focus-visible:outline-2 focus-visible:outline-accent-foreground disabled:pointer-events-none disabled:opacity-40';
-const ICON = 'h-3 w-3';
+  'flex size-6 items-center justify-center rounded-token-sm hover:bg-accent-foreground/10 focus-visible:outline-2 focus-visible:outline-accent-foreground disabled:pointer-events-none disabled:opacity-40';
+const ICON = 'h-3.5 w-3.5';
 
-export interface CanvasNodeActionsProps {
+interface CanvasNodeActionsProps {
   readonly nodeId: PageNodeId;
 }
 

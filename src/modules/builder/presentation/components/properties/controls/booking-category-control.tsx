@@ -1,19 +1,10 @@
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@components/ui/select';
-
 import { useTranslations } from '@i18n/client';
 
 import { useBuilderSession } from '../../../state/builder-session-context';
 
-import type { ControlProps } from './control-props';
+import { NullableSelectControl } from './nullable-select-control';
 
-/** Radix items cannot carry an empty value, so "all categories" gets a sentinel no category equals. */
-const ALL_VALUE = '__all__';
+import type { ControlProps } from './control-props';
 
 /**
  * Narrows the booking component to one category of the website's services. A stored category no
@@ -23,31 +14,20 @@ export function BookingCategoryControl({ id, value, onChange, onCommit }: Contro
   const t = useTranslations('builder');
   const { categories } = useBuilderSession().bookingChoices;
   const stored = typeof value === 'string' && value !== '' ? value : null;
+  const staleLabel =
+    stored !== null && !categories.includes(stored)
+      ? t('properties.booking.staleCategory', { value: stored })
+      : null;
 
   return (
-    <Select
-      value={stored ?? ALL_VALUE}
-      onValueChange={(chosen) => {
-        onChange(chosen === ALL_VALUE ? undefined : chosen);
-        onCommit();
-      }}
-    >
-      <SelectTrigger id={id}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL_VALUE}>{t('properties.booking.allCategories')}</SelectItem>
-        {stored !== null && !categories.includes(stored) && (
-          <SelectItem value={stored}>
-            {t('properties.booking.staleCategory', { value: stored })}
-          </SelectItem>
-        )}
-        {categories.map((category) => (
-          <SelectItem key={category} value={category}>
-            {category}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <NullableSelectControl
+      id={id}
+      value={stored}
+      emptyLabel={t('properties.booking.allCategories')}
+      staleLabel={staleLabel}
+      options={categories.map((category) => ({ value: category, label: category }))}
+      onChange={onChange}
+      onCommit={onCommit}
+    />
   );
 }

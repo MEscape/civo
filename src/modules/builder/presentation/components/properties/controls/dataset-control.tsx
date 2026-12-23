@@ -1,27 +1,20 @@
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@components/ui/select';
-
 import { useTranslations } from '@i18n/client';
 
 import { useBuilderSession } from '../../../state/builder-session-context';
 
+import { NullableSelectControl } from './nullable-select-control';
+
 import type { ControlProps } from './control-props';
 import type { DatasetOptionDto } from '../../../dto/dataset-options-dto';
 
-/** Radix items cannot carry an empty value, so "no dataset" gets a sentinel no real id can equal. */
-const NO_DATASET_VALUE = 'none';
 const NO_OPTIONS: readonly DatasetOptionDto[] = [];
 
 /**
  * Picks a dataset for a data-aware component. The options were loaded on
  * the server for this page's own website, so there is nothing to fetch and
  * no client-supplied website to trust. "No dataset" clears the prop and
- * the component falls back to sample data.
+ * the component falls back to sample data. A stored id outside the loaded
+ * list (deleted or truncated) stays visible so it can be replaced.
  */
 export function DatasetControl({ id, field, value, onChange, onCommit }: ControlProps) {
   const t = useTranslations('builder');
@@ -39,31 +32,24 @@ export function DatasetControl({ id, field, value, onChange, onCommit }: Control
   const options = Object.hasOwn(datasetOptions, type)
     ? (datasetOptions[type] ?? NO_OPTIONS)
     : NO_OPTIONS;
-
-  function handleValueChange(chosen: string): void {
-    onChange(chosen === NO_DATASET_VALUE ? undefined : chosen);
-    onCommit();
-  }
+  const stored = typeof value === 'string' && value !== '' ? value : null;
+  const staleLabel =
+    stored !== null && !options.some((option) => option.id === stored)
+      ? t('properties.dataset.staleValue')
+      : null;
 
   return (
-    <Select
-      value={typeof value === 'string' ? value : NO_DATASET_VALUE}
-      onValueChange={handleValueChange}
-    >
-      <SelectTrigger id={id}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={NO_DATASET_VALUE}>{t('properties.dataset.placeholder')}</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option.id} value={option.id}>
-            {t('properties.dataset.option', {
-              name: option.name,
-              source: option.sourceName,
-            })}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <NullableSelectControl
+      id={id}
+      value={stored}
+      emptyLabel={t('properties.dataset.placeholder')}
+      staleLabel={staleLabel}
+      options={options.map((option) => ({
+        value: option.id,
+        label: t('properties.dataset.option', { name: option.name, source: option.sourceName }),
+      }))}
+      onChange={onChange}
+      onCommit={onCommit}
+    />
   );
 }

@@ -8,7 +8,7 @@ import type {
 import type { PageNodeProps } from '../../application/contracts/editor-model';
 
 /** Translated placeholder content of one component, as its palette preview renders it. */
-export interface PreviewSample {
+interface PreviewSample {
   readonly props: PageNodeProps;
   readonly children: ReadonlyArray<{ readonly type: string; readonly props: PageNodeProps }>;
 }

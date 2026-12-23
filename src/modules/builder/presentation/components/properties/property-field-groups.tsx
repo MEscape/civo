@@ -8,7 +8,7 @@ import { PropertyFieldRow } from './property-field-row';
 import type { PropFieldDescriptor } from '../../../application/contracts/builder-constraints';
 import type { PageNodeId, PageNodeProps } from '../../../application/contracts/editor-model';
 
-export interface PropertyFieldGroupsProps {
+interface PropertyFieldGroupsProps {
   readonly nodeId: PageNodeId;
   readonly fields: readonly PropFieldDescriptor[];
   readonly props: PageNodeProps;

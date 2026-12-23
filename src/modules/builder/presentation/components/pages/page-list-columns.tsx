@@ -81,7 +81,7 @@ export function pageListColumns({
           >
             {t('pages.list.open')}
             <span className="sr-only"> {page.title}</span>
-            <ArrowRight className="size-3.5" aria-hidden="true" />
+            <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />
           </Link>
         </div>
       ),

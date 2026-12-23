@@ -14,6 +14,7 @@ import {
 import { noticeRaised } from './builder-actions';
 import { commit } from './node-edit-commit';
 
+import type { BuilderDispatch, BuilderRootState } from './builder-store';
 import type { BuilderThunk } from './builder-thunk';
 import type {
   ActiveDrag,
@@ -25,14 +26,23 @@ import type {
   Placement,
 } from '../../application/contracts/editor-model';
 
-/**
- * Click-to-add goes to the page root when the component may live there,
- * else into the selected container, else nowhere.
- */
 function toSnapshot(inserted: InsertedComponent) {
   return { children: inserted.tree, selectedNodeId: inserted.newNodeId };
 }
 
+/** Guards every structural thunk so keyboard or programmatic callers respect edit capabilities. */
+function requireRestructure(state: BuilderRootState, dispatch: BuilderDispatch): boolean {
+  if (state.ui.canRestructure) {
+    return true;
+  }
+  dispatch(noticeRaised(BUILDER_ERROR_CODES.structureChangeNotPermitted));
+  return false;
+}
+
+/**
+ * Click-to-add goes to the page root when the component may live there,
+ * else into the selected container, else nowhere.
+ */
 function resolveAppendPlacement({
   children,
   selectedId,
@@ -55,7 +65,11 @@ function resolveAppendPlacement({
 
 export function insertComponent(componentType: string): BuilderThunk {
   return (dispatch, getState, { catalog, createIdSeed }) => {
-    const { children, selectedNodeId } = getState().document.history.present;
+    const state = getState();
+    if (!requireRestructure(state, dispatch)) {
+      return;
+    }
+    const { children, selectedNodeId } = state.document.history.present;
     const placement = resolveAppendPlacement({
       children,
       selectedId: selectedNodeId,
@@ -82,7 +96,11 @@ export function insertComponent(componentType: string): BuilderThunk {
 
 export function removeNodeById(nodeId: PageNodeId): BuilderThunk {
   return (dispatch, getState) => {
-    const { children, selectedNodeId } = getState().document.history.present;
+    const state = getState();
+    if (!requireRestructure(state, dispatch)) {
+      return;
+    }
+    const { children, selectedNodeId } = state.document.history.present;
     dispatch(
       commit(
         removeNode(children, nodeId).map((tree) => ({
@@ -104,14 +122,20 @@ export function removeSelectedNode(): BuilderThunk {
 }
 
 export function duplicateNodeById(nodeId: PageNodeId): BuilderThunk {
-  return (dispatch, getState, { createIdSeed }) => {
-    const { children } = getState().document.history.present;
+  return (dispatch, getState, { catalog, createIdSeed }) => {
+    const state = getState();
+    if (!requireRestructure(state, dispatch)) {
+      return;
+    }
+    const { children } = state.document.history.present;
     dispatch(
       commit(
-        duplicateNode(children, nodeId, createIdSeed()).map(({ tree, newNodeId }) => ({
-          children: tree,
-          selectedNodeId: newNodeId,
-        })),
+        duplicateNode(children, { nodeId, idSeed: createIdSeed() }, catalog).map(
+          ({ tree, newNodeId }) => ({
+            children: tree,
+            selectedNodeId: newNodeId,
+          }),
+        ),
       ),
     );
   };
@@ -120,7 +144,11 @@ export function duplicateNodeById(nodeId: PageNodeId): BuilderThunk {
 /** Moves a node one step among its siblings; a no-op at the ends. */
 export function moveNodeBy(nodeId: PageNodeId, direction: -1 | 1): BuilderThunk {
   return (dispatch, getState, { catalog }) => {
-    const { children, selectedNodeId } = getState().document.history.present;
+    const state = getState();
+    if (!requireRestructure(state, dispatch)) {
+      return;
+    }
+    const { children, selectedNodeId } = state.document.history.present;
     const placement = stepPlacement(children, nodeId, direction);
     if (placement === null) {
       return;
@@ -139,7 +167,11 @@ export function moveNodeBy(nodeId: PageNodeId, direction: -1 | 1): BuilderThunk 
 /** Applies a finished drag: inserts a palette component or moves an existing node. */
 export function applyDrop(source: ActiveDrag, target: DropTarget): BuilderThunk {
   return (dispatch, getState, { catalog, createIdSeed }) => {
-    const { children } = getState().document.history.present;
+    const state = getState();
+    if (!requireRestructure(state, dispatch)) {
+      return;
+    }
+    const { children } = state.document.history.present;
 
     const placement = resolvePlacement(children, source.id, target);
     if (source.id !== null) {

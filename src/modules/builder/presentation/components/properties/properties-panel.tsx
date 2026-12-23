@@ -41,7 +41,7 @@ export function PropertiesPanel() {
 
   const descriptor = catalog.describe(node.type);
   const fields = descriptor === null ? [] : visibleFields(descriptor, canRestructure, catalog);
-  const label = text.componentLabel(node.type);
+  const label = descriptor === null ? t('canvas.unknownComponent') : text.componentLabel(node.type);
 
   return (
     <div className="p-4">
@@ -54,7 +54,7 @@ export function PropertiesPanel() {
       <VisibilityToggle nodeId={node.id} isVisible={node.props[VISIBILITY_PROP_KEY] !== false} />
 
       {fields.length > 0 ? (
-        <PropertyFieldGroups nodeId={node.id} fields={fields} props={node.props} />
+        <PropertyFieldGroups key={node.id} nodeId={node.id} fields={fields} props={node.props} />
       ) : (
         <p className={MUTED}>{t('properties.noFields')}</p>
       )}

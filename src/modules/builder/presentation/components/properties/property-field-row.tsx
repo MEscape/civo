@@ -1,5 +1,7 @@
 import { useId } from 'react';
 
+import type { PropControl } from '@modules/component-platform/client';
+
 import { Label } from '@components/ui/input';
 
 import type { JsonValue } from '@lib/utils';
@@ -14,11 +16,18 @@ import { PropertyControl } from './property-control';
 import type { PropFieldDescriptor } from '../../../application/contracts/builder-constraints';
 import type { PageNodeId, PageNodeProps } from '../../../application/contracts/editor-model';
 
-export interface PropertyFieldRowProps {
+interface PropertyFieldRowProps {
   readonly nodeId: PageNodeId;
   readonly field: PropFieldDescriptor;
   readonly nodeProps: PageNodeProps;
 }
+
+/**
+ * Group and composite controls carry `role="group" aria-labelledby={labelId}`
+ * instead of a single labelable form element, so they use a `<span>` heading
+ * rather than a `<label htmlFor>` that would dangle.
+ */
+const GROUP_CONTROLS: ReadonlySet<PropControl> = new Set(['columns', 'datasets', 'items', 'media']);
 
 /** The stored value, or the default the page renders while nothing is stored. */
 function effectiveValue(field: PropFieldDescriptor, stored: JsonValue | undefined) {
@@ -35,6 +44,7 @@ export function PropertyFieldRow({ nodeId, field, nodeProps }: PropertyFieldRowP
   const text = useComponentText();
   const id = useId();
   const labelId = `${id}-label`;
+  const isGroup = GROUP_CONTROLS.has(field.control);
 
   return (
     <div
@@ -44,15 +54,21 @@ export function PropertyFieldRow({ nodeId, field, nodeProps }: PropertyFieldRowP
           : 'space-y-1.5'
       }
     >
-      <Label
-        id={labelId}
-        htmlFor={id}
-        className={
-          field.control === 'switch' ? 'min-w-0 flex-1 cursor-pointer leading-normal' : undefined
-        }
-      >
-        {text.fieldLabel(field)}
-      </Label>
+      {isGroup ? (
+        <span id={labelId} className="block text-sm font-medium text-copy">
+          {text.fieldLabel(field)}
+        </span>
+      ) : (
+        <Label
+          id={labelId}
+          htmlFor={id}
+          className={
+            field.control === 'switch' ? 'min-w-0 flex-1 cursor-pointer leading-normal' : undefined
+          }
+        >
+          {text.fieldLabel(field)}
+        </Label>
+      )}
       <PropertyControl
         id={id}
         labelId={labelId}

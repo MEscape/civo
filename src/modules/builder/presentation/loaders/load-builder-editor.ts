@@ -73,30 +73,32 @@ export async function loadBuilderEditor({
   readers,
 }: LoadBuilderEditorInput) {
   const sessionView = await orNotFound(readers.getEditorSession.execute(websiteId, pageId));
+  const canonicalWebsiteId = sessionView.page.websiteId;
 
-  const datasetChoices = await orNotFound(
-    readers.listCompatibleDatasets.execute({
-      websiteId,
-      canonicalKinds: collectDatasetTypes(sessionView.components),
-    }),
-  );
-  const datasets = datasetChoices.items;
-  const categoryKinds = collectCategoryTypes(sessionView.components);
-  const [categoryOptions, bookingChoices] = await Promise.all([
-    readers.listContentCategories
-      .execute({
-        websiteId,
-        kinds: categoryKinds,
-        datasets: datasets
-          .filter((dataset) => categoryKinds.includes(dataset.canonicalKind))
-          .map((dataset) => ({ id: dataset.id, kind: dataset.canonicalKind })),
-      })
-      .match((view) => view, assertNever),
+  const [datasetChoices, bookingChoices] = await Promise.all([
+    orNotFound(
+      readers.listCompatibleDatasets.execute({
+        websiteId: canonicalWebsiteId,
+        canonicalKinds: collectDatasetTypes(sessionView.components),
+      }),
+    ),
     readers.getBookingChoices.execute().match(
       (view) => view,
       () => NO_BOOKING_CHOICES,
     ),
   ]);
+
+  const datasets = datasetChoices.items;
+  const categoryKinds = collectCategoryTypes(sessionView.components);
+  const categoryOptions = await readers.listContentCategories
+    .execute({
+      websiteId: canonicalWebsiteId,
+      kinds: categoryKinds,
+      datasets: datasets
+        .filter((dataset) => categoryKinds.includes(dataset.canonicalKind))
+        .map((dataset) => ({ id: dataset.id, kind: dataset.canonicalKind })),
+    })
+    .match((view) => view, assertNever);
 
   return {
     page: { title: sessionView.page.title, path: sessionView.page.path },

@@ -18,11 +18,13 @@ export interface CanvasDnd extends DragState {
   drop(): void;
   cancel(): void;
   handleGripKeyDown(nodeId: PageNodeId, event: KeyEventLike): void;
+  handleGripBlur(nodeId: PageNodeId): void;
 }
 
 /**
  * React adapter over the drag controller. The controller reads the tree
- * from the store at call time, so it never holds a stale copy.
+ * and dispatches through refs to the latest store, so it never holds a
+ * stale copy even if the session store is replaced.
  */
 export function useCanvasDnd(containerRef: RefObject<HTMLElement | null>): CanvasDnd {
   const store = useBuilderStore();
@@ -30,22 +32,26 @@ export function useCanvasDnd(containerRef: RefObject<HTMLElement | null>): Canva
   const { catalog } = useBuilderSession();
   const mode = useBuilderSelector(selectMode);
   const text = useComponentText();
-  // The controller outlives renders; it reads the latest text through this ref.
+
+  const storeRef = useRef(store);
+  const dispatchRef = useRef(dispatch);
   const textRef = useRef(text);
   useEffect(() => {
+    storeRef.current = store;
+    dispatchRef.current = dispatch;
     textRef.current = text;
-  }, [text]);
+  }, [store, dispatch, text]);
 
   // eslint-disable-next-line react-hooks/refs -- the controller is built once and reads the refs only when an event calls its getters, never during render
   const [controller] = useState(() =>
     createCanvasDragController({
       getContainer: () => containerRef.current,
-      getChildren: () => store.getState().document.history.present.children,
-      isEnabled: () => store.getState().ui.canRestructure,
+      getChildren: () => storeRef.current.getState().document.history.present.children,
+      isEnabled: () => storeRef.current.getState().ui.canRestructure,
       catalog,
       labelOf: (type) => textRef.current.componentLabel(type),
       onDrop: (session, target) => {
-        dispatch(applyDrop(session, target));
+        dispatchRef.current(applyDrop(session, target));
       },
     }),
   );
@@ -56,8 +62,12 @@ export function useCanvasDnd(containerRef: RefObject<HTMLElement | null>): Canva
   const getSnapshot = useCallback(() => controller.getSnapshot(), [controller]);
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
-  // `mode` is a dependency on purpose: leaving and re-entering preview mounts a new canvas element.
+  // Leaving edit mode (preview) cancels any active drag and re-attaches when returning.
   useEffect(() => {
+    if (mode === 'preview') {
+      controller.cancel();
+      return undefined;
+    }
     const container = containerRef.current;
     return container === null ? undefined : controller.attach(container);
   }, [controller, containerRef, mode]);
@@ -69,5 +79,6 @@ export function useCanvasDnd(containerRef: RefObject<HTMLElement | null>): Canva
     drop: controller.drop,
     cancel: controller.cancel,
     handleGripKeyDown: controller.handleGripKey,
+    handleGripBlur: controller.handleGripBlur,
   };
 }

@@ -11,7 +11,7 @@ import { Link } from '@i18n';
 
 import { useTranslations } from '@i18n/client';
 
-export interface ToolbarBreadcrumbProps {
+interface ToolbarBreadcrumbProps {
   readonly pageTitle: string;
   readonly pagesHref: string;
 }

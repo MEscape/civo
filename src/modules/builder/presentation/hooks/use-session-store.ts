@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   createComponentCatalog,
@@ -40,9 +40,11 @@ export function useSessionStore({
 }: SessionStoreInput) {
   const [catalog] = useState(() => createComponentCatalog(session.components));
   const [store, setStore] = useState(() => createStore(session));
+  const bypassBeforeUnloadRef = useRef(false);
 
   // On opening, and again on every later link here: the route stays mounted while hidden (Activity).
   useEffect(() => {
+    bypassBeforeUnloadRef.current = false;
     const selected = parsePageNodeId(initialSelection ?? '').unwrapOr(null);
     const nodes = store.getState().document.history.present.children;
     if (selected !== null && findNode(nodes, selected) !== null) {
@@ -77,8 +79,21 @@ export function useSessionStore({
     );
   };
 
+  const reloadPage = () => {
+    bypassBeforeUnloadRef.current = true;
+    window.location.reload();
+  };
+
   return {
     store,
-    context: { catalog, datasetOptions, categoryOptions, bookingChoices, discard },
+    context: {
+      catalog,
+      datasetOptions,
+      categoryOptions,
+      bookingChoices,
+      bypassBeforeUnloadRef,
+      discard,
+      reloadPage,
+    },
   };
 }

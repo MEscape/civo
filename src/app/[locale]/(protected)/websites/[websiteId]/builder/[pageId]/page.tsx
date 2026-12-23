@@ -16,6 +16,7 @@ import { requireLocale } from '@i18n';
 import { getTranslations } from '@i18n/server';
 
 import { buildPrivateMetadata } from '@lib/seo';
+import { normalizeUuid } from '@lib/utils';
 
 import { orFail } from '@/app/_lib/or-fail';
 import { requireWebsiteAccess } from '@/app/_lib/website-access';
@@ -26,7 +27,9 @@ interface RouteProps {
 }
 
 export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
-  const { locale: rawLocale, websiteId, pageId } = await params;
+  const { locale: rawLocale, websiteId: rawWebsiteId, pageId: rawPageId } = await params;
+  const websiteId = normalizeUuid(rawWebsiteId) ?? rawWebsiteId;
+  const pageId = normalizeUuid(rawPageId) ?? rawPageId;
   const [t, result] = await Promise.all([
     getTranslations({ locale: requireLocale(rawLocale), namespace: 'builder' }),
     loadEditorSession(websiteId, pageId),
@@ -40,7 +43,9 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
 }
 
 async function BuilderEditorContent({ params, searchParams }: RouteProps) {
-  const { locale: rawLocale, websiteId, pageId } = await params;
+  const { locale: rawLocale, websiteId: rawWebsiteId, pageId: rawPageId } = await params;
+  const websiteId = normalizeUuid(rawWebsiteId) ?? rawWebsiteId;
+  const pageId = normalizeUuid(rawPageId) ?? rawPageId;
   const [, website, query] = await Promise.all([
     requireWebsiteAccess(websiteId),
     orFail(loadWebsite(websiteId)),
