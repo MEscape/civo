@@ -1,5 +1,5 @@
 import type { ConflictAppError, ForbiddenAppError, ValidationAppError } from '@lib/errors';
-import { ok } from '@lib/result';
+import { err, ok } from '@lib/result';
 import type { AppResult, AppResultAsync } from '@lib/result';
 
 import { parsePageVersion } from '../../domain/models/page';
@@ -49,84 +49,86 @@ export class SavePageConfig {
   constructor(private readonly deps: SavePageDependencies) {}
 
   execute(input: SavePageConfigInput): AppResultAsync<SavedRevisionView, SavePageConfigError> {
-    const { access, pages, audit } = this.deps;
-
-    return access
+    return this.deps.access
       .authorizeWebsite('page.update', input.websiteId)
       .andThen(withinActorLimit(this.deps, BUILDER_RATE_LIMITS.savePage))
-      .andThen((scope) =>
-        findPage(pages, scope, input.pageId).andThen((page) =>
-          mayRestructure(access, input.websiteId).andThen((canRestructure) =>
-            this.validate(input, { page, scope, canRestructure }).asyncAndThen(
-              ({ config, expectedVersion }) =>
-                pages
-                  .saveConfig({ id: page.id, tenantId: scope.tenantId, config, expectedVersion })
-                  .map((revision) => {
-                    audit.record({
-                      type: 'page.config_saved',
-                      actorId: scope.actorId,
-                      tenantId: scope.tenantId,
-                      pageId: page.id,
-                      websiteId: page.websiteId,
-                      version: revision.version,
-                      nodeCount: countPageNodes(config.children),
-                    });
-                    return toSavedRevisionView(revision, page);
-                  }),
-            ),
-          ),
-        ),
+      .andThen((scope) => this.loadContext(scope, input.pageId))
+      .andThen((context) =>
+        this.validate(input, context).asyncAndThen((validated) => this.persist(context, validated)),
       );
+  }
+
+  private loadContext(
+    scope: BuilderScope,
+    rawPageId: string,
+  ): AppResultAsync<SaveContext, BuilderAccessError | FindPageError> {
+    return findPage(this.deps.pages, scope, rawPageId).andThen((page) =>
+      mayRestructure(this.deps.access, scope.websiteId).map((canRestructure) => ({
+        page,
+        scope,
+        canRestructure,
+      })),
+    );
   }
 
   private validate(
     input: SavePageConfigInput,
-    context: SaveContext,
-  ): AppResult<ValidatedSave, ValidationAppError | ForbiddenAppError> {
-    return parsePageVersion(input.expectedVersion).andThen((expectedVersion) =>
-      parsePageConfig(input.config)
-        .andThen((config) => this.checkScope(config, context))
-        .andThen((config) => this.checkStructure(config, context.canRestructure))
-        .map((config) => ({ config, expectedVersion })),
-    );
-  }
-
-  private checkScope(
-    config: PageConfig,
     { page, scope, canRestructure }: SaveContext,
-  ): AppResult<PageConfig, ForbiddenAppError> {
-    return checkEditScope({
+  ): AppResult<ValidatedSave, ValidationAppError | ForbiddenAppError> {
+    const version = parsePageVersion(input.expectedVersion);
+    if (version.isErr()) {
+      return err(version.error);
+    }
+
+    const parsedConfig = parsePageConfig(input.config);
+    if (parsedConfig.isErr()) {
+      return err(parsedConfig.error);
+    }
+    const config = parsedConfig.value;
+
+    const editScope = checkEditScope({
       previous: page.config,
       next: config,
       canRestructure,
       catalog: this.deps.components,
-    })
-      .map(() => config)
-      .mapErr((error) => {
+    });
+    if (editScope.isErr()) {
+      this.deps.audit.record({
+        type: 'page.edit_scope_violation',
+        actorId: scope.actorId,
+        tenantId: scope.tenantId,
+        pageId: page.id,
+        errorCode: editScope.error.code,
+      });
+      return err(editScope.error);
+    }
+
+    // Without `page.restructure`, `checkEditScope` already proved the structure identical to the
+    // stored page; re-validating it would lock restricted editors out of pages with removed types.
+    if (canRestructure) {
+      const composition = checkComposition(config, this.deps.components);
+      if (composition.isErr()) {
+        return err(composition.error);
+      }
+    }
+
+    return ok({ config, expectedVersion: version.value });
+  }
+
+  private persist({ page, scope }: SaveContext, { config, expectedVersion }: ValidatedSave) {
+    return this.deps.pages
+      .saveConfig({ id: page.id, tenantId: scope.tenantId, config, expectedVersion })
+      .map((revision) => {
         this.deps.audit.record({
-          type: 'page.edit_scope_violation',
+          type: 'page.config_saved',
           actorId: scope.actorId,
           tenantId: scope.tenantId,
           pageId: page.id,
-          errorCode: error.code,
+          websiteId: page.websiteId,
+          version: revision.version,
+          nodeCount: countPageNodes(config.children),
         });
-        return error;
+        return toSavedRevisionView(revision, page);
       });
-  }
-
-  /**
-   * Without `page.restructure` the scope check already proved the structure
-   * identical to the stored page, so re-validating it could only lock a
-   * restricted editor out of a page that still contains a since-removed
-   * component. Only editors who can restructure must produce a clean tree.
-   */
-  private checkStructure(
-    config: PageConfig,
-    canRestructure: boolean,
-  ): AppResult<PageConfig, ValidationAppError> {
-    if (!canRestructure) {
-      return ok(config);
-    }
-    return checkComposition(config, this.deps.components).map(() => config);
   }
 }

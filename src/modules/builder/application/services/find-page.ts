@@ -29,7 +29,7 @@ type Lookup<TPage extends PageSummary, TError extends AppError> = (
 
 /**
  * Loads one page of the authorized website. Another website's id is simply "not found", and a
- * record from another tenant is refused even if a repository ever returned one.
+ * record from another tenant or website is refused even if a repository ever returned one.
  */
 function findIn<
   TPage extends PageSummary,
@@ -42,7 +42,9 @@ function findIn<
   return parsePageId(rawId)
     .asyncAndThen((id) => find(id, scope))
     .andThen((page): AppResultAsync<TPage, NotFoundAppError> =>
-      page?.tenantId === scope.tenantId ? okAsync(page) : errAsync(pageNotFound()),
+      page !== null && page.tenantId === scope.tenantId && page.websiteId === scope.websiteId
+        ? okAsync(page)
+        : errAsync(pageNotFound()),
     );
 }
 

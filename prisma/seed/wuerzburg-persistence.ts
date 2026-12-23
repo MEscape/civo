@@ -111,21 +111,12 @@ function computeWuerzburgLegalSnapshot(
   publishedPages: WuerzburgManifest['pages'],
 ) {
   const registry = createComponentRegistry(COMPONENT_DEFINITIONS);
-  const pageCapabilities: PageLegalCapabilities[] = publishedPages.map((page) => {
-    const pageHash = createHash('sha256')
-      .update(page.path)
-      .digest('hex')
-      .slice(0, RELEASE_HASH_ID_LENGTH);
-    return {
-      pageId: `${manifest.websiteId}-page-${pageHash}`,
-      path: page.path,
-      title: page.title,
-      capabilities: collectNodesLegalRequirements(
-        toRenderableNodes(page.config.children),
-        registry,
-      ),
-    };
-  });
+  const pageCapabilities: PageLegalCapabilities[] = publishedPages.map((page) => ({
+    pageId: deterministicUuid(`${manifest.websiteId}:page:${page.path}`),
+    path: page.path,
+    title: page.title,
+    capabilities: collectNodesLegalRequirements(toRenderableNodes(page.config.children), registry),
+  }));
   const profile: LegalProfile = {
     id: toLegalProfileId(deterministicUuid(`${manifest.websiteId}:legal-profile`)),
     websiteId: toLegalWebsiteId(manifest.websiteId),
@@ -196,15 +187,16 @@ async function seedSources(tx: Transaction, manifest: WuerzburgManifest): Promis
   }
 }
 
-async function seedPages(tx: Transaction, manifest: WuerzburgManifest): Promise<void> {
+async function seedPages(
+  tx: Transaction,
+  manifest: WuerzburgManifest,
+): Promise<ReadonlySet<string>> {
+  const seedPageIds = new Set<string>();
   for (const page of manifest.pages.filter(
     (candidate) => !RESERVED_LEGAL_PAGE_PATHS.has(candidate.path.toLowerCase()),
   )) {
-    const pathHash = createHash('sha256')
-      .update(page.path)
-      .digest('hex')
-      .slice(0, RELEASE_HASH_ID_LENGTH);
-    const id = `${manifest.websiteId}-page-${pathHash}`;
+    const id = deterministicUuid(`${manifest.websiteId}:page:${page.path}`);
+    seedPageIds.add(id);
     const existing = await tx.orm.public.Page.where({
       path: page.path,
       websiteId: manifest.websiteId,
@@ -221,14 +213,14 @@ async function seedPages(tx: Transaction, manifest: WuerzburgManifest): Promise<
         version: 1,
       });
       await tx.orm.public.PageConfig.create({
-        id: `${id}-config-1`,
+        id: deterministicUuid(`${id}:config:1`),
         pageId: id,
         content: toJsonValue(page.config),
         status: 'DRAFT',
         version: 1,
       });
     } else {
-      if (!existing.id.startsWith(`${manifest.websiteId}-page-`)) {
+      if (existing.id !== id) {
         throw new Error('Reference page path belongs to a non-seed record; seed refused');
       }
       const current = await tx.orm.public.PageConfig.where({
@@ -248,7 +240,7 @@ async function seedPages(tx: Transaction, manifest: WuerzburgManifest): Promise<
           throw new Error('Reference page changed concurrently; seed refused');
         }
         await tx.orm.public.PageConfig.create({
-          id: `${existing.id}-config-${version}`,
+          id: deterministicUuid(`${existing.id}:config:${version}`),
           pageId: existing.id,
           content: toJsonValue(page.config),
           status: 'DRAFT',
@@ -263,6 +255,7 @@ async function seedPages(tx: Transaction, manifest: WuerzburgManifest): Promise<
       }
     }
   }
+  return seedPageIds;
 }
 
 async function seedMemberships(tx: Transaction, manifest: WuerzburgManifest): Promise<void> {
@@ -385,10 +378,14 @@ export async function seedWuerzburgInTransaction(
     }).updateAndCount({ name: manifest.website.name, description: manifest.website.description });
   }
   await seedSources(tx, manifest);
-  await seedPages(tx, manifest);
+  const seedPageIds = await seedPages(tx, manifest);
   await seedLegalProfile(tx, manifest);
   await seedMemberships(tx, manifest);
   await seedWuerzburgBookings(tx, manifest.websiteId, new Date(manifest.epoch));
   await publishReference(tx, manifest);
-  await seedWuerzburgProvenance(tx, { manifest, hasAuthAccounts: options.hasAuthAccounts });
+  await seedWuerzburgProvenance(tx, {
+    manifest,
+    hasAuthAccounts: options.hasAuthAccounts,
+    seedPageIds,
+  });
 }

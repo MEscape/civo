@@ -3,16 +3,19 @@ import type { ActorId, AuthorizationError, Permission, TenantId } from '@modules
 import type { InfrastructureAppError, ValidationAppError } from '@lib/errors';
 import type { AppResultAsync } from '@lib/result';
 
+import type { WebsiteId } from '../models/ids';
+
 export type BuilderAccessError = AuthorizationError | ValidationAppError | InfrastructureAppError;
 
 /**
  * A website whose pages the actor may use, checked against the actor's current memberships and
- * independently of the website open in the session. Its tenant is the only one a use case reads
- * or writes.
+ * independently of the website open in the session. Both `websiteId` (canonical UUID) and
+ * `tenantId` are verified together so every downstream read and write pins both.
  */
 export interface BuilderScope {
   readonly actorId: ActorId;
   readonly tenantId: TenantId;
+  readonly websiteId: WebsiteId;
 }
 
 /** Auth owns permission decisions; builder use cases receive only the authorized scope. */
@@ -24,6 +27,6 @@ export interface BuilderAccess {
   /** Whether the actor holds the permission in the website; a refusal is `false`, not an error. */
   mayInWebsite(
     permission: Permission,
-    rawWebsiteId: unknown,
+    websiteId: WebsiteId,
   ): AppResultAsync<boolean, BuilderAccessError>;
 }

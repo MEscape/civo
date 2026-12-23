@@ -7,7 +7,7 @@ import type { PageConfig } from './page-config';
  * builder only reports the fact, so a damaged page never blocks reading
  * the rest of a website.
  */
-export type ReleasePageState =
+type ReleasePageState =
   | { readonly status: 'ready'; readonly config: PageConfig }
   /** The page was never saved. */
   | { readonly status: 'config_missing' }

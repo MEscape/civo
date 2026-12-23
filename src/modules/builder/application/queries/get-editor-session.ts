@@ -26,10 +26,11 @@ export class GetEditorSession {
 
     return access
       .authorizeWebsite('page.update', websiteId)
-      .andThen((scope) => findPage(pages, scope, pageId))
-      .andThen((page) =>
-        mayRestructure(access, websiteId).map((canRestructure) =>
-          toEditorSessionView({ page, canRestructure, catalog: components }),
+      .andThen((scope) =>
+        findPage(pages, scope, pageId).andThen((page) =>
+          mayRestructure(access, scope.websiteId).map((canRestructure) =>
+            toEditorSessionView({ page, canRestructure, catalog: components }),
+          ),
         ),
       );
   }

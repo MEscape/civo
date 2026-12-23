@@ -12,7 +12,12 @@ export async function seedWuerzburgProvenance(
   {
     manifest,
     hasAuthAccounts,
-  }: { readonly manifest: WuerzburgManifest; readonly hasAuthAccounts: boolean },
+    seedPageIds,
+  }: {
+    readonly manifest: WuerzburgManifest;
+    readonly hasAuthAccounts: boolean;
+    readonly seedPageIds: ReadonlySet<string>;
+  },
 ): Promise<void> {
   const websiteId = manifest.websiteId;
   const ledgerId = `${websiteId}-provenance`;
@@ -32,7 +37,7 @@ export async function seedWuerzburgProvenance(
   ] = await Promise.all([
     tx.orm.public.Page.where({ websiteId }).select('id', 'version').limit(MAX_RECORDS).all(),
     tx.orm.public.PageConfig.where((row) => row.page.some({ websiteId }))
-      .select('id')
+      .select('id', 'pageId')
       .limit(MAX_RECORDS)
       .all(),
     tx.orm.public.DataSource.where({ websiteId }).select('id').limit(MAX_RECORDS).all(),
@@ -72,10 +77,10 @@ export async function seedWuerzburgProvenance(
     { recordType: 'Website', recordId: websiteId },
     { recordType: 'WebsiteTheme', recordId: `${websiteId}-theme` },
     ...pages
-      .filter((row) => ownsId(row.id))
+      .filter((row) => seedPageIds.has(row.id))
       .map((page) => ({ recordType: 'Page', recordId: page.id })),
     ...configs
-      .filter((row) => ownsId(row.id))
+      .filter((row) => seedPageIds.has(row.pageId))
       .map((row) => ({ recordType: 'PageConfig', recordId: row.id })),
     { recordType: 'DataSource', recordId: ledgerId },
     ...sources

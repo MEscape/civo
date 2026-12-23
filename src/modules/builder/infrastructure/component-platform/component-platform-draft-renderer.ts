@@ -7,10 +7,7 @@ import type { PageNode } from '../../domain/models/page-node';
 import type { DraftPageRenderer } from '../../domain/ports/draft-page-renderer.port';
 
 /** The platform's page renderer, as `composition.ts` hands it in. */
-export type RenderPageNodesFn = (
-  nodes: readonly RenderableNode[],
-  context: RenderContext,
-) => ReactNode;
+type RenderPageNodesFn = (nodes: readonly RenderableNode[], context: RenderContext) => ReactNode;
 
 /**
  * Renders drafts through the platform's real pipeline, so the canvas, the

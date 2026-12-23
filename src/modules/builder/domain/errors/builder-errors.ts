@@ -71,12 +71,12 @@ export const BUILDER_VALIDATION_CODES = {
   versionInvalid: 'builder.validation.version_invalid',
 } as const;
 
-export type BuilderErrorCode = (typeof BUILDER_ERROR_CODES)[keyof typeof BUILDER_ERROR_CODES];
-export type BuilderValidationCode =
+type BuilderErrorCode = (typeof BUILDER_ERROR_CODES)[keyof typeof BUILDER_ERROR_CODES];
+type BuilderValidationCode =
   (typeof BUILDER_VALIDATION_CODES)[keyof typeof BUILDER_VALIDATION_CODES];
 export type BuilderCode = BuilderErrorCode | BuilderValidationCode;
 
-export function rateLimited(retryAfterSeconds: number): RateLimitedAppError {
+function rateLimited(retryAfterSeconds: number): RateLimitedAppError {
   return rateLimitedError(
     BUILDER_ERROR_CODES.rateLimited,
     'Too many requests. Please wait a moment and try again.',
@@ -135,7 +135,7 @@ export function pageLimitExceeded(): ConflictAppError {
   );
 }
 
-export function builderValidationFailed(fieldErrors: Record<string, string[]>): ValidationAppError {
+function builderValidationFailed(fieldErrors: Record<string, string[]>): ValidationAppError {
   return validationError(
     BUILDER_ERROR_CODES.validationFailed,
     'The builder input is invalid.',

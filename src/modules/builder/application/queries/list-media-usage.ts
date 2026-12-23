@@ -1,13 +1,13 @@
 import type { InfrastructureAppError } from '@lib/errors';
 import type { AppResultAsync } from '@lib/result';
 
-import { parseWebsiteId } from '../../domain/models/ids';
 import { mediaUsesOf } from '../../domain/models/page-media-usage';
+import { groupPageUses } from '../services/group-page-uses';
 import { readWebsitePages } from '../services/read-website-pages';
 
 import type { BuilderAccessError } from '../../domain/ports/builder-access.port';
 import type { ListPagesDependencies } from '../builder-dependencies';
-import type { MediaPageUseView, MediaUsageView } from '../contracts/media-usage-views';
+import type { MediaUsageView } from '../contracts/media-usage-views';
 
 /**
  * Which saved pages show which uploaded file, for the media screen: it says where a file is used
@@ -23,26 +23,20 @@ export class ListMediaUsage {
     return this.deps.access
       .authorizeWebsite('page.read', websiteId)
       .andThen((scope) =>
-        parseWebsiteId(websiteId).asyncAndThen((id) =>
-          readWebsitePages(this.deps.pages, { websiteId: id, tenantId: scope.tenantId }),
-        ),
+        readWebsitePages(this.deps.pages, {
+          websiteId: scope.websiteId,
+          tenantId: scope.tenantId,
+        }),
       )
-      .map(({ pages, isTruncated }) => {
-        const byAsset: Record<string, MediaPageUseView[]> = {};
-        for (const page of pages) {
-          const onPage = new Map<string, Array<{ nodeId: string; type: string }>>();
-          for (const use of page.config === null
-            ? []
-            : mediaUsesOf(page.config, this.deps.components)) {
-            const components = onPage.get(use.assetId) ?? [];
-            components.push({ nodeId: use.nodeId, type: use.type });
-            onPage.set(use.assetId, components);
-          }
-          for (const [assetId, components] of onPage) {
-            (byAsset[assetId] ??= []).push({ pageId: page.id, title: page.title, components });
-          }
-        }
-        return { byAsset, isTruncated };
-      });
+      .map(({ pages, isTruncated }) => ({
+        byAsset: groupPageUses(pages, (config) =>
+          mediaUsesOf(config, this.deps.components).map(({ assetId, nodeId, type }) => ({
+            key: assetId,
+            nodeId,
+            type,
+          })),
+        ),
+        isTruncated,
+      }));
   }
 }

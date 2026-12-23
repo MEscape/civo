@@ -3,7 +3,6 @@ import { loadClampedPage, resolvePageRequest } from '@lib/pagination';
 import type { Page as Slice } from '@lib/pagination';
 import type { AppResultAsync } from '@lib/result';
 
-import { parseWebsiteId } from '../../domain/models/ids';
 import { outlineOf } from '../../domain/models/page-outline';
 import { PAGE_LIST_LIMITS } from '../builder-limits';
 import { toPageSummaryView } from '../builder-view-mappers';
@@ -29,10 +28,8 @@ export class ListPages {
     return this.deps.access
       .authorizeWebsite('page.read', input.websiteId)
       .andThen((scope) =>
-        parseWebsiteId(input.websiteId).asyncAndThen((websiteId) =>
-          loadClampedPage(requested, (request) =>
-            this.deps.pages.listByWebsite(websiteId, scope.tenantId, request),
-          ),
+        loadClampedPage(requested, (request) =>
+          this.deps.pages.listByWebsite(scope.websiteId, scope.tenantId, request),
         ),
       )
       .map((found) => ({

@@ -2,7 +2,7 @@ import type { InfrastructureAppError } from '@lib/errors';
 import { okAsync, parseValidIds } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
-import { parsePageId, parseWebsiteId } from '../../domain/models/ids';
+import { parsePageId } from '../../domain/models/ids';
 import { MAX_RESOLVED_PAGE_TITLES } from '../builder-limits';
 
 import type { BuilderAccessError } from '../../domain/ports/builder-access.port';
@@ -27,11 +27,9 @@ export class ResolvePageTitles {
     return this.deps.access
       .authorizeWebsite('page.read', websiteId)
       .andThen((scope) =>
-        parseWebsiteId(websiteId).asyncAndThen((id) =>
-          ids.length === 0
-            ? okAsync<readonly PageTitleView[]>([])
-            : this.deps.pages.findTitles(id, scope.tenantId, ids),
-        ),
+        ids.length === 0
+          ? okAsync<readonly PageTitleView[]>([])
+          : this.deps.pages.findTitles(scope.websiteId, scope.tenantId, ids),
       );
   }
 }

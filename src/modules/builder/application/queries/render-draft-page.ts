@@ -11,7 +11,7 @@ import type { RenderDraftPageInput } from '../contracts/page-inputs';
 import type { FindPageSummaryError } from '../services/find-page';
 import type { ActorLimitError } from '../services/within-actor-limit';
 
-export type RenderDraftPageError = BuilderAccessError | FindPageSummaryError | ActorLimitError;
+type RenderDraftPageError = BuilderAccessError | FindPageSummaryError | ActorLimitError;
 
 /**
  * Renders an unsaved draft for the editor canvas and the component preview.

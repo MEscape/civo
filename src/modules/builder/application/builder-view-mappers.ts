@@ -29,7 +29,7 @@ export function toPageSummaryView(summary: PageSummary): PageSummaryView {
   };
 }
 
-export function toPageView(page: Page): PageView {
+function toPageView(page: Page): PageView {
   return { ...toPageSummaryView(page), config: page.config };
 }
 

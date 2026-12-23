@@ -106,6 +106,13 @@ function collidesWithIds(nodes: readonly PageNode[], candidate: PageNode): boole
   return flattenNodes([candidate]).some((entry) => existing.has(entry.node.id));
 }
 
+/** True when `subtree` contains any component declared singleton by `catalog`. */
+function containsSingleton(subtree: PageNode, catalog: ComponentCatalog): boolean {
+  return flattenNodes([subtree]).some(
+    (entry) => catalog.describe(entry.node.type)?.isSingleton === true,
+  );
+}
+
 /** The editor refuses what a save would reject, so the user finds out immediately. */
 function checkTreeLimits(
   tree: readonly PageNode[],
@@ -267,48 +274,61 @@ export function moveNode(
   { nodeId, placement }: { readonly nodeId: PageNodeId; readonly placement: Placement },
   policy: NestingPolicy,
 ): AppResult<readonly PageNode[], NodeOperationError> {
-  return requireLocation(nodes, nodeId).andThen(
-    (location): AppResult<readonly PageNode[], NodeOperationError> =>
-      resolveParent(nodes, placement.parentId).andThen(
-        (parent): AppResult<readonly PageNode[], NodeOperationError> => {
-          const isCycle =
-            parent !== null && (parent.id === nodeId || isInSubtree(location.node, parent.id));
-          if (isCycle || !policy.canNest(parent?.type ?? null, location.node.type)) {
-            return err(placementRejected());
-          }
-          return checkTreeLimits(insertAt(removeSubtree(nodes, nodeId), location.node, placement));
-        },
-      ),
-  );
+  const located = requireLocation(nodes, nodeId);
+  if (located.isErr()) {
+    return err(located.error);
+  }
+  const parentResult = resolveParent(nodes, placement.parentId);
+  if (parentResult.isErr()) {
+    return err(parentResult.error);
+  }
+
+  const location = located.value;
+  const parent = parentResult.value;
+  const isCycle =
+    parent !== null && (parent.id === nodeId || isInSubtree(location.node, parent.id));
+  if (isCycle || !policy.canNest(parent?.type ?? null, location.node.type)) {
+    return err(placementRejected());
+  }
+  return checkTreeLimits(insertAt(removeSubtree(nodes, nodeId), location.node, placement));
 }
 
 /**
  * Duplicates a node and its whole subtree right after the original. Every
  * clone gets a fresh id derived from `idSeed`: ids are never copied. A seed
- * that was used before collides and is refused.
+ * that was used before collides and is refused. When `catalog` is provided,
+ * duplicating a singleton or a container holding one is refused immediately.
  */
 export function duplicateNode(
   nodes: readonly PageNode[],
-  nodeId: PageNodeId,
-  idSeed: string,
+  { nodeId, idSeed }: { readonly nodeId: PageNodeId; readonly idSeed: string },
+  catalog?: ComponentCatalog,
 ): AppResult<DuplicatedNode, NodeOperationError> {
-  return requireLocation(nodes, nodeId).andThen(
-    (location): AppResult<DuplicatedNode, NodeOperationError> =>
-      parseIdSeed(idSeed).andThen((seed): AppResult<DuplicatedNode, NodeOperationError> => {
-        const clone = withDerivedIds(location.node, seed, createOrdinalCounter());
-        if (collidesWithIds(nodes, clone)) {
-          return err(fieldValidationFailed('idSeed', CODES.idSeedReused));
-        }
-        const tree = insertAt(nodes, clone, {
-          parentId: location.parentId,
-          index: location.index + 1,
-        });
-        return checkTreeLimits(tree).map((checked) => ({
-          tree: checked,
-          newNodeId: clone.id,
-        }));
-      }),
-  );
+  const located = requireLocation(nodes, nodeId);
+  if (located.isErr()) {
+    return err(located.error);
+  }
+  const location = located.value;
+  if (catalog !== undefined && containsSingleton(location.node, catalog)) {
+    return err(fieldValidationFailed('type', CODES.singletonExceeded));
+  }
+  const seedResult = parseIdSeed(idSeed);
+  if (seedResult.isErr()) {
+    return err(seedResult.error);
+  }
+
+  const clone = withDerivedIds(location.node, seedResult.value, createOrdinalCounter());
+  if (collidesWithIds(nodes, clone)) {
+    return err(fieldValidationFailed('idSeed', CODES.idSeedReused));
+  }
+  const tree = insertAt(nodes, clone, {
+    parentId: location.parentId,
+    index: location.index + 1,
+  });
+  return checkTreeLimits(tree).map((checked) => ({
+    tree: checked,
+    newNodeId: clone.id,
+  }));
 }
 
 /**

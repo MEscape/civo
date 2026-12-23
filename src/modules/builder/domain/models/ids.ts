@@ -1,5 +1,5 @@
 import { createIdParser } from '@lib/result';
-import { identity } from '@lib/utils';
+import { identity, isUuid } from '@lib/utils';
 import type { Brand } from '@lib/utils';
 
 import { BUILDER_VALIDATION_CODES as CODES, fieldValidationFailed } from '../errors/builder-errors';
@@ -28,17 +28,23 @@ export const NODE_ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
  * randomness. Alphanumeric only, so a derived id stays inside
  * `NODE_ID_PATTERN` and under `ID_MAX_LENGTH` (type <= 64, seed <= 36).
  */
-export const ID_SEED_PATTERN = /^[A-Za-z0-9]{1,36}$/;
+const ID_SEED_PATTERN = /^[A-Za-z0-9]{1,36}$/;
 
-export function isValidEntityId(raw: string): boolean {
-  return raw.length > 0 && raw.length <= ID_MAX_LENGTH;
+/** Canonical UUID predicate for page ids, shared with presentation schemas. */
+export function isValidPageId(raw: string): boolean {
+  return isUuid(raw);
+}
+
+/** Canonical UUID predicate for website ids, shared with presentation schemas. */
+export function isValidWebsiteId(raw: string): boolean {
+  return isUuid(raw);
 }
 
 export function isValidNodeId(raw: string): boolean {
-  return isValidEntityId(raw) && NODE_ID_PATTERN.test(raw);
+  return raw.length > 0 && raw.length <= ID_MAX_LENGTH && NODE_ID_PATTERN.test(raw);
 }
 
-export function isValidIdSeed(raw: string): boolean {
+function isValidIdSeed(raw: string): boolean {
   return ID_SEED_PATTERN.test(raw);
 }
 
@@ -66,15 +72,17 @@ export function deriveNodeId(type: string, seed: string, ordinal: number): PageN
   return toPageNodeId(`${type}-${seed}-${ordinal}`);
 }
 
+/** Brands and lowercases a page UUID that arrived from a request. */
 export const parsePageId = createIdParser({
-  isValid: isValidEntityId,
-  brand: toPageId,
+  isValid: isValidPageId,
+  brand: (raw) => toPageId(raw.toLowerCase()),
   mapError: () => fieldValidationFailed('pageId', CODES.idInvalid),
 });
 
+/** Brands and lowercases a website UUID that arrived from a request. */
 export const parseWebsiteId = createIdParser({
-  isValid: isValidEntityId,
-  brand: toWebsiteId,
+  isValid: isValidWebsiteId,
+  brand: (raw) => toWebsiteId(raw.toLowerCase()),
   mapError: () => fieldValidationFailed('websiteId', CODES.idInvalid),
 });
 

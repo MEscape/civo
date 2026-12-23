@@ -54,7 +54,7 @@ export function insertPage(
   );
 }
 
-export interface RevisionWrite {
+interface RevisionWrite {
   readonly id: PageId;
   readonly tenantId: TenantId;
   readonly config: PageConfig;

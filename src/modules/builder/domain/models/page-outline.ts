@@ -4,7 +4,7 @@ import type { ComponentCatalog } from './component-catalog';
 import type { PageConfig } from './page-config';
 
 /** How a block is sketched: a layout shows its columns, text shows lines, anything else is a widget. */
-export type OutlineShape = 'layout' | 'text' | 'widget';
+type OutlineShape = 'layout' | 'text' | 'widget';
 
 export interface OutlineBlock {
   readonly shape: OutlineShape;

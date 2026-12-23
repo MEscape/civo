@@ -7,7 +7,9 @@ import {
   BUILDER_VALIDATION_CODES,
   fieldValidationFailed,
 } from '../../domain/errors/builder-errors';
+import { parseWebsiteId } from '../../domain/models/ids';
 
+import type { WebsiteId } from '../../domain/models/ids';
 import type {
   BuilderAccess,
   BuilderAccessError,
@@ -32,14 +34,16 @@ export class AuthBuilderAccess implements BuilderAccess {
       if (typeof rawWebsiteId !== 'string') {
         return errAsync(fieldValidationFailed('websiteId', BUILDER_VALIDATION_CODES.idInvalid));
       }
-      return this.getQueries()
-        .authorizeWebsiteAccess.execute(permission, rawWebsiteId)
-        .map(({ actor, tenantId }) => ({ actorId: actor.id, tenantId }));
+      return parseWebsiteId(rawWebsiteId).asyncAndThen((websiteId) =>
+        this.getQueries()
+          .authorizeWebsiteAccess.execute(permission, websiteId)
+          .map(({ actor, tenantId }) => ({ actorId: actor.id, tenantId, websiteId })),
+      );
     });
   }
 
-  mayInWebsite(permission: Permission, rawWebsiteId: unknown) {
-    return this.authorizeWebsite(permission, rawWebsiteId)
+  mayInWebsite(permission: Permission, websiteId: WebsiteId) {
+    return this.authorizeWebsite(permission, websiteId)
       .map(() => true)
       .orElse((error) => (error.kind === 'forbidden' ? okAsync(false) : errAsync(error)));
   }

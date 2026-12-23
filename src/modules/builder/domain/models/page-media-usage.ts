@@ -3,7 +3,7 @@ import type { PageConfig } from './page-config';
 import type { PageNode } from './page-node';
 
 /** One component of a page that shows an uploaded file. */
-export interface MediaUse {
+interface MediaUse {
   readonly assetId: string;
   readonly nodeId: string;
   readonly type: string;

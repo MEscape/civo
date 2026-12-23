@@ -80,14 +80,22 @@ export function finishPropsEdit(history: DocumentHistory): DocumentHistory {
   return history.isCoalescingProps ? { ...history, isCoalescingProps: false } : history;
 }
 
-/** Selection is not an edit: it never creates an undo step. */
+/**
+ * Selection is not an edit: it never creates an undo step. Switching to a
+ * different node closes any open prop-coalescing burst so edits on two nodes
+ * are never merged into one undo step.
+ */
 export function selectNodeInHistory(
   history: DocumentHistory,
   nodeId: PageNodeId | null,
 ): DocumentHistory {
+  if (history.present.selectedNodeId === nodeId) {
+    return history;
+  }
   return {
     ...history,
     present: { ...history.present, selectedNodeId: nodeId },
+    isCoalescingProps: false,
   };
 }
 

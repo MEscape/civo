@@ -4,7 +4,7 @@ import type { PageNode } from '../../domain/models/page-node';
 import type { PageLegalInspector } from '../../domain/ports/page-legal-inspector.port';
 
 /** The platform's legal-requirement collector, as `composition.ts` hands it in. */
-export type CollectNodesLegalRequirementsFn = (
+type CollectNodesLegalRequirementsFn = (
   nodes: readonly RenderableNode[],
 ) => readonly ComponentLegalRequirementId[];
 

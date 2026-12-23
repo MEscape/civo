@@ -29,7 +29,7 @@ export interface PageSummaryRecord {
   readonly updatedAt: InstantRecord;
 }
 
-export interface PageConfigRecord {
+interface PageConfigRecord {
   readonly content: unknown;
 }
 
@@ -93,7 +93,7 @@ export function toPageSummary(record: PageSummaryRecord): PageSummary {
  * stored revision fails closed like any other corrupted page: reads never
  * hand the renderer a broken tree.
  */
-export function toPage(record: PageRecord): AppResult<Page, UnexpectedAppError> {
+function toPage(record: PageRecord): AppResult<Page, UnexpectedAppError> {
   const [latest] = record.configs;
   return restorePageConfig(latest?.content).map((config) => ({
     ...toPageSummary(record),

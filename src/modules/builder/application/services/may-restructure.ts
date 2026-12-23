@@ -1,5 +1,6 @@
 import type { AppResultAsync } from '@lib/result';
 
+import type { WebsiteId } from '../../domain/models/ids';
 import type { BuilderAccess, BuilderAccessError } from '../../domain/ports/builder-access.port';
 
 /**
@@ -11,7 +12,7 @@ import type { BuilderAccess, BuilderAccessError } from '../../domain/ports/build
  */
 export function mayRestructure(
   access: BuilderAccess,
-  websiteId: string,
+  websiteId: WebsiteId,
 ): AppResultAsync<boolean, BuilderAccessError> {
   return access.mayInWebsite('page.restructure', websiteId);
 }

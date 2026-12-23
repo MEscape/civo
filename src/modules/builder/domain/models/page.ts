@@ -10,7 +10,7 @@ import {
   fieldValidationFailed,
 } from '../errors/builder-errors';
 
-import { isValidEntityId, toWebsiteId } from './ids';
+import { isValidWebsiteId, toWebsiteId } from './ids';
 import { EMPTY_PAGE_CONFIG, readPageConfig } from './page-config';
 
 import type { PageId, WebsiteId } from './ids';
@@ -71,7 +71,7 @@ export interface PageListItem extends PageSummary {
 }
 
 /** The validated, normalized fields every new page starts from. */
-export interface PageFields {
+interface PageFields {
   readonly websiteId: WebsiteId;
   readonly path: string;
   readonly title: string;
@@ -89,7 +89,7 @@ export interface PageDraftInput {
 }
 
 /** A page seeded with a configuration, e.g. a template's home page. */
-export interface SystemPageDraftInput extends PageDraftInput {
+interface SystemPageDraftInput extends PageDraftInput {
   /** Untrusted until parsed: it is shaped by another module's blueprint. */
   readonly nodes: unknown;
 }
@@ -125,7 +125,7 @@ function checkPath(path: string, bag: FieldErrorBag): void {
 function checkFields(input: PageDraftInput, bag: FieldErrorBag): PageFields | null {
   const title = input.title.trim();
   const path = input.path.trim();
-  const isWebsiteIdValid = isValidEntityId(input.websiteId);
+  const isWebsiteIdValid = isValidWebsiteId(input.websiteId);
 
   if (!isWebsiteIdValid) {
     bag.add('websiteId', CODES.idInvalid);
@@ -136,7 +136,7 @@ function checkFields(input: PageDraftInput, bag: FieldErrorBag): PageFields | nu
   if (!isWebsiteIdValid || bag.hasErrors) {
     return null;
   }
-  return { websiteId: toWebsiteId(input.websiteId), path, title };
+  return { websiteId: toWebsiteId(input.websiteId.toLowerCase()), path, title };
 }
 
 /** A new, empty page. Reports every invalid field. */

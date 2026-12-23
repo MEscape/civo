@@ -41,7 +41,7 @@ export function datasetUsesOf(
 }
 
 /** One component of a page that places a saved map. */
-export interface SavedMapUse {
+interface SavedMapUse {
   readonly mapId: string;
   readonly nodeId: string;
   readonly type: string;
@@ -75,7 +75,7 @@ export function savedMapIdsOf(config: PageConfig, catalog: ComponentCatalog): Re
 }
 
 /** A map component with no saved map chosen yet: where a new map goes next. */
-export interface MapAwaitingChoice {
+interface MapAwaitingChoice {
   readonly nodeId: string;
   readonly type: string;
 }
@@ -98,7 +98,7 @@ export function mapsAwaitingChoiceOf(
 }
 
 /** A component that reads a kind of data but has no dataset chosen yet, so it shows sample data. */
-export interface ComponentAwaitingData {
+interface ComponentAwaitingData {
   readonly nodeId: string;
   readonly type: string;
   /** The content kind its dataset field asks for. */

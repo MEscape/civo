@@ -12,7 +12,7 @@ import type {
 import type { ComponentDescriptorProvider } from '../../domain/ports/component-descriptor-provider.port';
 
 /** The platform's own nesting rule; `parentType: null` is the page root. */
-export type CanNestFn = (parentType: string | null, childType: string) => boolean;
+type CanNestFn = (parentType: string | null, childType: string) => boolean;
 
 function toFieldDescriptor(field: CatalogFieldView): PropFieldDescriptor {
   return {

@@ -65,7 +65,7 @@ export interface DropContext {
 }
 
 /** The node under the pointer, and where the pointer is on it. */
-export interface PointerOverNode {
+interface PointerOverNode {
   readonly targetId: PageNodeId;
   readonly pointerY: number;
   readonly targetRect: Rect;

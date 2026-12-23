@@ -12,7 +12,7 @@ import type { PageListItem } from '../../domain/models/page';
 import type { PageRepository } from '../../domain/ports/page.repository';
 
 /** The pages read for an answer, and whether the website holds more than were read. */
-export interface PagesRead {
+interface PagesRead {
   readonly pages: readonly PageListItem[];
   readonly isTruncated: boolean;
 }

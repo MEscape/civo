@@ -9,7 +9,7 @@ import type { BuilderDependencies } from '../builder-dependencies';
 import type { CreatePageInput } from '../contracts/page-inputs';
 import type { PageSummaryView } from '../contracts/page-views';
 
-export type CreatePageError =
+type CreatePageError =
   BuilderAccessError | NotFoundAppError | ConflictAppError | InfrastructureAppError;
 
 /**
@@ -26,7 +26,7 @@ export class CreatePage {
     const { access, pages, audit } = this.deps;
 
     return access.authorizeWebsite('page.create', input.websiteId).andThen((scope) =>
-      createPageDraft(input).asyncAndThen((draft) =>
+      createPageDraft({ ...input, websiteId: scope.websiteId }).asyncAndThen((draft) =>
         pages.create({ tenantId: scope.tenantId, draft }).map((page) => {
           audit.record({
             type: 'page.created',
