@@ -99,7 +99,6 @@
         "errorCode": "Error code",
         "changedFields": "Changed",
         "fields": "Fields",
-        "releaseNumber": "Release",
         "writtenPageCount": "Pages written",
         "unresolvableCount": "Not resolvable",
         "skippedNodeCount": "Components skipped",

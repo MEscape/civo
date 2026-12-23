@@ -31,6 +31,7 @@ function makeQueries(reach: 'platform' | 'websites'): AuditReaders {
           isWebsitesTruncated: false,
         }),
     },
+    resolveMemberNames: () => okAsync({ names: [], isTruncated: false }),
   };
 }
 

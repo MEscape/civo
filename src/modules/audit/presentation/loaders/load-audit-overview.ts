@@ -37,7 +37,7 @@ export async function loadAuditOverview({
   }
 
   const actorIds = unique(
-    digest.recent.flatMap((entry) => (entry.actorId === null ? [] : [entry.actorId])),
+    digest.recent.flatMap((entry) => (entry.actor.kind === 'member' ? [entry.actor.id] : [])),
   );
 
   const [resolvedNames, eventLabels] = await Promise.all([

@@ -2,13 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { AuditReaders } from '@modules/audit/application/contracts/audit-views';
 import { loadAuditAdministration } from '@modules/audit/presentation/loaders/load-audit-administration';
+import { loadAuditEventLabels } from '@modules/audit/presentation/loaders/load-audit-event-labels';
 
 import { forbiddenError, infrastructureError } from '@lib/errors';
 import { errAsync, okAsync } from '@lib/result';
 
 import { entryView, trailView } from '../support/trail-view';
 
-vi.mock('@i18n/server', () => ({ getMessages: () => Promise.resolve({}) }));
+vi.mock('@modules/audit/presentation/loaders/load-audit-event-labels', () => ({
+  loadAuditEventLabels: vi.fn(async () => ({})),
+}));
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -30,6 +33,7 @@ function readers(): AuditReaders {
           isWebsitesTruncated: true,
         }),
     },
+    resolveMemberNames: () => okAsync({ names: [], isTruncated: false }),
   };
 }
 const input = {
@@ -42,31 +46,27 @@ const input = {
 describe('loadAuditAdministration', () => {
   it('loads translated labels for entries and event facets in the selected locale', async () => {
     const queries = readers();
-    const view = await loadAuditAdministration({
-      ...input,
-      queries,
-      loadEventLabels: async (locale, entries) => {
-        expect(locale).toBe('en');
-        expect(entries).toEqual([...trailView.entries.items, ...trailView.types]);
-        return { 'website.created': 'Website created' };
-      },
-    });
+    vi.mocked(loadAuditEventLabels).mockResolvedValueOnce({ 'website.created': 'Website created' });
+    const view = await loadAuditAdministration({ ...input, queries });
+    expect(loadAuditEventLabels).toHaveBeenLastCalledWith('en', [
+      ...trailView.entries.items,
+      ...trailView.types,
+    ]);
     expect(view.eventLabels).toEqual({ 'website.created': 'Website created' });
   });
 
   it('also loads the translated label for an active event filter even when no entries match', async () => {
     const queries = readers();
-    let askedTypes: readonly string[] = [];
+    vi.mocked(loadAuditEventLabels).mockResolvedValueOnce({ 'page.deleted': 'Page deleted' });
     const view = await loadAuditAdministration({
       ...input,
       searchParams: { event: 'page.deleted' },
       queries,
-      loadEventLabels: async (_locale, entries) => {
-        askedTypes = entries.map((entry) => entry.type);
-        return { 'page.deleted': 'Page deleted' };
-      },
     });
-    expect(askedTypes).toContain('page.deleted');
+    expect(loadAuditEventLabels).toHaveBeenLastCalledWith(
+      'en',
+      expect.arrayContaining([{ type: 'page.deleted' }]),
+    );
     expect(view.eventLabels['page.deleted']).toBe('Page deleted');
   });
   it('loads the selected website, parses pagination, and deduplicates permitted actor lookups', async () => {
@@ -74,7 +74,7 @@ describe('loadAuditAdministration', () => {
       ...readers(),
       resolveMemberNames: (ids) => {
         expect(ids).toEqual(['actor-1']);
-        return okAsync({ names: [{ id: 'actor-1', name: 'Ada' }] });
+        return okAsync({ names: [{ id: 'actor-1', name: 'Ada' }], isTruncated: false });
       },
     };
     let received: unknown;
@@ -98,7 +98,7 @@ describe('loadAuditAdministration', () => {
       },
       resolveMemberNames: (ids) => {
         asked = ids;
-        return okAsync({ names: [{ id: 'member-9', name: 'Grace' }] });
+        return okAsync({ names: [{ id: 'member-9', name: 'Grace' }], isTruncated: false });
       },
     };
 
@@ -151,7 +151,7 @@ describe('loadAuditAdministration', () => {
     expect((await loadAuditAdministration({ ...input, queries })).names).toBeNull();
   });
 
-  it('does not look up anonymous entries or call an absent resolver', async () => {
+  it('does not look up names when only anonymous entries are shown', async () => {
     const queries: AuditReaders = {
       ...readers(),
       resolveMemberNames: () => {
@@ -164,7 +164,7 @@ describe('loadAuditAdministration', () => {
         memberIds: [],
         entries: {
           ...trailView.entries,
-          items: [{ ...entryView, actorId: null, actorKind: 'visitor' }],
+          items: [{ ...entryView, actor: { kind: 'visitor' } }],
         },
       });
     expect((await loadAuditAdministration({ ...input, queries })).names).toBeNull();
@@ -184,7 +184,7 @@ describe('loadAuditAdministration', () => {
       },
       resolveMemberNames: (ids) => {
         asked = ids;
-        return okAsync({ names: [{ id: 'active-9', name: 'Grace' }] });
+        return okAsync({ names: [{ id: 'active-9', name: 'Grace' }], isTruncated: false });
       },
     };
     const view = await loadAuditAdministration({

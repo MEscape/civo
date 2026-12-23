@@ -39,10 +39,6 @@ interface LoadAuditAdministrationInput {
   readonly queries: AuditReaders;
   /** Absent in the platform-wide trail, where what an entry names is shown by id. */
   readonly resolveSubjects?: ResolveAuditSubjects | undefined;
-  readonly loadEventLabels?: (
-    locale: Locale,
-    entries: ReadonlyArray<{ readonly type: string }>,
-  ) => Promise<Readonly<Record<string, string>>>;
 }
 
 interface AuditAdministrationView {
@@ -109,7 +105,7 @@ function prioritizedActorIds({
   readonly filter: AuditFilter;
 }): readonly string[] {
   const entryActors = trail.entries.items.flatMap((entry) =>
-    entry.actorId === null ? [] : [entry.actorId],
+    entry.actor.kind === 'member' ? [entry.actor.id] : [],
   );
   const filteredMember = filter.actor?.kind === 'member' ? [filter.actor.id] : [];
   return unique([
@@ -127,7 +123,6 @@ function prioritizedActorIds({
  */
 export async function loadAuditAdministration({
   locale,
-  loadEventLabels = loadAuditEventLabels,
   scope,
   searchParams,
   queries,
@@ -149,7 +144,7 @@ export async function loadAuditAdministration({
 
   const [resolvedNames, eventLabels, subjects] = await Promise.all([
     resolveMemberNameMap(queries.resolveMemberNames, allActorIds, memberScope),
-    loadEventLabels(locale, labelSources),
+    loadAuditEventLabels(locale, labelSources),
     resolveSubjects ? resolveSubjects(subjectIds) : Promise.resolve<AuditSubjects>({}),
   ]);
 

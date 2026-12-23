@@ -39,8 +39,7 @@ function entryAt(id: string, occurredAt: Date): AuditEntryView {
     source: 'website',
     type: 'website.updated',
     severity: 'info',
-    actorKind: 'system',
-    actorId: null,
+    actor: { kind: 'system' },
     details: {},
     occurredAt,
   };

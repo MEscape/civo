@@ -28,14 +28,14 @@ export function memberNameOf(
  */
 export function actorLabel(
   t: AuditTranslator,
-  entry: Pick<AuditEntryView, 'actorKind' | 'actorId'>,
+  { actor }: Pick<AuditEntryView, 'actor'>,
   names: Readonly<Record<string, string>> | null,
 ): string {
-  if (entry.actorKind !== 'member' || entry.actorId === null) {
-    return t(entry.actorKind === 'visitor' ? 'actors.visitor' : 'actors.system');
+  if (actor.kind !== 'member') {
+    return t(actor.kind === 'visitor' ? 'actors.visitor' : 'actors.system');
   }
   if (names === null) {
     return t('actors.member');
   }
-  return memberNameOf(names, entry.actorId) ?? t('actors.formerMember');
+  return memberNameOf(names, actor.id) ?? t('actors.formerMember');
 }

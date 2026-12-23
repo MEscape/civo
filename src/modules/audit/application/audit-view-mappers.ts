@@ -8,8 +8,7 @@ export function toAuditEntryView(entry: AuditEntry): AuditEntryView {
     source: entry.source,
     type: entry.type,
     severity: entry.severity,
-    actorKind: entry.actor.kind,
-    actorId: entry.actor.kind === 'member' ? entry.actor.id : null,
+    actor: entry.actor,
     details: entry.details,
     occurredAt: entry.occurredAt,
   };

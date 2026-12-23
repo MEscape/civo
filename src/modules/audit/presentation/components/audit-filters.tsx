@@ -36,7 +36,7 @@ interface AuditFiltersProps {
   /** The members who appear in the trail, with their names. */
   readonly members: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   /** False when member names could not be resolved (e.g. auth disabled), avoiding false "Former member" labels. */
-  readonly namesAvailable?: boolean | undefined;
+  readonly namesAvailable: boolean;
   /** The platform-wide trail offers a website to narrow it to; a website's own trail does not. */
   readonly websites?: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined;
 }
@@ -55,7 +55,7 @@ export async function AuditFilters({
   types,
   eventLabels,
   members,
-  namesAvailable = true,
+  namesAvailable,
   websites,
 }: AuditFiltersProps) {
   const t = await getTranslations<'audit'>({ locale, namespace: 'audit' });

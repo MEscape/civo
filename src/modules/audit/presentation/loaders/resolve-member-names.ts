@@ -10,15 +10,15 @@ interface ResolvedMemberNames {
 
 /**
  * Optional member-name enrichment shared by audit administration and overview loaders.
- * Returns `null` when no resolver is wired, no ids are requested, or enrichment fails so an
+ * Returns `null` when no ids are requested or enrichment fails (as with sign-in disabled) so an
  * authorized audit view degrades to unnamed member labels instead of failing.
  */
 export async function resolveMemberNameMap(
-  resolver: MemberNamesResolver | undefined,
+  resolver: MemberNamesResolver,
   actorIds: readonly string[],
   scope: MemberNamesScope,
 ): Promise<ResolvedMemberNames | null> {
-  if (actorIds.length === 0 || resolver === undefined) {
+  if (actorIds.length === 0) {
     return null;
   }
   const outcome = await resolver(actorIds, scope);
@@ -27,6 +27,6 @@ export async function resolveMemberNameMap(
   }
   return {
     names: Object.fromEntries(outcome.value.names.map((member) => [member.id, member.name])),
-    isTruncated: outcome.value.isTruncated === true,
+    isTruncated: outcome.value.isTruncated,
   };
 }

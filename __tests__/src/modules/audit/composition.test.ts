@@ -24,6 +24,7 @@ vi.mock('@modules/audit/infrastructure/prisma/prisma-audit-trail.repository', as
 });
 
 const SITE_A = '00000000-0000-4000-8000-00000000000a';
+const PLATFORM = { kind: 'platform' } as const;
 
 const allowed: AuditAccess = {
   authorizeWebsite: () => okAsync(undefined),
@@ -56,16 +57,16 @@ describe('audit composition', () => {
   it('builds isolated query sets from explicit access adapters without shared mutable state', async () => {
     const { createAuditQueries } = await import('@modules/audit/composition');
     const permitted = createAuditQueries(allowed, () =>
-      okAsync({ names: [{ id: 'a', name: 'Anna' }] }),
+      okAsync({ names: [{ id: 'a', name: 'Anna' }], isTruncated: false }),
     );
-    const refused = createAuditQueries(denied);
+    const refused = createAuditQueries(denied, () => errAsync(auditAccessDenied()));
 
     expect((await refused.getAuditTrail.execute(SITE_A, EMPTY_AUDIT_FILTER)).isErr()).toBe(true);
     expect(state.stores[0]?.reads).toEqual([]);
-    expect((await refused.resolveMemberNames(['a']))._unsafeUnwrap()).toEqual({ names: [] });
+    expect((await refused.resolveMemberNames(['a'], PLATFORM)).isErr()).toBe(true);
 
     expect((await permitted.getAuditTrail.execute(SITE_A, EMPTY_AUDIT_FILTER)).isOk()).toBe(true);
-    expect((await permitted.resolveMemberNames(['a']))._unsafeUnwrap().names).toEqual([
+    expect((await permitted.resolveMemberNames(['a'], PLATFORM))._unsafeUnwrap().names).toEqual([
       { id: 'a', name: 'Anna' },
     ]);
   });

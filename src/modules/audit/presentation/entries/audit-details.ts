@@ -32,7 +32,6 @@ const DETAIL_FIELD_KEYS = {
   errorCode: 'details.fields.errorCode',
   changedFields: 'details.fields.changedFields',
   fields: 'details.fields.fields',
-  releaseNumber: 'details.fields.releaseNumber',
   writtenPageCount: 'details.fields.writtenPageCount',
   unresolvableCount: 'details.fields.unresolvableCount',
   skippedNodeCount: 'details.fields.skippedNodeCount',

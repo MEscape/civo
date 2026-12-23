@@ -1,24 +1,14 @@
 import type { Page } from '@lib/pagination';
 import type { AppResultAsync } from '@lib/result';
 
-import type {
-  AuditActorKind,
-  AuditDetails,
-  AuditSeverity,
-  AuditSource,
-} from '../../domain/models/audit-entry';
-import type { AuditFilter, AuditPeriod } from '../../domain/models/audit-filter';
+import type { AuditDetails, AuditSeverity, AuditSource } from '../../domain/models/audit-entry';
+import type { AuditActorFilter, AuditFilter, AuditPeriod } from '../../domain/models/audit-filter';
 import type { AuditSubjectKind } from '../../domain/models/audit-subject';
 import type { AuditAccessError } from '../../domain/ports/audit-access.port';
 import type { AuditDayCount, AuditTypeCount } from '../../domain/ports/audit-trail.repository';
 
 export { AUDIT_SOURCES } from '../../domain/models/audit-entry';
-export type {
-  AuditActorKind,
-  AuditDetails,
-  AuditSeverity,
-  AuditSource,
-} from '../../domain/models/audit-entry';
+export type { AuditDetails, AuditSeverity, AuditSource } from '../../domain/models/audit-entry';
 export {
   AUDIT_PERIODS,
   DEFAULT_AUDIT_PERIOD,
@@ -47,8 +37,7 @@ export interface AuditEntryView {
   readonly source: AuditSource;
   readonly type: string;
   readonly severity: AuditSeverity;
-  readonly actorKind: AuditActorKind;
-  readonly actorId: string | null;
+  readonly actor: AuditActorFilter;
   readonly details: AuditDetails;
   readonly occurredAt: Date;
 }
@@ -124,11 +113,11 @@ export type MemberNamesScope =
 
 export type MemberNamesResolver = (
   memberIds: readonly string[],
-  scope?: MemberNamesScope,
+  scope: MemberNamesScope,
 ) => AppResultAsync<
   {
     readonly names: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-    readonly isTruncated?: boolean;
+    readonly isTruncated: boolean;
   },
   AuditAccessError
 >;
@@ -145,7 +134,7 @@ export interface AuditReaders {
   readonly getAuditTrailAcrossWebsites: {
     execute(filter: AuditFilter, page?: AuditPageOptions): AppResultAsync<AuditAcrossWebsitesView>;
   };
-  readonly resolveMemberNames?: MemberNamesResolver;
+  readonly resolveMemberNames: MemberNamesResolver;
 }
 
 /** Readers needed by the website overview audit digest card. */
@@ -153,10 +142,8 @@ export interface AuditDigestReader {
   readonly getAuditDigest: {
     execute(websiteId: string): AppResultAsync<AuditDigestView>;
   };
-  readonly resolveMemberNames?: MemberNamesResolver;
+  readonly resolveMemberNames: MemberNamesResolver;
 }
 
 /** Full read-side query surface returned by `createAuditQueries`. */
-export interface AuditQueries extends AuditReaders, AuditDigestReader {
-  readonly resolveMemberNames: MemberNamesResolver;
-}
+export interface AuditQueries extends AuditReaders, AuditDigestReader {}

@@ -5,6 +5,7 @@ import { Link } from '@i18n';
 
 import { buildQueryString, cn } from '@lib/utils';
 
+import { EMPTY_AUDIT_FILTER } from '../../application/contracts/audit-views';
 import { auditParamsOf } from '../schemas/audit-filter-schema';
 
 import { Fact, FactValue } from './audit-fact-value';
@@ -77,9 +78,9 @@ function EntryActions({
 
   return (
     <p className="flex flex-wrap gap-2">
-      {entry.actorKind === 'member' && entry.actorId !== null && (
+      {entry.actor.kind === 'member' && (
         <Link
-          href={hrefWith({ actor: { kind: 'member', id: entry.actorId } })}
+          href={hrefWith({ actor: entry.actor })}
           className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
           {t('list.byActor', { name: described.actor })}
@@ -93,7 +94,7 @@ function EntryActions({
       </Link>
       {websiteAuditHref !== undefined && (
         <Link
-          href={`${websiteAuditHref(entry.websiteId)}${buildQueryString({ event: entry.type, period: 'all' })}`}
+          href={`${websiteAuditHref(entry.websiteId)}${buildQueryString(auditParamsOf({ ...EMPTY_AUDIT_FILTER, type: entry.type, period: 'all' }))}`}
           className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
           {t('list.inWebsite')}

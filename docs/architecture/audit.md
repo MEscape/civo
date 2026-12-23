@@ -45,7 +45,7 @@ sequenceDiagram
 
 Auth's composition root exposes `getAuditQueries()` backed by `createAuditQueries(new AuthAuditAccess(getAuthQueries), ...)`. `AuthAuditAccess` lives in auth's `infrastructure/access`, alongside other authorization integrations rather than audit-trail writers. Its location follows ownership: auth supplies audit's port because auth already records events through audit, so audit importing auth at runtime would create a cycle. The adapter constructs no queries and captures no request identity. Its operations call `AuthorizeWebsiteAccess` or `ListAccessibleWebsites` with `audit.read`; existing auth services resolve the current actor and memberships.
 
-Audit's composition root constructs its repository and recorder lazily with `once`, and exposes `createAuditQueries(access, resolveMemberNames?)` as a pure, isolated factory with no global mutable registration. Routes pass `queries={getAuditQueries()}` explicitly into `AuditAdministration` and `AuditOverview`, eliminating mutable global registration and chunk-order hazards while preserving the strictly acyclic module graph (`auth -> audit`).
+Audit's composition root constructs its repository and recorder lazily with `once`, and exposes `createAuditQueries(access, resolveMemberNames)` as a pure, isolated factory with no global mutable registration. Routes pass `queries={getAuditQueries()}` explicitly into `AuditAdministration` and `AuditOverview`, eliminating mutable global registration and chunk-order hazards while preserving the strictly acyclic module graph (`auth -> audit`).
 
 ## 5. State and data flow
 
@@ -76,7 +76,7 @@ What an entry names besides people (pages, maps, data sources and datasets, loca
 
 ## 9. Testing and verification
 
-Audit tests cover filter parsing, scope resolution, denied reads, ingestion, digests, retention and presentation. Composition tests substitute a repository port fake to verify lazy construction, access registration, explicit adapters and log-before-append order. Record-mapper tests verify ingestion/read detail parity and malformed records without a database client. Auth adapter tests combine real auth and audit queries with repository fakes to cover tenant isolation, platform scope, membership revocation, truncated allowlists and propagated failures.
+Audit tests cover filter parsing, scope resolution, denied reads, ingestion, digests, retention and presentation. Composition tests substitute a repository port fake to verify lazy construction, explicit adapters and log-before-append order. Record-mapper tests verify ingestion/read detail parity and malformed records without a database client. Auth adapter tests combine real auth and audit queries with repository fakes to cover tenant isolation, platform scope, membership revocation, truncated allowlists and propagated failures.
 
 Run `npm exec -- vitest run __tests__/src/modules/audit __tests__/src/modules/auth` for these unit tests and existing auth coverage. Full type checks and database-backed verification require the generated Prisma contract and other referenced repository files; port-fake tests do not prove database behavior.
 

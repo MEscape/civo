@@ -15,6 +15,7 @@ import { entryView } from '../support/trail-view';
 
 vi.mock('@i18n/server', () => ({ getMessages: () => Promise.resolve({}) }));
 
+const noNames = () => okAsync({ names: [], isTruncated: false });
 const WEBSITE_ID = '00000000-0000-4000-8000-000000000001';
 
 const digestView = {
@@ -27,7 +28,9 @@ const digestView = {
 
 describe('loadAuditOverview', () => {
   it('loads digest, deduplicated member names, and event labels', async () => {
-    const resolveMemberNames = vi.fn(() => okAsync({ names: [{ id: 'actor-1', name: 'Ada' }] }));
+    const resolveMemberNames = vi.fn(() =>
+      okAsync({ names: [{ id: 'actor-1', name: 'Ada' }], isTruncated: false }),
+    );
     const queries: AuditDigestReader = {
       getAuditDigest: { execute: () => okAsync(digestView) },
       resolveMemberNames,
@@ -54,6 +57,7 @@ describe('loadAuditOverview', () => {
     ]) {
       const queries: AuditDigestReader = {
         getAuditDigest: { execute: () => errAsync(refusal) },
+        resolveMemberNames: noNames,
       };
       expect(await loadAuditOverview({ websiteId: WEBSITE_ID, locale: 'en', queries })).toBeNull();
     }
@@ -63,6 +67,7 @@ describe('loadAuditOverview', () => {
     const failure = infrastructureError('audit.persistence_failed', 'Database down');
     const queries: AuditDigestReader = {
       getAuditDigest: { execute: () => errAsync(failure) },
+      resolveMemberNames: noNames,
     };
 
     await expect(
@@ -83,7 +88,9 @@ describe('loadAuditOverview', () => {
   it('normalizes uppercase website UUIDs before querying digest and resolving member names', async () => {
     const upper = WEBSITE_ID.toUpperCase();
     const getAuditDigest = vi.fn(() => okAsync(digestView));
-    const resolveMemberNames = vi.fn(() => okAsync({ names: [{ id: 'actor-1', name: 'Ada' }] }));
+    const resolveMemberNames = vi.fn(() =>
+      okAsync({ names: [{ id: 'actor-1', name: 'Ada' }], isTruncated: false }),
+    );
     const queries: AuditDigestReader = {
       getAuditDigest: { execute: getAuditDigest },
       resolveMemberNames,

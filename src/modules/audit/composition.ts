@@ -3,7 +3,6 @@ import 'server-only';
 import { systemClock } from '@lib/clock';
 import { serverEnv } from '@lib/config/server';
 import { logger } from '@lib/logger';
-import { okAsync } from '@lib/result';
 import { MS_PER_DAY, once } from '@lib/utils';
 
 import { PruneAuditTrail } from './application/commands/prune-audit-trail';
@@ -78,16 +77,14 @@ export const startAuditRetention = once((): void => {
   setInterval(run, MS_PER_DAY).unref();
 });
 
-const emptyMemberNames: MemberNamesResolver = () => okAsync({ names: [] });
-
 /**
- * Builds an isolated read-side query set backed by an explicit `AuditAccess` adapter and optional
- * scoped member-name resolver. Holds no global mutable state so reads never depend on module load
+ * Builds an isolated read-side query set backed by an explicit `AuditAccess` adapter and scoped
+ * member-name resolver. Holds no global mutable state so reads never depend on module load
  * order or bundler chunk boundaries.
  */
 export function createAuditQueries(
   access: AuditAccess,
-  resolveMemberNames: MemberNamesResolver = emptyMemberNames,
+  resolveMemberNames: MemberNamesResolver,
 ): AuditQueries {
   const readDependencies = { ...getAuditWriteDependencies(), access };
   return {

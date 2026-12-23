@@ -11,8 +11,7 @@ export const entryView: AuditEntryView = {
   source: 'website',
   type: 'website.updated',
   severity: 'info',
-  actorKind: 'member',
-  actorId: 'actor-1',
+  actor: { kind: 'member', id: 'actor-1' },
   details: { name: 'Town' },
   occurredAt: new Date('2026-10-29T12:00:00Z'),
 };

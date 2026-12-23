@@ -32,6 +32,7 @@ describe('audit filters', () => {
       types: [],
       eventLabels: { 'website.changed': 'Legacy event' },
       members: [],
+      namesAvailable: true,
     };
     const { rerender } = render(await AuditFilters(props));
     expect(screen.getByRole('combobox', { name: 'filters.event' })).toHaveTextContent(
@@ -63,6 +64,7 @@ describe('audit filters', () => {
         types: [],
         eventLabels: {},
         members: [],
+        namesAvailable: true,
       }),
     );
     const form = screen.getByRole('search', { name: 'filters.label' });

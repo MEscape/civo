@@ -7,18 +7,22 @@ import {
 } from '@modules/audit/presentation/schemas/audit-filter-schema';
 
 const SITE_1 = '00000000-0000-4000-8000-000000000001';
+const ACROSS_WEBSITES = { allowWebsiteFilter: true };
 
 describe('the audit page address', () => {
   it('reads every filter', () => {
-    const { filter, page } = parseAuditParams({
-      website: SITE_1,
-      area: 'booking',
-      event: 'booking.confirmed',
-      who: 'member:actor-1',
-      period: '7d',
-      warnings: '1',
-      page: '2',
-    });
+    const { filter, page } = parseAuditParams(
+      {
+        website: SITE_1,
+        area: 'booking',
+        event: 'booking.confirmed',
+        who: 'member:actor-1',
+        period: '7d',
+        warnings: '1',
+        page: '2',
+      },
+      ACROSS_WEBSITES,
+    );
 
     expect(filter).toEqual({
       websiteId: SITE_1,
@@ -32,13 +36,16 @@ describe('the audit page address', () => {
   });
 
   it('falls back to no filter for anything hand-edited or repeated, and for the form’s "any"', () => {
-    const { filter } = parseAuditParams({
-      area: 'nowhere',
-      event: 'any',
-      who: 'any',
-      period: ['7d', '30d'],
-      warnings: 'yes',
-    });
+    const { filter } = parseAuditParams(
+      {
+        area: 'nowhere',
+        event: 'any',
+        who: 'any',
+        period: ['7d', '30d'],
+        warnings: 'yes',
+      },
+      ACROSS_WEBSITES,
+    );
 
     expect(filter).toEqual(EMPTY_AUDIT_FILTER);
   });
@@ -53,6 +60,7 @@ describe('the audit page address', () => {
     });
     const round = parseAuditParams(
       auditParamsOf({ ...EMPTY_AUDIT_FILTER, actor: { kind: 'system' }, period: 'all' }),
+      ACROSS_WEBSITES,
     );
     expect(round.filter.actor).toEqual({ kind: 'system' });
     expect(round.filter.period).toBe('all');

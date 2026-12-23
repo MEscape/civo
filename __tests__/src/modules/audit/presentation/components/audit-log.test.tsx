@@ -61,8 +61,7 @@ const mockEntry: AuditEntryView = {
   source: 'website',
   type: 'website.updated',
   severity: 'info',
-  actorKind: 'member',
-  actorId: 'user-1',
+  actor: { kind: 'member', id: 'user-1' },
   details: { subjectId: null, before: null, after: null },
   occurredAt: new Date('2026-10-20T10:00:00Z'),
 };

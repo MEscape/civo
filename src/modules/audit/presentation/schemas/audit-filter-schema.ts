@@ -68,7 +68,7 @@ function actorOf(who: string | undefined): AuditFilter['actor'] {
 /** The filter and the page an address asks for. */
 export function parseAuditParams(
   raw: Readonly<Record<string, string | string[] | undefined>>,
-  options: { readonly allowWebsiteFilter?: boolean } = {},
+  options: { readonly allowWebsiteFilter: boolean },
 ): {
   readonly filter: AuditFilter;
   readonly page: AuditPageOptions;
@@ -76,7 +76,7 @@ export function parseAuditParams(
   const params = auditParamsSchema.parse(raw);
   return {
     filter: {
-      websiteId: options.allowWebsiteFilter === false ? null : (params.website ?? null),
+      websiteId: options.allowWebsiteFilter ? (params.website ?? null) : null,
       source: params.area ?? null,
       type: params.event ?? null,
       actor: actorOf(params.who),

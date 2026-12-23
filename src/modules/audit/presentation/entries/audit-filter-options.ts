@@ -34,7 +34,7 @@ export function buildAuditFilterChoices({
   types,
   eventLabels,
   members,
-  namesAvailable = true,
+  namesAvailable,
   websites,
   t,
 }: {
@@ -43,7 +43,7 @@ export function buildAuditFilterChoices({
   readonly types: readonly AuditTypeCountView[];
   readonly eventLabels: Readonly<Record<string, string>>;
   readonly members: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-  readonly namesAvailable?: boolean | undefined;
+  readonly namesAvailable: boolean;
   readonly websites?: ReadonlyArray<{ readonly id: string; readonly name: string }> | undefined;
   readonly t: AuditTranslator;
 }) {
