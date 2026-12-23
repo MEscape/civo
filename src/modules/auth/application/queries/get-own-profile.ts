@@ -1,6 +1,6 @@
 import type { AppResultAsync } from '@lib/result';
 
-import { loadAuthorizedOwnProfile } from '../services/load-authorized-own-profile';
+import { loadAuthorizedOwnActor } from '../services/load-authorized-own-actor';
 
 import type { AuthenticatorError } from '../../domain/ports/authenticator.port';
 import type { AuthorizationError } from '../authorization-service';
@@ -12,6 +12,6 @@ export class GetOwnProfile {
   constructor(private readonly deps: ProfileDependencies) {}
 
   execute(): AppResultAsync<ProfileView, AuthorizationError | AuthenticatorError> {
-    return loadAuthorizedOwnProfile(this.deps).map(({ profile }) => profile);
+    return loadAuthorizedOwnActor(this.deps).andThen((actor) => this.deps.account.read(actor.id));
   }
 }

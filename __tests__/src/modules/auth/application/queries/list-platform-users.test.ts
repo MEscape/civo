@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PlatformAccessDependencies } from '@modules/auth/application/auth-dependencies';
+import type {
+  PlatformAccessDependencies,
+  PlatformUserListDependencies,
+} from '@modules/auth/application/auth-dependencies';
 import { RemoveUserAccess } from '@modules/auth/application/commands/remove-user-access';
 import { SetUserAccess } from '@modules/auth/application/commands/set-user-access';
 import type { ListPlatformUsersOptions } from '@modules/auth/application/contracts/user-views';
@@ -133,12 +136,13 @@ function world(options: { readonly actorRoles?: readonly Role[] } = {}) {
   };
 
   const dependencies = {
+    bootstrapAdminEmails: new Set<string>(),
     authorization,
     members,
     directory,
     tenants: { exists: (tenant: TenantId) => okAsync(tenant === SITE_A || tenant === SITE_B) },
     audit: { record: (event: (typeof audit)[number]) => audit.push(event) },
-  } as unknown as PlatformAccessDependencies;
+  } as unknown as PlatformAccessDependencies & PlatformUserListDependencies;
 
   return { dependencies, memberships, audit };
 }
@@ -218,11 +222,13 @@ describe('changing a person’s access to a website from outside it', () => {
       userId: BEN,
       tenantId: SITE_A,
       roles: ['editor', 'contributor'],
+      expectedRoles: [],
     });
     await new SetUserAccess(dependencies).execute({
       userId: BEN,
       tenantId: SITE_B,
       roles: ['viewer'],
+      expectedRoles: [],
     });
 
     expect(memberships.get(`${BEN}|${SITE_A}`)).toEqual(['editor', 'contributor']);
@@ -240,6 +246,7 @@ describe('changing a person’s access to a website from outside it', () => {
       userId: ANNA,
       tenantId: SITE_A,
       roles: ['viewer'],
+      expectedRoles: ['admin'],
     });
     expect(result._unsafeUnwrapErr().kind).toBe('conflict');
     expect(memberships.get(`${ANNA}|${SITE_A}`)).toEqual(['admin']);
@@ -248,7 +255,7 @@ describe('changing a person’s access to a website from outside it', () => {
   it('refuses a website that does not exist and an unknown person', async () => {
     const { dependencies } = world();
     const set = (input: { userId: string; tenantId: string }) =>
-      new SetUserAccess(dependencies).execute({ ...input, roles: ['viewer'] });
+      new SetUserAccess(dependencies).execute({ ...input, roles: ['viewer'], expectedRoles: [] });
 
     expect((await set({ userId: BEN, tenantId: 'nowhere' }))._unsafeUnwrapErr().kind).toBe(
       'validation',
@@ -265,6 +272,7 @@ describe('changing a person’s access to a website from outside it', () => {
       userId: ADMIN,
       tenantId: SITE_A,
       roles: ['editor'],
+      expectedRoles: [],
     });
     expect(join.isOk()).toBe(true);
     expect(memberships.get(`${ADMIN}|${SITE_A}`)).toEqual(['editor']);
@@ -272,6 +280,7 @@ describe('changing a person’s access to a website from outside it', () => {
     const leave = await new RemoveUserAccess(dependencies).execute({
       userId: ADMIN,
       tenantId: SITE_A,
+      expectedRoles: ['editor'],
     });
     expect(leave.isOk()).toBe(true);
     expect(memberships.has(`${ADMIN}|${SITE_A}`)).toBe(false);
@@ -284,10 +293,12 @@ describe('changing a person’s access to a website from outside it', () => {
       userId: ANNA,
       tenantId: SITE_A,
       roles: ['viewer'],
+      expectedRoles: ['admin'],
     });
     const remove = await new RemoveUserAccess(dependencies).execute({
       userId: ANNA,
       tenantId: SITE_A,
+      expectedRoles: ['admin'],
     });
 
     expect(demote._unsafeUnwrapErr().kind).toBe('conflict');
@@ -298,7 +309,11 @@ describe('changing a person’s access to a website from outside it', () => {
   it('removes access to one website and leaves the others', async () => {
     const { dependencies, memberships, audit } = world();
 
-    await new RemoveUserAccess(dependencies).execute({ userId: ANNA, tenantId: SITE_B });
+    await new RemoveUserAccess(dependencies).execute({
+      userId: ANNA,
+      tenantId: SITE_B,
+      expectedRoles: ['editor'],
+    });
 
     expect(memberships.has(`${ANNA}|${SITE_B}`)).toBe(false);
     expect(memberships.has(`${ANNA}|${SITE_A}`)).toBe(true);
@@ -312,6 +327,7 @@ describe('changing a person’s access to a website from outside it', () => {
       userId: BEN,
       tenantId: SITE_A,
       roles: ['viewer'],
+      expectedRoles: [],
     });
 
     expect(result.isErr()).toBe(true);

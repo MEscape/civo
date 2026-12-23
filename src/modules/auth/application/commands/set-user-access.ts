@@ -15,7 +15,8 @@ interface SetUserAccessInput {
   readonly tenantId: string;
   /** The complete set the person holds in the website afterwards; at least one. */
   readonly roles: readonly string[];
-  readonly expectedRoles?: readonly string[] | undefined;
+  /** The roles the actor saw; an empty list means no access. Required, so no write is a blind overwrite. */
+  readonly expectedRoles: readonly string[];
 }
 
 /**

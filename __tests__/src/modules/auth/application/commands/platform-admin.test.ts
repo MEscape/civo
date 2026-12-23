@@ -55,6 +55,7 @@ function world(actor: Actor) {
   const accounts = [ANNA, UNVERIFIED, ROOT_ADMIN];
   const events: Array<{ type: string; subjectId: unknown }> = [];
   const deps = {
+    bootstrapAdminEmails: new Set<string>(),
     authorization: authorizationFor(actor),
     members: {
       isPlatformAdmin: (id: string) => okAsync(admins.has(id)),
@@ -63,11 +64,8 @@ function world(actor: Actor) {
         admins.add(id);
         return okAsync('granted' as const);
       },
-      revokePlatformAdmin: (
-        id: string,
-        requestingActor: { actorId: string; authority: 'bootstrap' | 'membership' },
-      ) => {
-        if (requestingActor.authority === 'membership' && !admins.has(requestingActor.actorId)) {
+      revokePlatformAdmin: (id: string, { actor: requester }: { readonly actor: Actor }) => {
+        if (requester.platformAuthority !== 'bootstrap' && !admins.has(requester.id)) {
           return okAsync('unauthorized' as const);
         }
         if (!admins.has(id)) {

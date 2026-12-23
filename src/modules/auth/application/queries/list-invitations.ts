@@ -23,7 +23,7 @@ export class ListInvitations {
 
   execute(
     page: PageRequest,
-    scope?: InvitationListScope,
+    scope: InvitationListScope,
   ): AppResultAsync<
     InvitationListing,
     AuthorizationError | InfrastructureAppError | ValidationAppError

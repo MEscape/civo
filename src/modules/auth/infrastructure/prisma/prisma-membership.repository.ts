@@ -31,6 +31,7 @@ import type {
   MemberCounts,
   MemberRoster,
   MembershipRepository,
+  MembershipAuthorityOptions,
   MembershipWriteOptions,
   MembershipWriteOutcome,
   PlatformGrantOutcome,
@@ -48,7 +49,6 @@ const failures = createPersistenceFailures({
 
 /** More tenants than this for one person is a data error, not a case to serve. */
 const MAX_TENANTS_PER_ACTOR = 50;
-const KNOWN_TENANT_ROLES: readonly TenantRole[] = [...ROLES];
 
 export class PrismaMembershipRepository implements MembershipRepository {
   isPlatformAdmin(actorId: ActorId): AppResultAsync<boolean, InfrastructureAppError> {
@@ -84,7 +84,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
 
   grantPlatformAdmin(
     actorId: ActorId,
-    options?: MembershipWriteOptions,
+    options: MembershipAuthorityOptions,
   ): AppResultAsync<PlatformGrantOutcome, InfrastructureAppError> {
     return fromThrowableAsync(
       () => grantPlatformMembership(actorId, options),
@@ -94,10 +94,10 @@ export class PrismaMembershipRepository implements MembershipRepository {
 
   revokePlatformAdmin(
     subjectId: ActorId,
-    actor: Parameters<MembershipRepository['revokePlatformAdmin']>[1],
+    options: MembershipAuthorityOptions,
   ): AppResultAsync<PlatformRevokeOutcome, InfrastructureAppError> {
     return fromThrowableAsync(
-      () => revokePlatformMembership(subjectId, actor),
+      () => revokePlatformMembership(subjectId, options),
       failures.infraOnly('revokePlatformAdmin'),
     );
   }
@@ -108,7 +108,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
       async () =>
         db.orm.public.Membership.where({ actorId })
           .where((m) => m.tenantId.neq(PLATFORM_TENANT_ID))
-          .where((m) => m.role.in([...KNOWN_TENANT_ROLES]))
+          .where((m) => m.role.in([...ROLES]))
           .select('tenantId')
           .orderBy([(m) => m.createdAt.asc(), (m) => m.id.asc()])
           .first(),
@@ -144,13 +144,13 @@ export class PrismaMembershipRepository implements MembershipRepository {
       const distinctMembers = db.raw
         .sql`SELECT count(DISTINCT "actorId")::int AS members FROM "Membership"
              WHERE "tenantId" = ${tenantId}
-               AND "role"::text = ANY(string_to_array(${KNOWN_TENANT_ROLES.join(',')}, ','))`
+               AND "role"::text = ANY(string_to_array(${ROLES.join(',')}, ','))`
         .returnsRow({ members: { codecId: 'pg/int4@1', nullable: false } })
         .build();
       const [people, roles] = await Promise.all([
         db.runtime().query(distinctMembers).firstOrThrow(),
         db.orm.public.Membership.where({ tenantId })
-          .where((m) => m.role.in([...KNOWN_TENANT_ROLES]))
+          .where((m) => m.role.in([...ROLES]))
           .groupBy('role')
           .aggregate((aggregate) => ({ count: aggregate.count() })),
       ]);
@@ -185,7 +185,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
         ...(filter.role === null ? {} : { role: filter.role }),
       })
         .where((m) => m.tenantId.neq(PLATFORM_TENANT_ID))
-        .where((m) => m.role.in(filter.role === null ? [...KNOWN_TENANT_ROLES] : [filter.role]));
+        .where((m) => m.role.in(filter.role === null ? [...ROLES] : [filter.role]));
       const scoped =
         tenantIds === undefined ? members : members.where((m) => m.tenantId.in([...tenantIds]));
       return scoped
@@ -234,7 +234,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
     return fromThrowableAsync(async () => {
       const memberships = db.orm.public.Membership.where((m) => m.actorId.in([...actorIds]))
         .where((m) => m.tenantId.neq(PLATFORM_TENANT_ID))
-        .where((m) => m.role.in([...KNOWN_TENANT_ROLES]));
+        .where((m) => m.role.in([...ROLES]));
       const scoped =
         tenantIds === undefined
           ? memberships
@@ -264,7 +264,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
           async () =>
             db.orm.public.Membership.where({ tenantId })
               .where((m) => m.actorId.in([...ids]))
-              .where((m) => m.role.in([...KNOWN_TENANT_ROLES]))
+              .where((m) => m.role.in([...ROLES]))
               .select('actorId', 'role')
               .orderBy([(m) => m.actorId.asc(), (m) => m.role.asc()])
               .limit(ids.length * MAX_MEMBERSHIP_ROWS)
@@ -289,7 +289,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
   removeMemberKeepingAdministrator(
     actorId: ActorId,
     tenantId: TenantId,
-    options?: MembershipWriteOptions,
+    options: MembershipWriteOptions,
   ): AppResultAsync<MembershipWriteOutcome, InfrastructureAppError> {
     return this.replaceRolesKeepingAdministrator(actorId, tenantId, { ...options, roles: [] });
   }
@@ -305,7 +305,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
     return fromThrowableAsync(async () => {
       const base = db.orm.public.Membership.where((m) => m.actorId.in([...actorIds]))
         .where((m) => m.tenantId.neq(PLATFORM_TENANT_ID))
-        .where((m) => m.role.in([...KNOWN_TENANT_ROLES]));
+        .where((m) => m.role.in([...ROLES]));
       const scoped = tenantIds === null ? base : base.where((m) => m.tenantId.in([...tenantIds]));
       return scoped
         .groupBy('actorId')

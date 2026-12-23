@@ -1,15 +1,11 @@
-import type {
-  ConflictAppError,
-  InfrastructureAppError,
-  RateLimitedAppError,
-  ValidationAppError,
-} from '@lib/errors';
+import type { ConflictAppError, InfrastructureAppError, ValidationAppError } from '@lib/errors';
 import { errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
-import { fromRateLimitFailure, membershipExists } from '../../domain/errors/auth-errors';
+import { membershipExists } from '../../domain/errors/auth-errors';
 import { PLATFORM_TENANT_ID } from '../../domain/models/tenant';
 import { AUTH_RATE_LIMITS } from '../rate-limits';
+import { enforceSubjectLimit } from '../services/enforce-rate-limit';
 import { findAccount } from '../services/find-account';
 import { isPlatformAdministrator } from '../services/is-platform-administrator';
 import { issueInvitation } from '../services/issue-invitation';
@@ -17,10 +13,11 @@ import { loadAuthorizedInvitationTarget } from '../services/load-authorized-invi
 
 import type { InviteUserDependencies } from '../auth-dependencies';
 import type { InviteUserInput } from '../contracts/auth-inputs';
+import type { RateLimitError } from '../services/enforce-rate-limit';
 import type { InvitationTarget } from '../services/load-authorized-invitation-target';
 import type { ScopeError } from '../services/load-authorized-user-management';
 
-type InviteUserError = ScopeError | ConflictAppError | RateLimitedAppError;
+type InviteUserError = ScopeError | ConflictAppError | RateLimitError;
 
 /**
  * A request for one explicit access scope, for both new and existing accounts.
@@ -43,14 +40,11 @@ export class InviteUser {
   private spendInvitationBudget({
     actor,
     tenantId,
-  }: InvitationTarget): AppResultAsync<undefined, RateLimitedAppError | InfrastructureAppError> {
-    return this.deps.rateLimiter
-      .enforce({
-        policy: AUTH_RATE_LIMITS.inviteUser,
-        subject: { kind: 'actor', tenantId, actorId: actor.id },
-      })
-      .mapErr(fromRateLimitFailure)
-      .map(() => undefined);
+  }: InvitationTarget): AppResultAsync<void, RateLimitError> {
+    return enforceSubjectLimit(this.deps, {
+      policy: AUTH_RATE_LIMITS.inviteUser,
+      subject: { kind: 'actor', tenantId, actorId: actor.id },
+    });
   }
 
   private rejectExistingAccess({

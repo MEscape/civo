@@ -17,7 +17,7 @@ import type { ListUsersOptions, UserListing, UserView } from '../contracts/user-
 import type { ScopeError } from '../services/load-authorized-user-management';
 
 /**
- * The members of the actor's own tenant, filtered by role and by text,
+ * The members of the named website, filtered by role and by text,
  * sorted and paginated. The roster of members comes from the membership
  * records (the tenant boundary), the names from the directory, so a user of
  * another tenant is never listed whatever the filter says. A member who also

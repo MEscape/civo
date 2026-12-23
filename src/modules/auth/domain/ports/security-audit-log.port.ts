@@ -49,8 +49,8 @@ export type SecurityEvent =
       readonly subjectId: ActorId;
       /** The complete role set held afterwards. */
       readonly roles: readonly TenantRole[];
-      /** The set held before, only when the write compared it under its lock. */
-      readonly previousRoles?: readonly TenantRole[] | undefined;
+      /** The set held before, as the write compared it under its lock. */
+      readonly previousRoles: readonly TenantRole[];
     }
   | {
       readonly type: 'platform_admin.granted';
@@ -67,8 +67,8 @@ export type SecurityEvent =
       readonly actorId: ActorId;
       readonly tenantId: TenantId;
       readonly subjectId: ActorId;
-      /** The roles taken away, only when the write compared them under its lock. */
-      readonly removedRoles?: readonly TenantRole[] | undefined;
+      /** The roles taken away, as the write compared them under its lock. */
+      readonly removedRoles: readonly TenantRole[];
     }
   | {
       readonly type: 'invitation.created';

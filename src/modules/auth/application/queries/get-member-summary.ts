@@ -10,14 +10,13 @@ import type { ScopeError } from '../services/load-authorized-user-management';
 
 /**
  * The size of a website's membership at a glance: how many people, how many in
- * each role, and how many invitations are still open. Authorizes the explicit
- * website target (or the actor's valid website scope) before reading counts,
- * never counting reserved platform/unassigned scopes.
+ * each role, and how many invitations are still open. Authorizes the named
+ * website before reading counts, never counting reserved platform/unassigned scopes.
  */
 export class GetMemberSummary {
   constructor(private readonly deps: MemberSummaryDependencies) {}
 
-  execute(rawTenantId?: string): AppResultAsync<MemberSummaryView, ScopeError> {
+  execute(rawTenantId: string): AppResultAsync<MemberSummaryView, ScopeError> {
     const { members, invitations, clock } = this.deps;
 
     return loadAuthorizedWebsite(this.deps, {

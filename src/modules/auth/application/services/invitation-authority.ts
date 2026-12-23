@@ -66,14 +66,14 @@ export function resolveInvitationAuthority(
   if (invitation.invitedBy === BOOTSTRAP_INVITER_ID) {
     const isCurrentBootstrap =
       invitation.role === PLATFORM_ADMIN_ROLE &&
-      deps.bootstrapAdminEmails?.has(normalizeEmail(invitation.email)) === true;
+      deps.bootstrapAdminEmails.has(normalizeEmail(invitation.email));
     return okAsync(isCurrentBootstrap ? BOOTSTRAP : DENIED);
   }
 
   const checkStored = () =>
     hasStoredAuthority(deps, invitation).map((isAllowed) => (isAllowed ? GRANTED : DENIED));
 
-  if ((deps.bootstrapAdminEmails?.size ?? 0) === 0) {
+  if (deps.bootstrapAdminEmails.size === 0) {
     return checkStored();
   }
 

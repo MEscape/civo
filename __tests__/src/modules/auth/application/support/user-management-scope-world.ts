@@ -40,15 +40,10 @@ function rolesMatch(current: readonly TenantRole[], expected: readonly TenantRol
   return current.length === expected.length && current.every((role) => expected.includes(role));
 }
 
-function canWrite(
-  actor: Actor | undefined,
-  tenantId: TenantId,
-  rows: ReadonlyMap<ActorId, readonly TenantRole[]>,
-) {
+function canWrite(actor: Actor, rows: ReadonlyMap<ActorId, readonly TenantRole[]>) {
   return (
-    actor === undefined ||
     actorHasPermission(actor, 'platform.admin.manage') ||
-    actorHasPermission({ ...actor, tenantId, roles: rows.get(actor.id) ?? [] }, 'user.manage')
+    actorHasPermission({ roles: rows.get(actor.id) ?? [] }, 'user.manage')
   );
 }
 
@@ -108,10 +103,10 @@ export function userManagementScopeWorld(
       return okAsync<MembershipWriteOutcome>('tenant_not_found');
     }
     const current = rows.get(id) ?? [];
-    if (write?.expectedRoles !== undefined && !rolesMatch(current, write.expectedRoles)) {
+    if (write.expectedRoles !== undefined && !rolesMatch(current, write.expectedRoles)) {
       return okAsync<MembershipWriteOutcome>('baseline_mismatch');
     }
-    if (!canWrite(write?.actor, tenantId, rows)) {
+    if (!canWrite(write.actor, rows)) {
       return okAsync<MembershipWriteOutcome>('unauthorized');
     }
     if (

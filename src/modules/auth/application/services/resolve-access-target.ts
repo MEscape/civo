@@ -4,8 +4,8 @@ import type {
   NotFoundAppError,
   ValidationAppError,
 } from '@lib/errors';
-import { ResultAsync, errAsync, okAsync } from '@lib/result';
-import type { AppResultAsync } from '@lib/result';
+import { ResultAsync, errAsync, ok, okAsync } from '@lib/result';
+import type { AppResult, AppResultAsync } from '@lib/result';
 import { unique } from '@lib/utils';
 
 import {
@@ -16,13 +16,14 @@ import {
   userNotFound,
 } from '../../domain/errors/auth-errors';
 import { parseActorId } from '../../domain/models/ids';
+import { createRoleSet } from '../../domain/models/role-set';
 
 import { findAccount } from './find-account';
 import { hasPlatformAuthority, resolveTenantReach } from './load-authorized-user-management';
-import { membershipWriteOptions } from './membership-write-options';
 
 import type { Actor } from '../../domain/models/actor';
 import type { ActorId, TenantId } from '../../domain/models/ids';
+import type { TenantRole } from '../../domain/models/role';
 import type {
   MembershipWriteOptions,
   MembershipWriteOutcome,
@@ -42,7 +43,7 @@ export type AccessTargetError =
 /** A validated access change, ready for the membership store. `options` carries the locked-write checks. */
 interface AccessChange {
   readonly subject: ActorId;
-  readonly options: MembershipWriteOptions;
+  readonly options: MembershipWriteOptions & { readonly expectedRoles: readonly TenantRole[] };
 }
 
 /** Exhaustive mapping from atomic membership write refusal outcomes to domain errors. */
@@ -125,6 +126,13 @@ function resolveAccessTarget(
     });
 }
 
+/** An empty baseline means absent membership; any other uses the same role validation as new roles. */
+function parseExpectedRoles(
+  raw: readonly string[],
+): AppResult<readonly TenantRole[], ValidationAppError> {
+  return raw.length === 0 ? ok([]) : createRoleSet(raw);
+}
+
 /**
  * Everything an access change checks before it writes, in the website the caller was already
  * authorized in: the expected-roles baseline, the target, and that nobody but the platform's
@@ -135,20 +143,23 @@ export function resolveAccessChange(
   scope: AuthorizedScope,
   input: {
     readonly userId: string;
-    readonly expectedRoles?: readonly string[] | undefined;
-    readonly requireVerified?: boolean | undefined;
+    readonly expectedRoles: readonly string[];
+    readonly requireVerified: boolean;
   },
 ): AppResultAsync<AccessChange, AccessTargetError> {
-  return membershipWriteOptions(scope.actor, input.expectedRoles).asyncAndThen((writeOptions) =>
+  return parseExpectedRoles(input.expectedRoles).asyncAndThen((expectedRoles) =>
     resolveAccessTarget(deps, {
       scope,
       rawUserId: input.userId,
-      requireVerified: input.requireVerified ?? false,
+      requireVerified: input.requireVerified,
     }).andThen(({ subject, email }): AppResultAsync<AccessChange, AccessTargetError> => {
       if (scope.actor.id === subject && !hasPlatformAuthority(scope.actor)) {
         return errAsync(lastAdmin());
       }
-      return okAsync({ subject, options: { ...writeOptions, subjectEmail: email } });
+      return okAsync({
+        subject,
+        options: { actor: scope.actor, expectedRoles, subjectEmail: email },
+      });
     }),
   );
 }

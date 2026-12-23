@@ -52,7 +52,9 @@ describe('auth composition with AUTH_ENABLED=false', () => {
       const commands = getAuthCommands();
       expect((await commands.signOut.execute())._unsafeUnwrapErr().kind).toBe('unauthorized');
       expect(
-        (await getAuthQueries().resolveMemberNames.execute(['user-1']))._unsafeUnwrapErr().kind,
+        (
+          await getAuthQueries().resolveMemberNames.execute(['user-1'], { kind: 'platform' })
+        )._unsafeUnwrapErr().kind,
       ).toBe('unauthorized');
     },
     IMPORT_TIMEOUT_MS,

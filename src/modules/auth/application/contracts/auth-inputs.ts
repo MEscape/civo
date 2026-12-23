@@ -9,7 +9,7 @@ export type {
 
 /** The target determines permission and offered role; website offers never grant platform access. */
 type InviteScope =
-  | { readonly kind: 'website'; readonly role: string; readonly tenantId?: string | undefined }
+  | { readonly kind: 'website'; readonly role: string; readonly tenantId: string }
   | { readonly kind: 'platform' };
 
 export interface InviteUserInput {

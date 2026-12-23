@@ -11,6 +11,8 @@ import { PrismaMembershipRepository } from '@modules/auth/infrastructure/prisma/
 
 import { db, disconnectDb } from '@lib/db';
 
+import { BY_OPERATOR, platformAdministrator } from '../support/operator';
+
 describe('membership integrity and bounded relation reads (real Postgres)', () => {
   const members = new PrismaMembershipRepository();
   const actors: ActorId[] = [];
@@ -52,23 +54,32 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     const backup = actor('backup-admin');
     const site = await tenant();
     (
-      await members.replaceRolesKeepingAdministrator(person, site, { roles: ['admin'] })
+      await members.replaceRolesKeepingAdministrator(person, site, {
+        ...BY_OPERATOR,
+        roles: ['admin'],
+      })
     )._unsafeUnwrap();
     const demoted = await members.replaceRolesKeepingAdministrator(person, site, {
+      ...BY_OPERATOR,
       expectedRoles: ['admin'],
       roles: ['viewer'],
     });
     expect(demoted._unsafeUnwrap()).toBe('last_admin');
     const refused = await members.removeMemberKeepingAdministrator(person, site, {
+      ...BY_OPERATOR,
       expectedRoles: ['admin'],
     });
     expect(refused._unsafeUnwrap()).toBe('last_admin');
     (
-      await members.replaceRolesKeepingAdministrator(backup, site, { roles: ['admin'] })
+      await members.replaceRolesKeepingAdministrator(backup, site, {
+        ...BY_OPERATOR,
+        roles: ['admin'],
+      })
     )._unsafeUnwrap();
     expect(
       (
         await members.replaceRolesKeepingAdministrator(person, site, {
+          ...BY_OPERATOR,
           expectedRoles: ['admin'],
           roles: ['viewer'],
         })
@@ -76,12 +87,18 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     ).toBe('updated');
     expect(
       (
-        await members.removeMemberKeepingAdministrator(person, site, { expectedRoles: ['admin'] })
+        await members.removeMemberKeepingAdministrator(person, site, {
+          ...BY_OPERATOR,
+          expectedRoles: ['admin'],
+        })
       )._unsafeUnwrap(),
     ).toBe('baseline_mismatch');
     expect(
       (
-        await members.removeMemberKeepingAdministrator(person, site, { expectedRoles: ['viewer'] })
+        await members.removeMemberKeepingAdministrator(person, site, {
+          ...BY_OPERATOR,
+          expectedRoles: ['viewer'],
+        })
       )._unsafeUnwrap(),
     ).toBe('updated');
   });
@@ -97,10 +114,14 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
       }),
     ).rejects.toThrow(/Membership_role_check/);
     (
-      await members.replaceRolesKeepingAdministrator(person, site, { roles: ['viewer'] })
+      await members.replaceRolesKeepingAdministrator(person, site, {
+        ...BY_OPERATOR,
+        roles: ['viewer'],
+      })
     )._unsafeUnwrap();
 
     const changed = await members.replaceRolesKeepingAdministrator(person, site, {
+      ...BY_OPERATOR,
       expectedRoles: ['viewer'],
       roles: ['editor'],
     });
@@ -118,6 +139,7 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     const person = actor('additive');
     const site = await tenant();
     const result = await members.replaceRolesKeepingAdministrator(person, site, {
+      ...BY_OPERATOR,
       roles: ['admin', 'employee', 'viewer', 'employee'],
     });
     expect(result._unsafeUnwrap()).toBe('updated');
@@ -134,14 +156,23 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     const third = actor('c');
     for (let index = 0; index < 6; index += 1) {
       (
-        await members.replaceRolesKeepingAdministrator(first, await tenant(), { roles: ['viewer'] })
+        await members.replaceRolesKeepingAdministrator(first, await tenant(), {
+          ...BY_OPERATOR,
+          roles: ['viewer'],
+        })
       )._unsafeUnwrap();
     }
     (
-      await members.replaceRolesKeepingAdministrator(second, await tenant(), { roles: ['viewer'] })
+      await members.replaceRolesKeepingAdministrator(second, await tenant(), {
+        ...BY_OPERATOR,
+        roles: ['viewer'],
+      })
     )._unsafeUnwrap();
     (
-      await members.replaceRolesKeepingAdministrator(third, await tenant(), { roles: ['viewer'] })
+      await members.replaceRolesKeepingAdministrator(third, await tenant(), {
+        ...BY_OPERATOR,
+        roles: ['viewer'],
+      })
     )._unsafeUnwrap();
     const found = (
       await members.findMemberIds({ tenantId: null, role: 'viewer' }, 2)
@@ -155,10 +186,16 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     const excluded = actor('excluded');
     const site = await tenant();
     (
-      await members.replaceRolesKeepingAdministrator(person, site, { roles: ['admin', 'viewer'] })
+      await members.replaceRolesKeepingAdministrator(person, site, {
+        ...BY_OPERATOR,
+        roles: ['admin', 'viewer'],
+      })
     )._unsafeUnwrap();
     (
-      await members.replaceRolesKeepingAdministrator(excluded, site, { roles: ['editor'] })
+      await members.replaceRolesKeepingAdministrator(excluded, site, {
+        ...BY_OPERATOR,
+        roles: ['editor'],
+      })
     )._unsafeUnwrap();
     const roster = (await members.listMembers(site, { role: 'viewer' }))._unsafeUnwrap();
     expect([...roster.members.keys()]).toEqual([person]);
@@ -174,6 +211,7 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
       sites.push(site);
       (
         await members.replaceRolesKeepingAdministrator(person, site, {
+          ...BY_OPERATOR,
           roles: ['admin', 'viewer', 'employee'],
         })
       )._unsafeUnwrap();
@@ -186,11 +224,11 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
   it('lets only one of two platform administrators revoke the other concurrently', async () => {
     const first = actor('platform-a');
     const second = actor('platform-b');
-    (await members.grantPlatformAdmin(first))._unsafeUnwrap();
-    (await members.grantPlatformAdmin(second))._unsafeUnwrap();
+    (await members.grantPlatformAdmin(first, BY_OPERATOR))._unsafeUnwrap();
+    (await members.grantPlatformAdmin(second, BY_OPERATOR))._unsafeUnwrap();
     const results = await Promise.all([
-      members.revokePlatformAdmin(second, { actorId: first, authority: 'membership' }),
-      members.revokePlatformAdmin(first, { actorId: second, authority: 'membership' }),
+      members.revokePlatformAdmin(second, { actor: platformAdministrator(first) }),
+      members.revokePlatformAdmin(first, { actor: platformAdministrator(second) }),
     ]);
     expect(results.map((result) => result._unsafeUnwrap()).sort()).toEqual([
       'revoked',
@@ -206,10 +244,12 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
   it('allows configured bootstrap authority to remove a membership independently of stored roles', async () => {
     const bootstrap = actor('configured-bootstrap');
     const target = actor('platform-target');
-    (await members.grantPlatformAdmin(target))._unsafeUnwrap();
+    (await members.grantPlatformAdmin(target, BY_OPERATOR))._unsafeUnwrap();
     expect(
       (
-        await members.revokePlatformAdmin(target, { actorId: bootstrap, authority: 'bootstrap' })
+        await members.revokePlatformAdmin(target, {
+          actor: platformAdministrator(bootstrap, 'bootstrap'),
+        })
       )._unsafeUnwrap(),
     ).toBe('revoked');
     expect((await members.isPlatformAdmin(target))._unsafeUnwrap()).toBe(false);
@@ -222,16 +262,28 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     const second = await tenant();
     const hidden = await tenant();
     (
-      await members.replaceRolesKeepingAdministrator(allowed, first, { roles: ['editor'] })
+      await members.replaceRolesKeepingAdministrator(allowed, first, {
+        ...BY_OPERATOR,
+        roles: ['editor'],
+      })
     )._unsafeUnwrap();
     (
-      await members.replaceRolesKeepingAdministrator(allowed, second, { roles: ['viewer'] })
+      await members.replaceRolesKeepingAdministrator(allowed, second, {
+        ...BY_OPERATOR,
+        roles: ['viewer'],
+      })
     )._unsafeUnwrap();
     (
-      await members.replaceRolesKeepingAdministrator(allowed, hidden, { roles: ['admin'] })
+      await members.replaceRolesKeepingAdministrator(allowed, hidden, {
+        ...BY_OPERATOR,
+        roles: ['admin'],
+      })
     )._unsafeUnwrap();
     (
-      await members.replaceRolesKeepingAdministrator(unrelated, hidden, { roles: ['editor'] })
+      await members.replaceRolesKeepingAdministrator(unrelated, hidden, {
+        ...BY_OPERATOR,
+        roles: ['editor'],
+      })
     )._unsafeUnwrap();
     const found = (
       await members.findMemberIds({ tenantId: null, tenantIds: [first, second], role: null }, 1)
@@ -257,10 +309,16 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     const person = actor('cas-person');
     const site = await tenant();
     (
-      await members.replaceRolesKeepingAdministrator(manager, site, { roles: ['admin'] })
+      await members.replaceRolesKeepingAdministrator(manager, site, {
+        ...BY_OPERATOR,
+        roles: ['admin'],
+      })
     )._unsafeUnwrap();
     (
-      await members.replaceRolesKeepingAdministrator(person, site, { roles: ['viewer'] })
+      await members.replaceRolesKeepingAdministrator(person, site, {
+        ...BY_OPERATOR,
+        roles: ['viewer'],
+      })
     )._unsafeUnwrap();
     const acting: Actor = { id: manager, tenantId: site, roles: ['admin'] };
     const results = await Promise.all([
@@ -288,18 +346,27 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     const person = actor('managed-person');
     const site = await tenant();
     (
-      await members.replaceRolesKeepingAdministrator(manager, site, { roles: ['admin'] })
+      await members.replaceRolesKeepingAdministrator(manager, site, {
+        ...BY_OPERATOR,
+        roles: ['admin'],
+      })
     )._unsafeUnwrap();
     (
-      await members.replaceRolesKeepingAdministrator(backup, site, { roles: ['admin'] })
+      await members.replaceRolesKeepingAdministrator(backup, site, {
+        ...BY_OPERATOR,
+        roles: ['admin'],
+      })
     )._unsafeUnwrap();
     (
-      await members.replaceRolesKeepingAdministrator(person, site, { roles: ['viewer'] })
+      await members.replaceRolesKeepingAdministrator(person, site, {
+        ...BY_OPERATOR,
+        roles: ['viewer'],
+      })
     )._unsafeUnwrap();
     const staleActor: Actor = { id: manager, tenantId: site, roles: ['admin'] };
-    expect((await members.removeMemberKeepingAdministrator(manager, site))._unsafeUnwrap()).toBe(
-      'updated',
-    );
+    expect(
+      (await members.removeMemberKeepingAdministrator(manager, site, BY_OPERATOR))._unsafeUnwrap(),
+    ).toBe('updated');
     const changed = await members.replaceRolesKeepingAdministrator(person, site, {
       roles: ['editor'],
       actor: staleActor,
@@ -314,7 +381,7 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     const bootstrap = actor('bootstrap');
     const person = actor('new-admin-target');
     const site = await tenant();
-    (await members.grantPlatformAdmin(administrator))._unsafeUnwrap();
+    (await members.grantPlatformAdmin(administrator, BY_OPERATOR))._unsafeUnwrap();
     const staleActor: Actor = {
       id: administrator,
       tenantId: PLATFORM_TENANT_ID,
@@ -324,8 +391,7 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     expect(
       (
         await members.revokePlatformAdmin(administrator, {
-          actorId: bootstrap,
-          authority: 'bootstrap',
+          actor: platformAdministrator(bootstrap, 'bootstrap'),
         })
       )._unsafeUnwrap(),
     ).toBe('revoked');
@@ -353,7 +419,10 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     const person = actor('pending-recipient');
     const site = await tenant();
     (
-      await members.replaceRolesKeepingAdministrator(inviter, site, { roles: ['admin'] })
+      await members.replaceRolesKeepingAdministrator(inviter, site, {
+        ...BY_OPERATOR,
+        roles: ['admin'],
+      })
     )._unsafeUnwrap();
     const now = new Date('2030-01-01T12:00:00Z');
     const email = `${person}@example.org`;
@@ -377,7 +446,10 @@ describe('membership integrity and bounded relation reads (real Postgres)', () =
     }
     const { invitation } = outcome;
     (
-      await members.replaceRolesKeepingAdministrator(person, site, { roles: ['editor'] })
+      await members.replaceRolesKeepingAdministrator(person, site, {
+        ...BY_OPERATOR,
+        roles: ['editor'],
+      })
     )._unsafeUnwrap();
     const replaced = await members.replaceRolesKeepingAdministrator(person, site, {
       roles,

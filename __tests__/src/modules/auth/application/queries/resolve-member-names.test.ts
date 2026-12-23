@@ -27,6 +27,7 @@ function world(role: Role = 'viewer', platformAuthority?: 'membership') {
   };
 
   const deps = {
+    bootstrapAdminEmails: new Set<string>(),
     authorization: {
       requireActor: () => okAsync(actor),
       requireInTenant: (permission: Parameters<typeof decide>[1]) =>
@@ -39,6 +40,7 @@ function world(role: Role = 'viewer', platformAuthority?: 'membership') {
       },
     },
     members: {
+      findRoles: () => okAsync([role]),
       listMembers: () =>
         okAsync({
           members: new Map<typeof ANNA, Role[]>([
@@ -91,7 +93,7 @@ function world(role: Role = 'viewer', platformAuthority?: 'membership') {
 const run = (
   w: ReturnType<typeof world>,
   ids: readonly string[],
-  scope?: Parameters<ResolveMemberNames['execute']>[1],
+  scope: Parameters<ResolveMemberNames['execute']>[1] = { kind: 'website', websiteId: TENANT },
 ) => new ResolveMemberNames(w.deps as never).execute(ids, scope);
 
 describe('resolving the names of members', () => {

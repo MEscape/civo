@@ -7,14 +7,14 @@ import type { AppResultAsync } from '@lib/result';
 import { isDefined } from '@lib/utils';
 
 import { AUTH_ERROR_CODES } from '../../domain/errors/auth-errors';
-import { PLATFORM_ADMIN_ROLE, ROLES } from '../../domain/models/role';
+import { INVITATION_ROLES } from '../../domain/models/invitation';
 import { acceptInvitation } from '../transactions/accept-invitation';
 import { insertPendingInvitation } from '../transactions/create-pending-invitation';
 
 import { INVITATION_SELECT, toInvitation } from './invitation-record-mapper';
 
 import type { InvitationId, TenantId } from '../../domain/models/ids';
-import type { Invitation, InvitationRole } from '../../domain/models/invitation';
+import type { Invitation } from '../../domain/models/invitation';
 import type {
   InvitationAcceptance,
   InvitationCreationOutcome,
@@ -27,8 +27,6 @@ const failures = createPersistenceFailures({
   code: AUTH_ERROR_CODES.invitationFailed,
   subject: 'Invitation',
 });
-
-const KNOWN_INVITATION_ROLES: readonly InvitationRole[] = [...ROLES, PLATFORM_ADMIN_ROLE];
 
 /** @owner-scope builder Created with its tenant, found by a secret token hash, or tagged by the caller. */
 const invitations = () => db.orm.public.Invitation.select(...INVITATION_SELECT);
@@ -79,7 +77,7 @@ export class PrismaInvitationRepository implements InvitationRepository {
     return fromThrowableAsync(
       async () =>
         db.orm.public.Invitation.where({ tenantId })
-          .where((invitation) => invitation.role.in([...KNOWN_INVITATION_ROLES]))
+          .where((invitation) => invitation.role.in([...INVITATION_ROLES]))
           .where((invitation) => invitation.acceptedAt.isNull())
           .where((invitation) => invitation.expiresAt.gt(dateToInstant(now)))
           .aggregate((aggregate) => ({ total: aggregate.count() })),
@@ -104,7 +102,7 @@ export class PrismaInvitationRepository implements InvitationRepository {
           : records.where((invitation) => invitation.tenantId.in([...tenantIds]));
       const open = () =>
         scoped
-          .where((invitation) => invitation.role.in([...KNOWN_INVITATION_ROLES]))
+          .where((invitation) => invitation.role.in([...INVITATION_ROLES]))
           .where((invitation) => invitation.acceptedAt.isNull())
           .where((invitation) => invitation.expiresAt.gt(dateToInstant(now)));
 

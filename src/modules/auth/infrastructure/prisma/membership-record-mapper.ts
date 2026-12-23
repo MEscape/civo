@@ -3,7 +3,6 @@ import { unique } from '@lib/utils';
 import { toActorId, toTenantId } from '../../domain/models/ids';
 import { ROLES, isRole } from '../../domain/models/role';
 import { PLATFORM_TENANT_ID } from '../../domain/models/tenant';
-import { MAX_TENANT_MEMBERS } from '../../domain/ports/membership.repository';
 
 import type { ActorId, TenantId } from '../../domain/models/ids';
 import type { TenantRole } from '../../domain/models/role';
@@ -87,21 +86,15 @@ export function toMembershipsByActor(
  */
 export function toMemberRoster(
   records: readonly RosterRecord[],
-  isTruncated?: boolean,
+  isTruncated: boolean,
 ): MemberRoster {
   const members = new Map<ActorId, TenantRole[]>();
-  let hasMoreThanLimit = false;
   for (const record of records) {
     if (isRole(record.role)) {
-      const actorId = toActorId(record.actorId);
-      if (!members.has(actorId) && members.size >= MAX_TENANT_MEMBERS) {
-        hasMoreThanLimit = true;
-        continue;
-      }
-      pushTo(members, actorId, record.role);
+      pushTo(members, toActorId(record.actorId), record.role);
     }
   }
-  return { members, isTruncated: isTruncated ?? hasMoreThanLimit };
+  return { members, isTruncated };
 }
 
 /** The websites among the rows, once each, at most `limit`; more rows or websites than that are reported, not cut silently. */

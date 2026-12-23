@@ -4,14 +4,13 @@ import type { AppResultAsync } from '@lib/result';
 
 import {
   emailNotVerified,
-  fromRateLimitFailure,
   invalidToken,
   invitationAccountRequired,
   invitationFailed,
 } from '../../domain/errors/auth-errors';
 import { createSignUpDraft } from '../../domain/models/credentials';
 import { AUTH_RATE_LIMITS } from '../rate-limits';
-import { enforceClientLimit } from '../services/enforce-rate-limit';
+import { enforceClientLimit, enforceSubjectLimit } from '../services/enforce-rate-limit';
 import { findSignedInActor } from '../services/find-signed-in-actor';
 import { loadAcceptableInvitation } from '../services/load-acceptable-invitation';
 
@@ -118,13 +117,10 @@ export class AcceptInvitation {
       password: input.password ?? '',
     })
       .asyncAndThen((draft) =>
-        this.deps.rateLimiter
-          .enforce({
-            policy: AUTH_RATE_LIMITS.signUp,
-            subject: { kind: 'identifier', value: invitation.email },
-          })
-          .mapErr(fromRateLimitFailure)
-          .map(() => draft),
+        enforceSubjectLimit(this.deps, {
+          policy: AUTH_RATE_LIMITS.signUp,
+          subject: { kind: 'identifier', value: invitation.email },
+        }).map(() => draft),
       )
       .andThen((draft) => this.deps.authenticator.signUp(draft, input.token))
       .andThen(() => this.deps.directory.findByEmail(invitation.email))

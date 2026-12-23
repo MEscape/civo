@@ -21,7 +21,7 @@ export function listPlatformAdministratorIds(
   deps: Pick<UserAdministrationDependencies, 'members' | 'directory' | 'bootstrapAdminEmails'>,
 ): AppResultAsync<PlatformAdministrators, InfrastructureAppError> {
   const configuredEmails = unique(
-    [...(deps.bootstrapAdminEmails ?? [])].map(normalizeEmail).filter((email) => email !== ''),
+    [...deps.bootstrapAdminEmails].map(normalizeEmail).filter((email) => email !== ''),
   );
   const configuredUsers: AppResultAsync<readonly DirectoryUser[], InfrastructureAppError> =
     configuredEmails.length === 0 ? okAsync([]) : deps.directory.findByEmails(configuredEmails);

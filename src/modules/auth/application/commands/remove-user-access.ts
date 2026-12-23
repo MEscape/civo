@@ -11,7 +11,8 @@ import type { AccessTargetError } from '../services/resolve-access-target';
 interface RemoveUserAccessInput {
   readonly userId: string;
   readonly tenantId: string;
-  readonly expectedRoles?: readonly string[] | undefined;
+  /** The roles the actor saw; an empty list means no access. Required, so no write is a blind overwrite. */
+  readonly expectedRoles: readonly string[];
 }
 
 /** Takes a person's access to a website away; the website's last administrator cannot be removed. */
@@ -28,22 +29,23 @@ export class RemoveUserAccess {
     website: AuthorizedScope,
     input: RemoveUserAccessInput,
   ): AppResultAsync<undefined, AccessTargetError> {
-    return resolveAccessChange(this.deps, website, input).andThen(({ subject, options }) =>
-      this.deps.members
-        .removeMemberKeepingAdministrator(subject, website.tenantId, options)
-        .andThen((outcome): AppResultAsync<undefined, AccessTargetError> => {
-          if (outcome !== 'updated') {
-            return errAsync(toMembershipWriteError(outcome));
-          }
-          this.deps.audit.record({
-            type: 'membership.removed',
-            actorId: website.actor.id,
-            tenantId: website.tenantId,
-            subjectId: subject,
-            removedRoles: options.expectedRoles,
-          });
-          return okAsync(undefined);
-        }),
+    return resolveAccessChange(this.deps, website, { ...input, requireVerified: false }).andThen(
+      ({ subject, options }) =>
+        this.deps.members
+          .removeMemberKeepingAdministrator(subject, website.tenantId, options)
+          .andThen((outcome): AppResultAsync<undefined, AccessTargetError> => {
+            if (outcome !== 'updated') {
+              return errAsync(toMembershipWriteError(outcome));
+            }
+            this.deps.audit.record({
+              type: 'membership.removed',
+              actorId: website.actor.id,
+              tenantId: website.tenantId,
+              subjectId: subject,
+              removedRoles: options.expectedRoles,
+            });
+            return okAsync(undefined);
+          }),
     );
   }
 }

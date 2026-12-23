@@ -38,16 +38,8 @@ function intersectReach(
 /** Authorizes which website membership scope(s) the caller may resolve member names within. */
 export function loadAuthorizedMemberNamesScope(
   deps: Pick<UserAdministrationDependencies, 'authorization' | 'members' | 'audit'>,
-  scope?: ResolveMemberNamesScope,
+  scope: ResolveMemberNamesScope,
 ): AppResultAsync<AuthorizedMemberNamesScope, ScopeError> {
-  if (scope === undefined) {
-    return deps.authorization.requireInTenant('website.read').map((actor) => ({
-      actor,
-      tenantIds: hasPlatformAuthority(actor) ? null : [actor.tenantId],
-      isTruncated: false,
-    }));
-  }
-
   if (scope.kind === 'website') {
     return loadAuthorizedWebsite(deps, {
       permission: 'website.read',

@@ -40,13 +40,14 @@ describe('setting website roles through shared access management', () => {
       tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
       roles: ['viewer', 'employee'],
+      expectedRoles: ['editor'],
     });
 
     expect(result.isOk()).toBe(true);
     expect(roles.get(toActorId('editor-1'))).toEqual(['viewer', 'employee']);
   });
 
-  it('audits the new role set and, when the editor supplied a baseline, the previous one', async () => {
+  it('audits the new role set and the previous one', async () => {
     const { deps, auditEvents } = world();
 
     await new SetUserAccess(deps).execute({
@@ -59,6 +60,7 @@ describe('setting website roles through shared access management', () => {
       tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
       roles: ['employee'],
+      expectedRoles: ['viewer'],
     });
 
     expect(auditEvents).toEqual([
@@ -76,7 +78,7 @@ describe('setting website roles through shared access management', () => {
         tenantId: DEFAULT_TENANT_ID,
         subjectId: 'editor-1',
         roles: ['employee'],
-        previousRoles: undefined,
+        previousRoles: ['viewer'],
       },
     ]);
   });
@@ -88,6 +90,7 @@ describe('setting website roles through shared access management', () => {
       tenantId: DEFAULT_TENANT_ID,
       userId: 'nope',
       roles: ['x'],
+      expectedRoles: [],
     });
 
     expect(result._unsafeUnwrapErr().code).toBe('auth.permission_denied');
@@ -100,6 +103,7 @@ describe('setting website roles through shared access management', () => {
       tenantId: DEFAULT_TENANT_ID,
       userId: 'admin-1',
       roles: ['viewer'],
+      expectedRoles: ['admin'],
     });
 
     expect(result._unsafeUnwrapErr().code).toBe('auth.last_admin');
@@ -117,11 +121,13 @@ describe('setting website roles through shared access management', () => {
       tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
       roles: ['viewer'],
+      expectedRoles: ['editor'],
     });
     const second = await new SetUserAccess(deps).execute({
       tenantId: DEFAULT_TENANT_ID,
       userId: 'admin-3',
       roles: ['viewer'],
+      expectedRoles: ['admin'],
     });
 
     expect(first.isOk()).toBe(true);
@@ -135,11 +141,13 @@ describe('setting website roles through shared access management', () => {
       tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
       roles: [],
+      expectedRoles: ['editor'],
     });
     const unknown = await new SetUserAccess(deps).execute({
       tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
       roles: ['root'],
+      expectedRoles: ['editor'],
     });
 
     expect(empty.isErr()).toBe(true);
@@ -153,6 +161,7 @@ describe('setting website roles through shared access management', () => {
       tenantId: DEFAULT_TENANT_ID,
       userId: 'stranger',
       roles: ['viewer'],
+      expectedRoles: [],
     });
 
     expect(result._unsafeUnwrapErr().code).toBe('auth.user_not_found');
@@ -166,10 +175,12 @@ describe('removing website access through shared access management', () => {
     const removed = await new RemoveUserAccess(deps).execute({
       tenantId: DEFAULT_TENANT_ID,
       userId: 'editor-1',
+      expectedRoles: ['editor'],
     });
     const self = await new RemoveUserAccess(deps).execute({
       tenantId: DEFAULT_TENANT_ID,
       userId: 'admin-1',
+      expectedRoles: ['admin'],
     });
 
     expect(removed.isOk()).toBe(true);
@@ -177,7 +188,7 @@ describe('removing website access through shared access management', () => {
     expect(self._unsafeUnwrapErr().code).toBe('auth.last_admin');
   });
 
-  it('audits the removed roles when the baseline was supplied and carries no email', async () => {
+  it('audits the removed roles and carries no email', async () => {
     const { deps, auditEvents } = world();
 
     await new RemoveUserAccess(deps).execute({

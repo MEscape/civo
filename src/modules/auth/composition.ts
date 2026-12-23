@@ -290,7 +290,6 @@ export const getAuthCommands = once(() => {
       ...dependencies,
       ...administration,
       currentActor: getCurrentActorProvider(),
-      bootstrapAdminEmails: administration.bootstrapAdminEmails,
     }),
   } as const;
 });

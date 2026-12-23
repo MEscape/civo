@@ -16,7 +16,7 @@ import type { Actor } from '../../domain/models/actor';
 import type { ActorId, TenantId } from '../../domain/models/ids';
 import type { Role, TenantRole } from '../../domain/models/role';
 import type {
-  MembershipRepository,
+  MembershipAuthorityOptions,
   MembershipWriteOptions,
   MembershipWriteOutcome,
   PlatformGrantOutcome,
@@ -186,7 +186,6 @@ export function replaceMembershipRoles(
   tenantId: TenantId,
   options: MembershipWriteOptions & { readonly roles: readonly TenantRole[] },
 ): Promise<MembershipWriteOutcome> {
-  const { actor } = options;
   return retryTransient(() =>
     db.transaction(async (tx): Promise<MembershipWriteOutcome> => {
       // Shared platform lock first, then exclusive website lock: matches website invitation acceptance
@@ -196,7 +195,7 @@ export function replaceMembershipRoles(
       if (!(await lockWebsite(tx, tenantId))) {
         return 'tenant_not_found';
       }
-      if (actor !== undefined && !(await mayWriteMembership(tx, tenantId, actor))) {
+      if (!(await mayWriteMembership(tx, tenantId, options.actor))) {
         return 'unauthorized';
       }
       const heldRows = await tx.orm.public.Membership.where({ actorId, tenantId })
@@ -221,15 +220,12 @@ export function replaceMembershipRoles(
 /** Platform changes share one scope lock; distinguishes a new grant from an idempotent repeat. */
 export function grantPlatformMembership(
   actorId: ActorId,
-  options?: MembershipWriteOptions,
+  { actor, subjectEmail }: MembershipAuthorityOptions,
 ): Promise<PlatformGrantOutcome> {
   return retryTransient(() =>
     db.transaction(async (tx): Promise<PlatformGrantOutcome> => {
       await lockTenantRoster(tx, PLATFORM_TENANT_ID);
-      if (
-        options?.actor !== undefined &&
-        !(await mayWriteMembership(tx, PLATFORM_TENANT_ID, options.actor))
-      ) {
+      if (!(await mayWriteMembership(tx, PLATFORM_TENANT_ID, actor))) {
         return 'unauthorized';
       }
       const alreadyAdmin = await isPlatformAdminMember(tx, actorId);
@@ -242,7 +238,7 @@ export function grantPlatformMembership(
       }
       await invalidatePendingInvitations(tx, {
         tenantId: PLATFORM_TENANT_ID,
-        email: options?.subjectEmail,
+        email: subjectEmail,
       });
       return alreadyAdmin ? 'already_admin' : 'granted';
     }),
@@ -255,12 +251,12 @@ export function grantPlatformMembership(
  */
 export function revokePlatformMembership(
   subjectId: ActorId,
-  actor: Parameters<MembershipRepository['revokePlatformAdmin']>[1],
+  { actor, subjectEmail }: MembershipAuthorityOptions,
 ): Promise<PlatformRevokeOutcome> {
   return retryTransient(() =>
     db.transaction(async (tx): Promise<PlatformRevokeOutcome> => {
       await lockTenantRoster(tx, PLATFORM_TENANT_ID);
-      if (actor.authority === 'membership' && !(await isPlatformAdminMember(tx, actor.actorId))) {
+      if (!(await mayWriteMembership(tx, PLATFORM_TENANT_ID, actor))) {
         return 'unauthorized';
       }
       const removed = await tx.orm.public.Membership.where({
@@ -270,7 +266,7 @@ export function revokePlatformMembership(
       }).deleteAndCount();
       await invalidatePendingInvitations(tx, {
         tenantId: PLATFORM_TENANT_ID,
-        email: actor.subjectEmail,
+        email: subjectEmail,
       });
       if (removed > 0) {
         await invalidateInvitationsIssuedBy(tx, {

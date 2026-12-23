@@ -1,15 +1,12 @@
 import { advisoryLock, dateToInstant, db, retryTransient } from '@lib/db';
 
-import { PLATFORM_ADMIN_ROLE, ROLES } from '../../domain/models/role';
+import { INVITATION_ROLES } from '../../domain/models/invitation';
 import { PLATFORM_TENANT_ID } from '../../domain/models/tenant';
 import { INVITATION_SELECT } from '../prisma/invitation-record-mapper';
 
 import { lockWebsite } from './membership-role-writes';
 
-import type { InvitationRole } from '../../domain/models/invitation';
 import type { NewInvitation } from '../../domain/ports/invitation.repository';
-
-const KNOWN_INVITATION_ROLES: readonly InvitationRole[] = [...ROLES, PLATFORM_ADMIN_ROLE];
 
 /**
  * Stores an invitation unless the target website is gone or the address already holds an open one
@@ -31,7 +28,7 @@ export function insertPendingInvitation(invitation: NewInvitation, now: Date) {
         tenantId: invitation.tenantId,
         email: invitation.email,
       })
-        .where((record) => record.role.in([...KNOWN_INVITATION_ROLES]))
+        .where((record) => record.role.in([...INVITATION_ROLES]))
         .where((record) => record.acceptedAt.isNull())
         .where((record) => record.expiresAt.gt(dateToInstant(now)))
         .select('id')

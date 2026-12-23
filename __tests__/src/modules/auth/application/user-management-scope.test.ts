@@ -301,12 +301,17 @@ describe('website access mutations from global scope', () => {
           userId: IDS.shared,
           tenantId: IDS.c,
           roles: ['viewer'],
+          expectedRoles: ['admin'],
         })
       )._unsafeUnwrapErr().kind,
     ).toBe('forbidden');
     expect(
       (
-        await new RemoveUserAccess(deps).execute({ userId: IDS.shared, tenantId: IDS.c })
+        await new RemoveUserAccess(deps).execute({
+          userId: IDS.shared,
+          tenantId: IDS.c,
+          expectedRoles: ['admin'],
+        })
       )._unsafeUnwrapErr().kind,
     ).toBe('forbidden');
     expect(
@@ -315,6 +320,7 @@ describe('website access mutations from global scope', () => {
           userId: IDS.shared,
           tenantId: IDS.a,
           roles: ['platform_admin'],
+          expectedRoles: ['editor'],
         })
       )._unsafeUnwrapErr().kind,
     ).toBe('validation');
@@ -328,15 +334,18 @@ describe('website access mutations from global scope', () => {
       userId: IDS.secret,
       tenantId: IDS.a,
       roles: ['admin'],
+      expectedRoles: [],
     });
     const missing = await new SetUserAccess(deps).execute({
       userId: 'no-such-account',
       tenantId: IDS.a,
       roles: ['admin'],
+      expectedRoles: [],
     });
     const removal = await new RemoveUserAccess(deps).execute({
       userId: IDS.secret,
       tenantId: IDS.a,
+      expectedRoles: [],
     });
     expect(unmanaged._unsafeUnwrapErr().code).toBe(missing._unsafeUnwrapErr().code);
     expect(unmanaged._unsafeUnwrapErr().kind).toBe('not_found');
@@ -351,6 +360,7 @@ describe('website access mutations from global scope', () => {
       userId: IDS.secret,
       tenantId: IDS.a,
       roles: ['viewer'],
+      expectedRoles: [],
     });
     expect(result.isOk()).toBe(true);
     expect(roster.get(IDS.a)?.get(IDS.secret)).toEqual(['viewer']);
@@ -364,12 +374,17 @@ describe('website access mutations from global scope', () => {
           userId: IDS.manager,
           tenantId: IDS.a,
           roles: ['admin', 'editor'],
+          expectedRoles: ['admin'],
         })
       )._unsafeUnwrapErr().code,
     ).toBe('auth.last_admin');
     expect(
       (
-        await new RemoveUserAccess(deps).execute({ userId: IDS.manager, tenantId: IDS.a })
+        await new RemoveUserAccess(deps).execute({
+          userId: IDS.manager,
+          tenantId: IDS.a,
+          expectedRoles: ['admin'],
+        })
       )._unsafeUnwrapErr().code,
     ).toBe('auth.last_admin');
     expect(roster.get(IDS.a)?.get(IDS.manager)).toEqual(['admin']);

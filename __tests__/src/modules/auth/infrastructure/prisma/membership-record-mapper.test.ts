@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { toActorId } from '@modules/auth/domain/models/ids';
 import { PLATFORM_TENANT_ID } from '@modules/auth/domain/models/tenant';
-import { MAX_TENANT_MEMBERS } from '@modules/auth/domain/ports/membership.repository';
 import {
   toMemberRoster,
   toMembershipsByActor,
@@ -55,7 +54,7 @@ describe('membership-record-mapper infrastructure mapper', () => {
         { actorId: 'user-2', role: 'viewer' },
       ];
 
-      const roster = toMemberRoster(records);
+      const roster = toMemberRoster(records, false);
       expect(roster.isTruncated).toBe(false);
       expect(roster.members.size).toBe(2);
       expect(roster.members.get(toActorId('user-1'))).toEqual(['admin', 'editor']);
@@ -63,34 +62,20 @@ describe('membership-record-mapper infrastructure mapper', () => {
     });
 
     it('keeps every known role of the selected people and ignores unknown data', () => {
-      const roster = toMemberRoster([
-        { actorId: 'user-1', role: 'admin' },
-        { actorId: 'user-1', role: 'viewer' },
-        { actorId: 'unknown', role: 'future_role' },
-      ]);
+      const roster = toMemberRoster(
+        [
+          { actorId: 'user-1', role: 'admin' },
+          { actorId: 'user-1', role: 'viewer' },
+          { actorId: 'unknown', role: 'future_role' },
+        ],
+        false,
+      );
       expect(roster.members.get(toActorId('user-1'))).toEqual(['admin', 'viewer']);
       expect(roster.members.has(toActorId('unknown'))).toBe(false);
     });
 
-    it('does not report truncation at the exact member limit, including multiple roles', () => {
-      const records = Array.from({ length: MAX_TENANT_MEMBERS }, (_, i) => [
-        { actorId: `user-${i}`, role: 'admin' },
-        { actorId: `user-${i}`, role: 'editor' },
-      ]).flat();
-      const roster = toMemberRoster(records);
-      expect(roster.members.size).toBe(MAX_TENANT_MEMBERS);
-      expect(roster.isTruncated).toBe(false);
-    });
-
-    it('detects truncation when member count exceeds MAX_TENANT_MEMBERS', () => {
-      const records = Array.from({ length: MAX_TENANT_MEMBERS + 10 }, (_, i) => ({
-        actorId: `user-${i}`,
-        role: 'editor',
-      }));
-
-      const roster = toMemberRoster(records);
-      expect(roster.isTruncated).toBe(true);
-      expect(roster.members.size).toBe(MAX_TENANT_MEMBERS);
+    it('passes on the truncation the repository found while selecting the people', () => {
+      expect(toMemberRoster([], true)).toEqual({ members: new Map(), isTruncated: true });
     });
   });
 });

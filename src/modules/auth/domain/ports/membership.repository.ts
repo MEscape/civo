@@ -40,7 +40,7 @@ export interface MembershipRepository {
   /** Makes the person a platform administrator. Idempotent and serialized with revocations. */
   grantPlatformAdmin(
     actorId: ActorId,
-    options?: MembershipWriteOptions,
+    options: MembershipAuthorityOptions,
   ): AppResultAsync<PlatformGrantOutcome, InfrastructureAppError>;
 
   /**
@@ -49,11 +49,7 @@ export interface MembershipRepository {
    */
   revokePlatformAdmin(
     subjectId: ActorId,
-    actor: {
-      readonly actorId: ActorId;
-      readonly authority: NonNullable<Actor['platformAuthority']>;
-      readonly subjectEmail?: string;
-    },
+    options: MembershipAuthorityOptions,
   ): AppResultAsync<PlatformRevokeOutcome, InfrastructureAppError>;
 
   /** The oldest website membership used when no eligible website hint is selected; no full roster is loaded. */
@@ -123,7 +119,7 @@ export interface MembershipRepository {
   removeMemberKeepingAdministrator(
     actorId: ActorId,
     tenantId: TenantId,
-    options?: MembershipWriteOptions,
+    options: MembershipWriteOptions,
   ): AppResultAsync<MembershipWriteOutcome, InfrastructureAppError>;
 
   /**
@@ -136,12 +132,16 @@ export interface MembershipRepository {
   ): AppResultAsync<readonly ActorId[], InfrastructureAppError>;
 }
 
-/** Trusted actor and optional observed role baseline are checked while holding the write lock. */
-export interface MembershipWriteOptions {
-  readonly actor?: Actor;
-  readonly expectedRoles?: readonly TenantRole[];
+/** Who writes. Required: their authority is checked again while the write lock is held. */
+export interface MembershipAuthorityOptions {
+  readonly actor: Actor;
   /** Resolved from the target account, never accepted from a mutation request. */
   readonly subjectEmail?: string;
+}
+
+/** A website role write also compares the role baseline the actor saw, when one is given. */
+export interface MembershipWriteOptions extends MembershipAuthorityOptions {
+  readonly expectedRoles?: readonly TenantRole[];
 }
 
 /** One person's roles in one tenant. */

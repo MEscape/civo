@@ -10,6 +10,8 @@ import { PrismaMembershipRepository } from '@modules/auth/infrastructure/prisma/
 
 import { db, disconnectDb } from '@lib/db';
 
+import { BY_OPERATOR, platformAdministrator } from '../support/operator';
+
 const NOW = new Date('2030-01-01T12:00:00Z');
 const EXPIRES = new Date('2030-01-08T12:00:00Z');
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -33,7 +35,10 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
       templateKey: 'basic',
     });
     (
-      await members.replaceRolesKeepingAdministrator(inviter, tenantId, { roles: ['admin'] })
+      await members.replaceRolesKeepingAdministrator(inviter, tenantId, {
+        ...BY_OPERATOR,
+        roles: ['admin'],
+      })
     )._unsafeUnwrap();
   });
   afterEach(async () => {
@@ -179,7 +184,10 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
         })
       )._unsafeUnwrap(),
     ).toBe('unavailable');
-    await members.replaceRolesKeepingAdministrator(inviter, tenantId, { roles: ['admin'] });
+    await members.replaceRolesKeepingAdministrator(inviter, tenantId, {
+      ...BY_OPERATOR,
+      roles: ['admin'],
+    });
     await db.orm.public.Website.where({ id: tenantId }).deleteAndCount();
     expect(
       (
@@ -202,14 +210,17 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
     });
     const input = { id: invitation.id, actorId: recipient, now: NOW, bootstrapAuthority: false };
     expect((await repository.accept(input))._unsafeUnwrap()).toBe('unavailable');
-    await members.grantPlatformAdmin(inviter);
+    await members.grantPlatformAdmin(inviter, BY_OPERATOR);
     expect((await repository.accept(input))._unsafeUnwrap()).toBe('accepted');
     expect((await members.isPlatformAdmin(recipient))._unsafeUnwrap()).toBe(true);
     expect((await members.findRoles(recipient, tenantId))._unsafeUnwrap()).toEqual([]);
   });
 
   it('reports already_member, consumes the offer and never overwrites or widens an existing role', async () => {
-    await members.replaceRolesKeepingAdministrator(recipient, tenantId, { roles: ['viewer'] });
+    await members.replaceRolesKeepingAdministrator(recipient, tenantId, {
+      ...BY_OPERATOR,
+      roles: ['viewer'],
+    });
     const invitation = await pending({ ...offer('existing'), role: 'admin' });
     const input = { id: invitation.id, actorId: recipient, now: NOW, bootstrapAuthority: false };
     expect((await repository.accept(input))._unsafeUnwrap()).toBe('already_member');
@@ -234,7 +245,7 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
   });
 
   it('reports a repeated platform acceptance as already_member', async () => {
-    await members.grantPlatformAdmin(inviter);
+    await members.grantPlatformAdmin(inviter, BY_OPERATOR);
     const invitation = await pending({
       ...offer('platform-repeat'),
       tenantId: toTenantId('platform'),
@@ -255,14 +266,23 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
       slug: other,
       templateKey: 'basic',
     });
-    await members.replaceRolesKeepingAdministrator(inviter, other, { roles: ['admin'] });
-    await members.replaceRolesKeepingAdministrator(manager, tenantId, { roles: ['admin'] });
+    await members.replaceRolesKeepingAdministrator(inviter, other, {
+      ...BY_OPERATOR,
+      roles: ['admin'],
+    });
+    await members.replaceRolesKeepingAdministrator(manager, tenantId, {
+      ...BY_OPERATOR,
+      roles: ['admin'],
+    });
     try {
       await pending(offer('mine', 'mine@example.org'));
       await pending({ ...offer('elsewhere', 'elsewhere@example.org'), tenantId: other });
       await pending({ ...offer('manager', 'manager@example.org'), invitedBy: manager });
       (
-        await members.replaceRolesKeepingAdministrator(inviter, tenantId, { roles: ['viewer'] })
+        await members.replaceRolesKeepingAdministrator(inviter, tenantId, {
+          ...BY_OPERATOR,
+          roles: ['viewer'],
+        })
       )._unsafeUnwrap();
       expect(
         (await repository.findByTokenHash(offer('mine').tokenHash))._unsafeUnwrap(),
@@ -296,6 +316,7 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
     try {
       (
         await members.replaceRolesKeepingAdministrator(inviter, tenantId, {
+          ...BY_OPERATOR,
           roles: ['admin', 'viewer'],
         })
       )._unsafeUnwrap();
@@ -311,8 +332,8 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
   it('withdraws the platform offers of a revoked platform administrator, not bootstrap ones', async () => {
     const root = toActorId(`root-${randomUUID()}`);
     const platform = toTenantId('platform');
-    await members.grantPlatformAdmin(inviter);
-    await members.grantPlatformAdmin(root);
+    await members.grantPlatformAdmin(inviter, BY_OPERATOR);
+    await members.grantPlatformAdmin(root, BY_OPERATOR);
     await pending({
       ...offer('platform-mine', 'pm@example.org'),
       tenantId: platform,
@@ -326,7 +347,7 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
     });
     try {
       (
-        await members.revokePlatformAdmin(inviter, { actorId: root, authority: 'membership' })
+        await members.revokePlatformAdmin(inviter, { actor: platformAdministrator(root) })
       )._unsafeUnwrap();
       expect(
         (await repository.findByTokenHash(offer('platform-mine').tokenHash))._unsafeUnwrap(),
@@ -343,6 +364,7 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
   it('writes nothing for a website that is gone, so no orphan membership remains', async () => {
     await db.orm.public.Website.where({ id: tenantId }).deleteAndCount();
     const replaced = await members.replaceRolesKeepingAdministrator(recipient, tenantId, {
+      ...BY_OPERATOR,
       roles: ['viewer'],
     });
     expect(replaced._unsafeUnwrap()).toBe('tenant_not_found');

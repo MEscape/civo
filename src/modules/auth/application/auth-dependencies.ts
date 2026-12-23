@@ -31,7 +31,7 @@ export interface CurrentActorDependencies {
 
 /** Full administration dependency bag wired by `composition.ts`; individual use cases take narrow slices. */
 export interface UserAdministrationDependencies {
-  readonly bootstrapAdminEmails?: ReadonlySet<string>;
+  readonly bootstrapAdminEmails: ReadonlySet<string>;
   readonly authorization: AuthorizationService;
   readonly members: MembershipRepository;
   readonly directory: UserDirectory;
@@ -66,7 +66,7 @@ export interface PlatformAdminGrantDependencies {
 }
 
 export interface PlatformAdminRevokeDependencies extends PlatformAdminGrantDependencies {
-  readonly bootstrapAdminEmails?: ReadonlySet<string>;
+  readonly bootstrapAdminEmails: ReadonlySet<string>;
 }
 
 export interface InvitationRevokeDependencies {
@@ -134,10 +134,15 @@ export interface AcceptInvitationDependencies
     AuthenticationDependencies,
     Pick<
       UserAdministrationDependencies,
-      'invitations' | 'tokens' | 'members' | 'directory' | 'clock' | 'tenants'
+      | 'invitations'
+      | 'tokens'
+      | 'members'
+      | 'directory'
+      | 'clock'
+      | 'tenants'
+      | 'bootstrapAdminEmails'
     > {
   readonly currentActor: CurrentActorProvider;
-  readonly bootstrapAdminEmails: ReadonlySet<string>;
 }
 
 /** What looking at an invitation needs: its token, expiry, inviter authority, and the public website name. */

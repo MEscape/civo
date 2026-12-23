@@ -11,6 +11,8 @@ import { PrismaMembershipRepository } from '@modules/auth/infrastructure/prisma/
 
 import { db, disconnectDb } from '@lib/db';
 
+import { BY_OPERATOR, platformAdministrator } from '../support/operator';
+
 describe('auth persistence (real Postgres)', () => {
   const suffix = Math.random().toString(36).slice(2, 10);
   const tenantId = toTenantId(`it-auth-${suffix}`);
@@ -56,12 +58,24 @@ describe('auth persistence (real Postgres)', () => {
   }
 
   it('lets only one of two administrators demote the other at the same moment', async () => {
-    await memberships.replaceRolesKeepingAdministrator(first, tenantId, { roles: ['admin'] });
-    await memberships.replaceRolesKeepingAdministrator(second, tenantId, { roles: ['admin'] });
+    await memberships.replaceRolesKeepingAdministrator(first, tenantId, {
+      ...BY_OPERATOR,
+      roles: ['admin'],
+    });
+    await memberships.replaceRolesKeepingAdministrator(second, tenantId, {
+      ...BY_OPERATOR,
+      roles: ['admin'],
+    });
 
     const [a, b] = await Promise.all([
-      memberships.replaceRolesKeepingAdministrator(first, tenantId, { roles: ['editor'] }),
-      memberships.replaceRolesKeepingAdministrator(second, tenantId, { roles: ['editor'] }),
+      memberships.replaceRolesKeepingAdministrator(first, tenantId, {
+        ...BY_OPERATOR,
+        roles: ['editor'],
+      }),
+      memberships.replaceRolesKeepingAdministrator(second, tenantId, {
+        ...BY_OPERATOR,
+        roles: ['editor'],
+      }),
     ]);
 
     expect([a, b].map((result) => result._unsafeUnwrap())).toEqual(
@@ -71,12 +85,18 @@ describe('auth persistence (real Postgres)', () => {
   });
 
   it('lets only one of two administrators remove the other at the same moment', async () => {
-    await memberships.replaceRolesKeepingAdministrator(first, tenantId, { roles: ['admin'] });
-    await memberships.replaceRolesKeepingAdministrator(second, tenantId, { roles: ['admin'] });
+    await memberships.replaceRolesKeepingAdministrator(first, tenantId, {
+      ...BY_OPERATOR,
+      roles: ['admin'],
+    });
+    await memberships.replaceRolesKeepingAdministrator(second, tenantId, {
+      ...BY_OPERATOR,
+      roles: ['admin'],
+    });
 
     const [a, b] = await Promise.all([
-      memberships.removeMemberKeepingAdministrator(first, tenantId),
-      memberships.removeMemberKeepingAdministrator(second, tenantId),
+      memberships.removeMemberKeepingAdministrator(first, tenantId, BY_OPERATOR),
+      memberships.removeMemberKeepingAdministrator(second, tenantId, BY_OPERATOR),
     ]);
 
     expect([a, b].map((result) => result._unsafeUnwrap())).toEqual(
@@ -86,16 +106,27 @@ describe('auth persistence (real Postgres)', () => {
   });
 
   it('refuses to remove the last administrator and removes anyone else', async () => {
-    await memberships.replaceRolesKeepingAdministrator(first, tenantId, { roles: ['admin'] });
-    await memberships.replaceRolesKeepingAdministrator(editor, tenantId, { roles: ['editor'] });
+    await memberships.replaceRolesKeepingAdministrator(first, tenantId, {
+      ...BY_OPERATOR,
+      roles: ['admin'],
+    });
+    await memberships.replaceRolesKeepingAdministrator(editor, tenantId, {
+      ...BY_OPERATOR,
+      roles: ['editor'],
+    });
 
     const lastAdmin = await memberships.removeMemberKeepingAdministrator(
       await soleAdmin(),
       tenantId,
+      BY_OPERATOR,
     );
     expect(lastAdmin._unsafeUnwrap()).toBe('last_admin');
 
-    const removed = await memberships.removeMemberKeepingAdministrator(editor, tenantId);
+    const removed = await memberships.removeMemberKeepingAdministrator(
+      editor,
+      tenantId,
+      BY_OPERATOR,
+    );
     expect(removed._unsafeUnwrap()).toBe('updated');
     expect(await holdersOf('editor')).toBe(0);
   });
@@ -112,8 +143,12 @@ describe('auth persistence (real Postgres)', () => {
     const platformAdmin = toActorId(`platform-${suffix}`);
     const platform = toTenantId('platform');
     try {
-      await memberships.replaceRolesKeepingAdministrator(person, tenantId, { roles: ['viewer'] });
+      await memberships.replaceRolesKeepingAdministrator(person, tenantId, {
+        ...BY_OPERATOR,
+        roles: ['viewer'],
+      });
       await memberships.replaceRolesKeepingAdministrator(person, otherTenant, {
+        ...BY_OPERATOR,
         roles: ['editor'],
       });
       await db.orm.public.Membership.create({
@@ -137,12 +172,11 @@ describe('auth persistence (real Postgres)', () => {
       expect((await memberships.isPlatformAdmin(person))._unsafeUnwrap()).toBe(false);
       // Platform administrators can be listed, added and removed; adding twice changes nothing.
       const another = toActorId(`another-${suffix}`);
-      await memberships.grantPlatformAdmin(another);
-      await memberships.grantPlatformAdmin(another);
+      await memberships.grantPlatformAdmin(another, BY_OPERATOR);
+      await memberships.grantPlatformAdmin(another, BY_OPERATOR);
       expect((await memberships.listPlatformAdmins(100))._unsafeUnwrap().ids).toContain(another);
       await memberships.revokePlatformAdmin(another, {
-        actorId: platformAdmin,
-        authority: 'membership',
+        actor: platformAdministrator(platformAdmin),
       });
       expect((await memberships.listPlatformAdmins(100))._unsafeUnwrap().ids).not.toContain(
         another,

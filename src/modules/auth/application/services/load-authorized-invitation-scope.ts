@@ -28,10 +28,10 @@ type InvitationScope = TenantReach;
  */
 export function loadAuthorizedInvitationScope(
   deps: InvitationScopeDependencies,
-  scope?: InvitationListScope,
+  scope: InvitationListScope,
 ): AppResultAsync<InvitationScope, ScopeError> {
-  if (scope?.kind !== 'global') {
-    return loadAuthorizedWebsite(deps, { permission: 'user.read', tenantId: scope?.tenantId }).map(
+  if (scope.kind === 'website') {
+    return loadAuthorizedWebsite(deps, { permission: 'user.read', tenantId: scope.tenantId }).map(
       ({ tenantId }) => ({ tenantIds: [tenantId], isTruncated: false }),
     );
   }
@@ -47,10 +47,10 @@ export function loadAuthorizedInvitationScope(
   }));
 }
 
-/** Mutations must name their scope; the legacy tenant default never grants platform administration. */
+/** The named scope picks the authority: the platform's own offers need a platform administrator. */
 export function loadAuthorizedInvitationRevocation(
   deps: InvitationScopeDependencies,
-  tenantId?: string,
+  tenantId: string,
 ): AppResultAsync<AuthorizedScope, ScopeError> {
   return tenantId === PLATFORM_TENANT_ID
     ? loadAuthorizedPlatform(deps)

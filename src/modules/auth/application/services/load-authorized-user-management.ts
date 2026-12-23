@@ -202,14 +202,15 @@ function rolesInWebsite(
     : deps.members.findRoles(actor.id, tenantId);
 }
 
+/** Authorizes the actor in the website a request names; the ambient tenant never stands in for a missing one. */
 export function loadAuthorizedWebsite(
   deps: Dependencies,
-  options: { readonly permission: Permission; readonly tenantId?: string | undefined },
+  options: { readonly permission: Permission; readonly tenantId: string },
 ): AppResultAsync<AuthorizedScope, ScopeError> {
   return deps.authorization
     .requireActor()
     .andThen((actor): AppResultAsync<AuthorizedScope, ScopeError> => {
-      const tenantId = parseTenantHint(options.tenantId ?? actor.tenantId);
+      const tenantId = parseTenantHint(options.tenantId);
       if (tenantId === null) {
         return errAsync(tenantInvalid());
       }
@@ -223,7 +224,7 @@ export function loadAuthorizedWebsite(
 
 export function loadAuthorizedManagedWebsite(
   deps: Dependencies,
-  rawTenantId?: string,
+  rawTenantId: string,
 ): AppResultAsync<AuthorizedScope, ScopeError> {
   return loadAuthorizedWebsite(deps, { permission: 'user.manage', tenantId: rawTenantId });
 }

@@ -25,8 +25,8 @@ export interface Actor {
  * operator configuration (`AUTH_PLATFORM_ADMIN_EMAILS`). Shared by actor resolution and admin checks.
  */
 export function isConfiguredPlatformAdmin(
-  configuredEmails: ReadonlySet<string> | undefined,
+  configuredEmails: ReadonlySet<string>,
   account: { readonly email: string; readonly emailVerified: boolean },
 ): boolean {
-  return account.emailVerified && configuredEmails?.has(normalizeEmail(account.email)) === true;
+  return account.emailVerified && configuredEmails.has(normalizeEmail(account.email));
 }

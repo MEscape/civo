@@ -17,7 +17,7 @@ describe('inviting and accepting', () => {
 
     const outcome = await new InviteUser(deps).execute({
       email: ' New@Example.org ',
-      scope: { kind: 'website', role: 'employee' },
+      scope: { kind: 'website', role: 'employee', tenantId: DEFAULT_TENANT_ID },
       locale: 'en',
     });
 
@@ -31,7 +31,7 @@ describe('inviting and accepting', () => {
 
     const outcome = await new InviteUser(deps).execute({
       email: 'known@example.org',
-      scope: { kind: 'website', role: 'employee' },
+      scope: { kind: 'website', role: 'employee', tenantId: DEFAULT_TENANT_ID },
       locale: 'de',
     });
 
@@ -45,7 +45,7 @@ describe('inviting and accepting', () => {
 
     const outcome = await new InviteUser(deps).execute({
       email: 'x@example.org',
-      scope: { kind: 'website', role: 'viewer' },
+      scope: { kind: 'website', role: 'viewer', tenantId: DEFAULT_TENANT_ID },
       locale: 'en',
     });
 
@@ -57,7 +57,7 @@ describe('inviting and accepting', () => {
     const { deps, accept, roles } = current;
     await new InviteUser(deps).execute({
       email: 'new@example.org',
-      scope: { kind: 'website', role: 'employee' },
+      scope: { kind: 'website', role: 'employee', tenantId: DEFAULT_TENANT_ID },
       locale: 'en',
     });
 
@@ -100,7 +100,7 @@ describe('inviting and accepting', () => {
     const { deps, accept } = world();
     await new InviteUser(deps).execute({
       email: 'new@example.org',
-      scope: { kind: 'website', role: 'viewer' },
+      scope: { kind: 'website', role: 'viewer', tenantId: DEFAULT_TENANT_ID },
       locale: 'en',
     });
 
@@ -122,7 +122,7 @@ async function invitedWorld(options: Parameters<typeof world>[0] = {}) {
   const current = world(options);
   const result = await new InviteUser(current.deps).execute({
     email: 'new@example.org',
-    scope: { kind: 'website', role: 'viewer' },
+    scope: { kind: 'website', role: 'viewer', tenantId: DEFAULT_TENANT_ID },
     locale: 'en',
   });
   expect(result.isOk()).toBe(true);
@@ -231,7 +231,7 @@ describe('invitation scope and platform administration', () => {
     current.roles.set(toActorId('known-1'), ['admin', 'employee']);
     const result = await new InviteUser(current.deps).execute({
       email: 'known@example.org',
-      scope: { kind: 'website', role: 'viewer' },
+      scope: { kind: 'website', role: 'viewer', tenantId: DEFAULT_TENANT_ID },
       locale: 'en',
     });
     expect(result._unsafeUnwrapErr().code).toBe('auth.membership_exists');
@@ -243,7 +243,7 @@ describe('invitation scope and platform administration', () => {
     current.faults.mail = true;
     const result = await new InviteUser(current.deps).execute({
       email: 'new@example.org',
-      scope: { kind: 'website', role: 'viewer' },
+      scope: { kind: 'website', role: 'viewer', tenantId: DEFAULT_TENANT_ID },
       locale: 'en',
     });
     expect(result._unsafeUnwrapErr().code).toBe('auth.mail_delivery_failed');
@@ -257,7 +257,7 @@ describe('invitation scope and platform administration', () => {
     current.faults.revoke = true;
     const result = await new InviteUser(current.deps).execute({
       email: 'new@example.org',
-      scope: { kind: 'website', role: 'viewer' },
+      scope: { kind: 'website', role: 'viewer', tenantId: DEFAULT_TENANT_ID },
       locale: 'en',
     });
     expect(result._unsafeUnwrapErr().code).toBe('auth.mail_delivery_failed');
@@ -274,7 +274,7 @@ describe('invitation scope and platform administration', () => {
       });
     const result = await new InviteUser(current.deps).execute({
       email: 'new@example.org',
-      scope: { kind: 'website', role: 'viewer' },
+      scope: { kind: 'website', role: 'viewer', tenantId: DEFAULT_TENANT_ID },
       locale: 'en',
     });
     expect(result._unsafeUnwrapErr().kind).toBe('validation');

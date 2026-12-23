@@ -346,6 +346,7 @@ export function administrationWorld(options: { readonly actorRoles?: readonly Ro
   };
 
   const deps = {
+    bootstrapAdminEmails: new Set<string>(),
     authorization,
     rateLimiter: createTestRateLimiter(),
     members,

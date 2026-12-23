@@ -125,7 +125,7 @@ export interface MemberSummaryView {
 }
 
 export interface ListUsersOptions {
-  readonly tenantId?: string;
+  readonly tenantId: string;
   readonly text: string | null;
   readonly role: TenantRole | PlatformRole | null;
   readonly sort: SortSpec<UserSortField>;
@@ -161,7 +161,7 @@ export interface UserListReaders {
     execute(options: ListUsersOptions): AppResultAsync<UserListing>;
   };
   readonly listInvitations: {
-    execute(page: PageRequest, scope?: InvitationListScope): AppResultAsync<InvitationListing>;
+    execute(page: PageRequest, scope: InvitationListScope): AppResultAsync<InvitationListing>;
   };
   readonly listPlatformUsers: {
     execute(options: ListPlatformUsersOptions): AppResultAsync<PlatformUserListing>;
@@ -175,7 +175,7 @@ export type InvitationListScope =
   | { readonly kind: 'website'; readonly tenantId: string }
   | { readonly kind: 'global'; readonly tenantId?: string };
 
-/** Optional scope narrowing which websites' members may be resolved by id. */
+/** Which websites' members may be resolved by id. */
 export type ResolveMemberNamesScope =
   | { readonly kind: 'website'; readonly websiteId: string }
   | { readonly kind: 'websites'; readonly websiteIds: readonly string[] }

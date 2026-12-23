@@ -9,7 +9,7 @@ import {
   administrationWorld,
 } from '../support/administration-world';
 
-const WEBSITE = { kind: 'website', role: 'viewer' } as const;
+const WEBSITE = { kind: 'website', role: 'viewer', tenantId: DEFAULT_TENANT_ID } as const;
 const SIGNUP = { token: 'token-1', name: 'Ada', password: 'a-long-password-1' };
 
 async function invite(

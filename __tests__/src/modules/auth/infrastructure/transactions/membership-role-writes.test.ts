@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { toActorId, toTenantId } from '@modules/auth/domain/models/ids';
-import { replaceMembershipRoles } from '@modules/auth/infrastructure/transactions/membership-role-writes';
+import {
+  grantPlatformMembership,
+  replaceMembershipRoles,
+  revokePlatformMembership,
+} from '@modules/auth/infrastructure/transactions/membership-role-writes';
+
+import { BY_OPERATOR, platformAdministrator } from '../support/operator';
 
 const state = vi.hoisted(() => ({
   stored: new Set<string>(),
@@ -20,10 +26,15 @@ vi.mock('@lib/db', () => {
   const collection = (filter: Filter = {}) => ({
     select: () => collection(filter),
     limit: () => collection(filter),
-    where: (arg: Filter | ((m: { id: { in: (ids: readonly string[]) => Filter } }) => Filter)) => {
+    // Nobody holds a stored membership that gives authority.
+    first: async () => null,
+    where: (
+      arg:
+        Filter | ((m: Record<'id' | 'role', { in: (ids: readonly string[]) => Filter }>) => Filter),
+    ) => {
       const extra =
         typeof arg === 'function'
-          ? arg({ id: { in: (ids: readonly string[]) => ({ ids }) } })
+          ? arg({ id: { in: (ids) => ({ ids }) }, role: { in: () => ({}) } })
           : arg;
       return collection({ ...filter, ...extra });
     },
@@ -78,11 +89,13 @@ describe('membership role replacement baselines', () => {
   it('reports last-administrator protection instead of a stale-edit conflict with a valid baseline', async () => {
     state.stored.add('admin');
     const demoted = await replaceMembershipRoles(subject, tenant, {
+      ...BY_OPERATOR,
       expectedRoles: ['admin'],
       roles: ['viewer'],
     });
     expect(demoted).toBe('last_admin');
     const removed = await replaceMembershipRoles(subject, tenant, {
+      ...BY_OPERATOR,
       expectedRoles: ['admin'],
       roles: [],
     });
@@ -96,6 +109,7 @@ describe('membership role replacement baselines', () => {
 
     expect(
       await replaceMembershipRoles(subject, tenant, {
+        ...BY_OPERATOR,
         expectedRoles: ['viewer'],
         roles: ['editor'],
       }),
@@ -109,6 +123,7 @@ describe('membership role replacement baselines', () => {
 
     expect(
       await replaceMembershipRoles(subject, tenant, {
+        ...BY_OPERATOR,
         expectedRoles: ['viewer'],
         roles: ['employee'],
       }),
@@ -121,6 +136,7 @@ describe('membership role replacement baselines', () => {
 
     expect(
       await replaceMembershipRoles(subject, tenant, {
+        ...BY_OPERATOR,
         expectedRoles: [],
         roles: [],
       }),
@@ -135,6 +151,7 @@ describe('membership role replacement baselines', () => {
 
     expect(
       await replaceMembershipRoles(subject, tenant, {
+        ...BY_OPERATOR,
         expectedRoles: ['editor', 'contributor', 'viewer'],
         roles: ['editor', 'employee'],
       }),
@@ -143,5 +160,34 @@ describe('membership role replacement baselines', () => {
     expect(state.upserted).toEqual(['employee']);
     expect(state.deleteBatches).toEqual([['contributor', 'viewer']]);
     expect([...state.stored].sort()).toEqual(['editor', 'employee']);
+  });
+});
+
+describe('authority under the write lock', () => {
+  beforeEach(() => {
+    state.stored.clear();
+    state.upserted.length = 0;
+    state.deleteBatches.length = 0;
+  });
+
+  it('refuses every membership write of an actor whose stored authority is gone', async () => {
+    state.stored.add('viewer');
+    const revoked = { actor: platformAdministrator(toActorId('revoked')) };
+    const manager = {
+      actor: { id: toActorId('manager'), tenantId: tenant, roles: ['admin' as const] },
+    };
+
+    expect(await replaceMembershipRoles(subject, tenant, { ...manager, roles: ['admin'] })).toBe(
+      'unauthorized',
+    );
+    expect(await replaceMembershipRoles(subject, tenant, { ...revoked, roles: [] })).toBe(
+      'unauthorized',
+    );
+    expect(await grantPlatformMembership(subject, revoked)).toBe('unauthorized');
+    expect(await revokePlatformMembership(subject, revoked)).toBe('unauthorized');
+
+    expect([...state.stored]).toEqual(['viewer']);
+    expect(state.upserted).toEqual([]);
+    expect(state.deleteBatches).toEqual([]);
   });
 });

@@ -5,7 +5,6 @@ import { permissionsForRole } from './role';
 import type { Actor } from './actor';
 import type { TenantId } from './ids';
 import type { Permission } from './permission';
-import type { Role } from './role';
 
 /**
  * What the actor is trying to touch. `tenantId` is the tenant the RESOURCE
@@ -31,10 +30,7 @@ type AuthorizationDecision =
  * a union over roles, computed here rather than delegated, so the result
  * cannot change because a provider changes how it combines roles.
  */
-export function actorHasPermission(
-  actor: { readonly id: string; readonly tenantId: string; readonly roles: readonly Role[] },
-  permission: Permission,
-): boolean {
+export function actorHasPermission(actor: Pick<Actor, 'roles'>, permission: Permission): boolean {
   return actor.roles.some((role) => permissionsForRole(role).includes(permission));
 }
 

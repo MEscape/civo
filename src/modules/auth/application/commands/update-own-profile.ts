@@ -1,19 +1,20 @@
-import type { InfrastructureAppError, RateLimitedAppError } from '@lib/errors';
+import type { InfrastructureAppError } from '@lib/errors';
 import { errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
-import { fromRateLimitFailure } from '../../domain/errors/auth-errors';
 import { createProfileDraft } from '../../domain/models/profile';
 import { AUTH_RATE_LIMITS } from '../rate-limits';
-import { loadAuthorizedOwnActor } from '../services/load-authorized-own-profile';
+import { enforceSubjectLimit } from '../services/enforce-rate-limit';
+import { loadAuthorizedOwnActor } from '../services/load-authorized-own-actor';
 
 import type { ActorId } from '../../domain/models/ids';
 import type { ProfileDraft } from '../../domain/models/profile';
 import type { AuthenticatorError } from '../../domain/ports/authenticator.port';
 import type { AuthorizationError } from '../authorization-service';
 import type { ProfileDependencies } from '../profile-dependencies';
+import type { RateLimitError } from '../services/enforce-rate-limit';
 
-type UpdateOwnProfileError = AuthorizationError | AuthenticatorError | RateLimitedAppError;
+type UpdateOwnProfileError = AuthorizationError | AuthenticatorError | RateLimitError;
 
 /**
  * Updates only the authenticated account. Neither roles nor email can be changed through this input.
@@ -30,21 +31,12 @@ export class UpdateOwnProfile {
           this.deps.account.read(actor.id).map((profile) => ({ draft, profile })),
         )
         .andThen(({ draft, profile }) =>
-          this.enforceLimit(actor.id).andThen(() => this.save(actor.id, profile.image, draft)),
+          enforceSubjectLimit(this.deps, {
+            policy: AUTH_RATE_LIMITS.updateProfile,
+            subject: { kind: 'actor', tenantId: 'account', actorId: actor.id },
+          }).andThen(() => this.save(actor.id, profile.image, draft)),
         ),
     );
-  }
-
-  private enforceLimit(
-    actorId: ActorId,
-  ): AppResultAsync<void, RateLimitedAppError | InfrastructureAppError> {
-    return this.deps.rateLimiter
-      .enforce({
-        policy: AUTH_RATE_LIMITS.updateProfile,
-        subject: { kind: 'actor', tenantId: 'account', actorId },
-      })
-      .mapErr(fromRateLimitFailure)
-      .map(() => undefined);
   }
 
   private save(

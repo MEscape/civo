@@ -27,7 +27,7 @@ function run({
   actorTenantId = toTenantId(SITE_1),
   actorRoles = ['admin'] as readonly Role[],
   rolesByTenant = new Map<string, readonly TenantRole[]>([[SITE_1, ['admin']]]),
-  targetTenantId,
+  targetTenantId = SITE_1,
 }: {
   actorTenantId?: ReturnType<typeof toTenantId>;
   actorRoles?: readonly Role[];
@@ -73,7 +73,7 @@ function run({
 }
 
 describe('the member summary', () => {
-  it('counts the people of the actor’s own tenant, every role listed, and the open invitations', async () => {
+  it('counts the people of the named website, every role listed, and the open invitations', async () => {
     const { result, asked } = run();
 
     expect((await result)._unsafeUnwrap()).toEqual({
@@ -101,10 +101,11 @@ describe('the member summary', () => {
     expect(asked).toEqual([SITE_2, `${SITE_2}@${NOW.toISOString()}`]);
   });
 
-  it('refuses reserved platform scope when no website target is given', async () => {
+  it('refuses the reserved platform scope as a target', async () => {
     const { result, asked } = run({
       actorTenantId: PLATFORM_TENANT_ID,
       actorRoles: ['platform_admin'],
+      targetTenantId: PLATFORM_TENANT_ID,
     });
 
     expect((await result)._unsafeUnwrapErr().kind).toBe('validation');

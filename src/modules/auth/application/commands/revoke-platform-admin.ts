@@ -63,11 +63,7 @@ export class RevokePlatformAdmin {
     account: DirectoryUser,
   ): AppResultAsync<undefined, RevokePlatformAdminError> {
     return this.deps.members
-      .revokePlatformAdmin(account.id, {
-        actorId: actor.id,
-        authority: actor.platformAuthority ?? 'membership',
-        subjectEmail: account.email,
-      })
+      .revokePlatformAdmin(account.id, { actor, subjectEmail: account.email })
       .andThen((outcome): AppResultAsync<undefined, RevokePlatformAdminError> => {
         switch (outcome) {
           case 'unauthorized':

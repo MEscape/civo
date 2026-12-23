@@ -30,7 +30,7 @@ export class ResolveMemberNames {
 
   execute(
     rawIds: readonly string[],
-    scope?: ResolveMemberNamesScope,
+    scope: ResolveMemberNamesScope,
   ): AppResultAsync<MemberNameListing, ScopeError> {
     return loadAuthorizedMemberNamesScope(this.deps, scope).andThen(
       ({ actor, tenantIds, isTruncated: isScopeTruncated }) => {

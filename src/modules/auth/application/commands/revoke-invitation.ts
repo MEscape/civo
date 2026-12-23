@@ -18,7 +18,7 @@ export class RevokeInvitation {
 
   execute(
     rawInvitationId: string,
-    tenantId?: string,
+    tenantId: string,
   ): AppResultAsync<undefined, AuthorizationError | InfrastructureAppError | ValidationAppError> {
     const { invitations, audit } = this.deps;
     return loadAuthorizedInvitationRevocation(this.deps, tenantId).andThen(

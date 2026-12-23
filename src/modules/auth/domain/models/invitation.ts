@@ -7,7 +7,7 @@ import { AUTH_VALIDATION_CODES, createAuthErrorBag } from '../errors/auth-errors
 
 import { CREDENTIAL_LIMITS, checkEmail, normalizeEmail } from './credentials';
 import { toActorId } from './ids';
-import { PLATFORM_ADMIN_ROLE, isRole } from './role';
+import { PLATFORM_ADMIN_ROLE, ROLES, isRole } from './role';
 import { PLATFORM_TENANT_ID, parseTenantHint } from './tenant';
 
 import type { ActorId, InvitationId, TenantId } from './ids';
@@ -28,6 +28,9 @@ export const INVITATION_LIFETIME_MS = INVITATION_LIFETIME_DAYS * MS_PER_DAY;
  * `createPlatformInvitationOffer` fixes the platform one.
  */
 export type InvitationRole = TenantRole | PlatformRole;
+
+/** Every role a stored invitation can offer; persistence reads no others. */
+export const INVITATION_ROLES: readonly InvitationRole[] = [...ROLES, PLATFORM_ADMIN_ROLE];
 
 /** A pending or used offer to join a tenant with one role. The token is never stored, only its hash. */
 export interface Invitation {
@@ -97,6 +100,6 @@ export function isInvitationOpen(invitation: Invitation, now: Date): boolean {
     invitation.expiresAt.getTime() > now.getTime() &&
     (invitation.role === PLATFORM_ADMIN_ROLE
       ? invitation.tenantId === PLATFORM_TENANT_ID
-      : isRole(invitation.role) && parseTenantHint(invitation.tenantId) !== null)
+      : parseTenantHint(invitation.tenantId) !== null)
   );
 }

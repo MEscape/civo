@@ -11,7 +11,18 @@ export type RateLimitError = RateLimitedAppError | InfrastructureAppError;
 
 type RateLimitDependencies = Pick<AuthenticationDependencies, 'rateLimiter' | 'clientAddress'>;
 
-function enforce(
+/** Counts one attempt against a subject the caller already knows: an actor, or an account it names. */
+export function enforceSubjectLimit(
+  deps: Pick<RateLimitDependencies, 'rateLimiter'>,
+  request: RateLimitRequest,
+): AppResultAsync<void, RateLimitError> {
+  return deps.rateLimiter
+    .enforce(request)
+    .map(() => undefined)
+    .mapErr(fromRateLimitFailure);
+}
+
+function enforceForClient(
   deps: RateLimitDependencies,
   requestsFor: (client: ClientSubject) => readonly RateLimitRequest[],
 ): AppResultAsync<void, RateLimitError> {
@@ -29,7 +40,7 @@ export function enforceClientLimit(
   deps: RateLimitDependencies,
   policy: RateLimitPolicy,
 ): AppResultAsync<void, RateLimitError> {
-  return enforce(deps, (client) => [{ policy, subject: client }]);
+  return enforceForClient(deps, (client) => [{ policy, subject: client }]);
 }
 
 /**
@@ -42,7 +53,7 @@ export function enforceClientAndAccountLimits(
   policies: { readonly client: RateLimitPolicy; readonly account: RateLimitPolicy },
   email: string,
 ): AppResultAsync<void, RateLimitError> {
-  return enforce(deps, (client) => [
+  return enforceForClient(deps, (client) => [
     { policy: policies.client, subject: client },
     { policy: policies.account, subject: { kind: 'identifier', value: email } },
   ]);
