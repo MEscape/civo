@@ -104,6 +104,7 @@ describe('resource-impact application service', () => {
       expect(result.isOk()).toBe(true);
       expect(result._unsafeUnwrap()).toEqual({
         affected: [],
+        examined: [],
         isTruncated: false,
       });
     });
@@ -153,7 +154,7 @@ describe('resource-impact application service', () => {
       expect(result.isOk()).toBe(true);
       const impact = result._unsafeUnwrap();
       expect(impact.affected).toHaveLength(1);
-      expect(impact.affected[0]?.bookingId).toBe('b-1');
+      expect(impact.affected[0]?.booking.id).toBe('b-1');
       expect(impact.affected[0]?.reason).toBe('over-capacity');
       expect(impact.isTruncated).toBe(false);
     });

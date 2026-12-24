@@ -4,11 +4,8 @@ import {
   errorsUnder,
   messagesByPath,
   sectionOfPath,
-  sectionsOfFailure,
-  sectionsOfPaths,
 } from '@modules/booking/presentation/forms/field-errors';
 import { hoursAndMinutes } from '@modules/booking/presentation/forms/week/totals';
-import { firstStepWith } from '@modules/booking/presentation/forms/wizard-steps';
 
 describe('the errors of a form, by path', () => {
   it('reads the messages out of react-hook-form’s nested object, leaving the element and the rule behind', () => {
@@ -41,18 +38,6 @@ describe('the errors of a form, by path', () => {
     expect(sectionOfPath('timeZone')).toBe('basics');
     expect(sectionOfPath('openingHours.weekly.2.breaks.0.start')).toBe('hours');
     expect(sectionOfPath('openingHours.exceptions.0.from')).toBe('exceptions');
-  });
-
-  it('takes a wizard to the first step in order that has an error, never the review', () => {
-    const failure = sectionsOfFailure({
-      fieldErrors: { 'openingHours.exceptions.0.from': ['x'], 'openingHours.weekly.0': ['y'] },
-    });
-
-    expect([...failure].sort()).toEqual(['exceptions', 'hours']);
-    expect(firstStepWith(failure)).toBe('hours');
-    expect(firstStepWith(sectionsOfPaths(['name']))).toBe('basics');
-    expect(firstStepWith(new Set(['review']))).toBeUndefined();
-    expect(sectionsOfFailure({}).size).toBe(0);
   });
 });
 

@@ -44,7 +44,7 @@ async function start(overrides: Partial<Parameters<typeof EmployeeStart>[0]> = {
       locale: 'en',
       websiteId: 'site',
       plan: dayPlan([]),
-      open: [],
+      open: { items: [], isTruncated: false },
       unread: 0,
       fresh: [],
       ...overrides,
@@ -73,14 +73,18 @@ describe('the employee start', () => {
 
   it('counts only good and very good matches as the open bookings that suit the employee', async () => {
     await start({
-      open: [
-        openBooking('a', 'very-good', 'Passport'),
-        openBooking('b', 'good', 'ID'),
-        openBooking('c', 'possible', 'Registration'),
-      ],
+      open: {
+        items: [
+          openBooking('a', 'very-good', 'Passport'),
+          openBooking('b', 'good', 'ID'),
+          openBooking('c', 'possible', 'Registration'),
+        ],
+        isTruncated: true,
+      },
     });
 
     expect(screen.getByRole('link', { name: /Open bookings.*2/ })).toBeInTheDocument();
+    expect(screen.getByText('At least this many; the list is partial.')).toBeInTheDocument();
     expect(screen.getByText('2 match you')).toBeInTheDocument();
   });
 

@@ -29,8 +29,12 @@ function booking(id: string, from: string, to: string, overrides: Partial<Bookin
   });
 }
 
-function idsOf(affected: ReadonlyArray<{ bookingId: string }>): string[] {
-  return affected.map((entry) => entry.bookingId);
+function idsOf(affected: ReturnType<typeof findAffectedBookings>): string[] {
+  return affected.map((entry) => entry.booking.id);
+}
+
+function reasonsOf(affected: ReturnType<typeof findAffectedBookings>) {
+  return affected.map((entry) => ({ bookingId: entry.booking.id, reason: entry.reason }));
 }
 
 describe('when the opening hours shrink', () => {
@@ -49,7 +53,7 @@ describe('when the opening hours shrink', () => {
       now: NOW,
     });
 
-    expect(affected).toEqual([
+    expect(reasonsOf(affected)).toEqual([
       { bookingId: 'b-1500', reason: 'outside-opening-hours' },
       { bookingId: 'b-1630', reason: 'outside-opening-hours' },
     ]);
@@ -167,7 +171,7 @@ describe('when a resource loses time', () => {
       now: NOW,
     });
 
-    expect(affected).toEqual([{ bookingId: 'b-2', reason: 'resource-unavailable' }]);
+    expect(reasonsOf(affected)).toEqual([{ bookingId: 'b-2', reason: 'resource-unavailable' }]);
   });
 
   it('judges the whole occupied span, buffers included', () => {
@@ -229,7 +233,7 @@ describe('when a resource gets fewer places', () => {
       inRoom('b-c', '14:00', '15:00'),
     ];
 
-    expect(findAffectedBookings({ bookings, loss: loss(1), now: NOW })).toEqual([
+    expect(reasonsOf(findAffectedBookings({ bookings, loss: loss(1), now: NOW }))).toEqual([
       { bookingId: 'b-a', reason: 'over-capacity' },
       { bookingId: 'b-b', reason: 'over-capacity' },
     ]);

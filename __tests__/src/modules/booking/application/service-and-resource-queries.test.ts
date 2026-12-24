@@ -193,12 +193,7 @@ describe('Service and Resource Admin Queries', () => {
       locations: {
         findById: vi.fn().mockReturnValue(okAsync(location)),
         list: vi.fn().mockReturnValue(okAsync([location])),
-        listNames: vi.fn().mockReturnValue(
-          okAsync({
-            locations: [{ id: location.id, name: location.name, zone: location.zone }],
-            isTruncated: false,
-          }),
-        ),
+        findByIds: vi.fn().mockReturnValue(okAsync(new Map([[location.id, location]]))),
       },
       services: {
         findById: vi.fn().mockReturnValue(okAsync(storedService)),
@@ -250,6 +245,7 @@ describe('Service and Resource Admin Queries', () => {
       } as any,
       resources: {
         findById: vi.fn().mockReturnValue(okAsync(storedRes)),
+        findByIds: vi.fn().mockReturnValue(okAsync(new Map([[storedRes.id, storedRes]]))),
         list: vi.fn().mockReturnValue(okAsync([storedRes])),
         listSummaries: vi.fn().mockReturnValue(
           okAsync({

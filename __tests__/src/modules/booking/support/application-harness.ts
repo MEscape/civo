@@ -42,7 +42,6 @@ import { GetBookingCalendar } from '@modules/booking/application/queries/get-boo
 import { GetBookingNames } from '@modules/booking/application/queries/get-booking-names';
 import { GetEmployeeDayPlan } from '@modules/booking/application/queries/get-employee-day-plan';
 import { GetEmployeePreferences } from '@modules/booking/application/queries/get-employee-preferences';
-import { GetMyBookings } from '@modules/booking/application/queries/get-my-bookings';
 import { GetOpenBookings } from '@modules/booking/application/queries/get-open-bookings';
 import { GetOwnProfile } from '@modules/booking/application/queries/get-own-profile';
 import { GetPublicBooking } from '@modules/booking/application/queries/get-public-booking';
@@ -215,7 +214,6 @@ function buildQueries(flow: BookingFlowDependencies, staff: EmployeeAreaDependen
     getBookingNames: new GetBookingNames(staff),
     getStaffSlots: new GetStaffSlots(staff),
     getBooking: new GetBooking(staff),
-    getMyBookings: new GetMyBookings(staff),
     getOpenBookings: new GetOpenBookings(staff),
     getEmployeeDayPlan: new GetEmployeeDayPlan(staff),
     getEmployeePreferences: new GetEmployeePreferences(staff),

@@ -37,6 +37,7 @@ const room = {
     window: { start: '2027-01-11T08:00:00+01:00', end: '2027-01-11T18:00:00+01:00' },
     busy: [{ start: '2027-01-11T10:30:00+01:00', end: '2027-01-11T11:00:00+01:00', isFull: true }],
     peak: 4,
+    isTruncated: false,
   },
 } as const;
 

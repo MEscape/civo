@@ -194,7 +194,7 @@ describe('writing a booking', () => {
   };
 
   it('numbers the units of each requirement and asks for resources in id order, open units last', () => {
-    const rows = toAssignmentRows(stored, 'site', new Set());
+    const rows = toAssignmentRows(stored, 'site');
 
     expect(rows.map((row) => [row.resourceId, row.requirementIndex, row.unitIndex])).toEqual([
       ['anna', 0, 2],
@@ -203,13 +203,6 @@ describe('writing a booking', () => {
       [null, 0, 1],
     ]);
     expect(rows.every((row) => row.websiteId === 'site')).toBe(true);
-    expect(rows.some((row) => row.usesPlace)).toBe(false);
-  });
-
-  it('marks the units of a resource with several places as taking a place', () => {
-    const rows = toAssignmentRows(stored, 'site', new Set(['room']));
-
-    expect(rows.filter((row) => row.usesPlace).map((row) => row.resourceId)).toEqual(['room']);
   });
 
   it.each([
@@ -220,11 +213,7 @@ describe('writing a booking', () => {
     ['no_show', false],
     ['expired', false],
   ] as const)('marks the units of a %s booking live: %s', (status, live) => {
-    const rows = toAssignmentRows(
-      { ...stored, booking: { ...stored.booking, status } },
-      'site',
-      new Set(),
-    );
+    const rows = toAssignmentRows({ ...stored, booking: { ...stored.booking, status } }, 'site');
 
     expect(new Set(rows.map((row) => row.isActive))).toEqual(new Set([live]));
   });
@@ -255,7 +244,6 @@ describe('writing a booking', () => {
     const [row] = toAssignmentRows(
       { ...stored, booking: { ...stored.booking, assignments: [unitOf(null)] } },
       'site',
-      new Set(),
     );
 
     expect(row).toMatchObject({

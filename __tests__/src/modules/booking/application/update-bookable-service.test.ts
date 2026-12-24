@@ -118,7 +118,7 @@ describe('UpdateBookableService', () => {
     },
     locations: {
       findById: vi.fn().mockReturnValue(okAsync(location)),
-      list: vi.fn().mockReturnValue(okAsync([location])),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[location.id, location]]))),
       listNames: vi.fn().mockReturnValue(
         okAsync({
           locations: [{ id: location.id, name: location.name, zone: location.zone }],
@@ -146,6 +146,7 @@ describe('UpdateBookableService', () => {
       }),
     } as any,
     resources: {
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map())),
       list: vi.fn().mockReturnValue(okAsync([])),
       listSummaries: vi.fn().mockReturnValue(okAsync({ resources: [], isTruncated: false })),
     },

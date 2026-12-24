@@ -20,7 +20,6 @@ import { appointmentAt, occupiedSpanOf } from '@modules/booking/domain/schedulin
 import type { SlotRulesInput } from '@modules/booking/domain/scheduling/slot-rules';
 import { createStartWindow } from '@modules/booking/domain/scheduling/start-window';
 import type { Instant } from '@modules/booking/domain/time/instant';
-import { createLocalDateRange } from '@modules/booking/domain/time/local-date-range';
 import { parseMinutes } from '@modules/booking/domain/time/minutes';
 import type { TimeInterval } from '@modules/booking/domain/time/time-interval';
 
@@ -182,10 +181,7 @@ export function schedulingFor(
   employees: readonly ResourceSchedule[],
   options: { now?: Instant; open?: readonly TimeInterval[] } = {},
 ): Scheduling {
-  const range = createLocalDateRange(day(MONDAY), day(MONDAY), 62);
-  if (range === null) {
-    throw new Error('fixture: range');
-  }
+  const range = { from: day(MONDAY), to: day(MONDAY) };
   const now = options.now ?? NOW;
   return unwrap(
     prepareScheduling({

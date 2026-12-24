@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { beforeAll, beforeEach } from 'vitest';
 
 import { db } from '@lib/db';
@@ -19,7 +21,7 @@ export function useStaffSuite() {
   beforeAll(async () => {
     const { scope, locationId } = suite.world;
     const site = String(scope.websiteId);
-    openServiceId = `${site}-open`;
+    openServiceId = randomUUID();
     const policy = {
       isAllowed: true,
       deadlineMinutes: 60,

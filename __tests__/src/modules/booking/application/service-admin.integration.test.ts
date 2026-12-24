@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { describe, expect, it } from 'vitest';
 
 import { BOOKING_ERROR_CODES as CODES } from '@modules/booking/domain/errors/booking-errors';
@@ -340,8 +342,9 @@ describe('who may administer services', () => {
     const created = await createService({ name: 'Mine' });
     harness.actAs(admin());
     const otherSite = String(suite.world.otherScope.websiteId);
+    const foreignId = randomUUID();
     await db.orm.public.BookingLocation.create({
-      id: `${otherSite}-loc`,
+      id: foreignId,
       tenantId: otherSite,
       websiteId: otherSite,
       name: 'Elsewhere',
@@ -351,13 +354,13 @@ describe('who may administer services', () => {
 
     const foreignLocation = await harness.queries.listServices.execute({
       websiteId: String(suite.world.scope.websiteId),
-      locationId: `${otherSite}-loc`,
+      locationId: foreignId,
       page: {},
     });
     const missing = await harness.queries.getService.execute({
       websiteId: String(suite.world.scope.websiteId),
       locationId: locationId(),
-      serviceId: 'not-a-service',
+      serviceId: randomUUID(),
     });
 
     expect(foreignLocation._unsafeUnwrapErr().code).toBe(CODES.locationNotFound);

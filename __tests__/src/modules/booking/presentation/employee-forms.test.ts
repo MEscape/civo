@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { OpenBookingDto } from '@modules/booking/presentation/dto/booking-dto';
-import type { MessageDto } from '@modules/booking/presentation/dto/employee-dto';
-import { shiftDay } from '@modules/booking/presentation/forms/day-plan';
-import { groupByDay } from '@modules/booking/presentation/forms/messages';
+import { dayAfter } from '@modules/booking/presentation/forms/month-calendar';
 import {
   countByTab,
   locationsOf,
@@ -61,47 +59,16 @@ describe('the open bookings list', () => {
     );
     expect(parseDayPlanParams({ date: ['2027-01-14', 'x'] })).toEqual({ date: '2027-01-14' });
     expect(parseDayPlanParams({ date: 'tomorrow' })).toEqual({ date: undefined });
+    expect(parseDayPlanParams({ date: '2027-02-30' })).toEqual({ date: undefined });
+    expect(parseOpenListParams({ date: '2027-13-01' }).date).toBeUndefined();
   });
 });
 
 describe('the day plan', () => {
   it('moves by calendar days, across months and years', () => {
-    expect(shiftDay('2027-03-31', 1)).toBe('2027-04-01');
-    expect(shiftDay('2027-01-01', -1)).toBe('2026-12-31');
-    expect(shiftDay('2027-03-28', 1)).toBe('2027-03-29');
-    expect(shiftDay('not a day', 1)).toBe('not a day');
-  });
-});
-
-describe('the inbox', () => {
-  const message = (id: string, day: string): MessageDto => ({
-    id,
-    type: 'assigned',
-    bookingId: `b-${id}`,
-    serviceName: 'Reisepass',
-    locationName: 'Bürgerbüro Mitte',
-    timeZone: 'Europe/Berlin',
-    start: `${day}T09:30:00+01:00`,
-    createdAt: `${day}T08:15:00+01:00`,
-    day,
-    isRead: false,
-  });
-
-  it('groups by the day a message arrived, today and yesterday by name', () => {
-    const groups = groupByDay(
-      [
-        message('1', '2027-01-14'),
-        message('2', '2027-01-14'),
-        message('3', '2027-01-13'),
-        message('4', '2027-01-02'),
-      ],
-      { today: '2027-01-14', yesterday: '2027-01-13' },
-    );
-    expect(groups.map(({ when, items }) => [when, items.length])).toEqual([
-      ['today', 2],
-      ['yesterday', 1],
-      ['earlier', 1],
-    ]);
+    expect(dayAfter('2027-03-31', 1)).toBe('2027-04-01');
+    expect(dayAfter('2027-01-01', -1)).toBe('2026-12-31');
+    expect(dayAfter('2027-03-28', 1)).toBe('2027-03-29');
   });
 });
 

@@ -227,6 +227,31 @@ describe('GetEmployeeDayPlan', () => {
     expect(plan.next).toEqual({ bookingId: stored.booking.id, minutesUntil: 60 });
   });
 
+  it('shows an appointment at a location beyond the first ones of a long list', async () => {
+    const stored = storedBooking(
+      'b-plan-2',
+      locationFacts.id,
+      at(MONDAY, '10:00'),
+      at(MONDAY, '10:30'),
+    );
+    Object.assign(stored.booking, { serviceId: service.id, status: 'confirmed' });
+    const deps = makeDeps({
+      bookings: { list: vi.fn().mockReturnValue(okAsync([stored])) } as any,
+      locationAdmin: { ...makeDeps().locationAdmin, list: vi.fn().mockReturnValue(okAsync([])) },
+    });
+
+    const plan = await new GetEmployeeDayPlan(deps).execute({
+      websiteId: 'tenant-1',
+      date: MONDAY,
+    });
+
+    expect(plan._unsafeUnwrap()).toMatchObject({
+      hasCalendar: true,
+      timeZone: 'Europe/Berlin',
+      items: [{ labels: { locationName: locationFacts.name } }],
+    });
+  });
+
   it('defaults to today date when input date is omitted', async () => {
     const deps = makeDeps({
       clock: { now: () => new Date(at(MONDAY, '09:00')) },

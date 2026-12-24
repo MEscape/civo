@@ -29,7 +29,7 @@ vi.mock('@i18n', () => ({
 }));
 
 const NAMES: BookingNamesDto = {
-  isServicesTruncated: false,
+  isTruncated: false,
   locations: [
     { id: 'l1', name: 'Bürgerbüro West', timeZone: 'Europe/Berlin', today: '2027-01-12' },
   ],
@@ -72,7 +72,7 @@ const intl = (node: ReactNode) =>
   );
 
 describe('what an entry says inside its box on the calendar', () => {
-  const entry = (minutes: number, view: 'day' | 'week' | 'month' | 'list') => {
+  const entry = (minutes: number, view: 'day' | 'week' | 'month') => {
     const end = `${String(9 + Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
     return intl(
       <CalendarEntryContent
@@ -84,7 +84,7 @@ describe('what an entry says inside its box on the calendar', () => {
     );
   };
 
-  it.each(['day', 'week', 'month', 'list'] as const)(
+  it.each(['day', 'week', 'month'] as const)(
     'fills the box it is in, in the %s view, so its words are not squeezed to a sliver',
     (view) => {
       const { container } = entry(60, view);
@@ -164,7 +164,8 @@ describe('the strip above the bookings list', () => {
     pageSize: 25,
     bookingId: undefined,
   });
-  const today = new Date().toISOString().slice(0, 10);
+  /** Today where the bookings are, whatever day it is where the test runs. */
+  const today = '2027-01-12';
 
   async function strip(from?: string, to?: string) {
     return renderServer(

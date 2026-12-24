@@ -49,7 +49,7 @@ const RESOURCE: ResourceDto = {
   location: { id: 'office', name: 'City hall' },
   status: 'active',
   usedBy: [],
-  today: { timeZone: 'Europe/Berlin', window: null, busy: [], peak: 0 },
+  today: { timeZone: 'Europe/Berlin', window: null, busy: [], peak: 0, isTruncated: false },
   setupMinutes: 0,
   teardownMinutes: 0,
   internalNote: '',

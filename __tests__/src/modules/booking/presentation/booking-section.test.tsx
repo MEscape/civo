@@ -60,7 +60,7 @@ const ONE_PLACE: BookingCatalogDto = {
 };
 
 const section = (renderMode: 'published' | 'draft') => (
-  <BookingSection websiteId="site" renderMode={renderMode} heading="Book" category="Passes" />
+  <BookingSection websiteId="site" renderMode={renderMode} category="Passes" />
 );
 
 beforeEach(() => {
@@ -70,9 +70,7 @@ beforeEach(() => {
 
 describe('BookingSection', () => {
   it('reads nothing in the editor and says what the published page will hold', async () => {
-    await renderServer(
-      await BookingSection({ websiteId: 'site', renderMode: 'draft', heading: 'Book' }),
-    );
+    await renderServer(await BookingSection({ websiteId: 'site', renderMode: 'draft' }));
 
     expect(screen.getByText('Online appointment booking')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

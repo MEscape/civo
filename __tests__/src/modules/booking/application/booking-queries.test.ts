@@ -5,6 +5,7 @@ import { toActorId } from '@modules/auth/domain/models/ids';
 import type { EmployeeAreaDependencies } from '@modules/booking/application/booking-dependencies';
 import { CountUnreadMessages } from '@modules/booking/application/queries/count-unread-messages';
 import { GetBooking } from '@modules/booking/application/queries/get-booking';
+import { GetBookingCalendar } from '@modules/booking/application/queries/get-booking-calendar';
 import { ListBookings } from '@modules/booking/application/queries/list-bookings';
 import { ListMessages } from '@modules/booking/application/queries/list-messages';
 import {
@@ -257,6 +258,30 @@ describe('Booking Queries and Messaging Use Cases', () => {
       expect(page.counts.open).toBe(1);
     });
 
+    it.each([
+      [
+        'the list',
+        (deps: EmployeeAreaDependencies) =>
+          new ListBookings(deps).execute({ websiteId: TENANT, page: { page: 1, pageSize: 25 } }),
+      ],
+      [
+        'the calendar',
+        (deps: EmployeeAreaDependencies) =>
+          new GetBookingCalendar(deps).execute({ websiteId: TENANT }),
+      ],
+    ])('%s keeps a booking at a location beyond the ones a website names', async (_, read) => {
+      const base = makeDeps();
+      const view = await read({
+        ...base,
+        locationAdmin: {
+          ...base.locationAdmin,
+          listNames: vi.fn().mockReturnValue(okAsync({ locations: [], isTruncated: true })),
+        },
+      });
+
+      expect(view._unsafeUnwrap().items.map(({ timeZone }) => timeZone)).toEqual([BERLIN]);
+    });
+
     it('masks customer information when actor does not have contact permission', async () => {
       const deps = makeDeps({
         access: {
@@ -368,6 +393,18 @@ describe('Booking Queries and Messaging Use Cases', () => {
       expect(page.items[0]).toMatchObject({ serviceName: 'Personalausweis Beantragung' });
       expect(page.items[0]?.locationName).toBe('Bürgerbüro Mitte');
       expect(page.unread).toBe(1);
+    });
+
+    it('keeps a message about a location beyond the first ones of a long list', async () => {
+      const base = makeDeps();
+      const deps = {
+        ...base,
+        locationAdmin: { ...base.locationAdmin, list: vi.fn().mockReturnValue(okAsync([])) },
+      };
+
+      const page = await new ListMessages(deps).execute({ websiteId: TENANT, page: 1 });
+
+      expect(page._unsafeUnwrap().items).toMatchObject([{ locationName: 'Bürgerbüro Mitte' }]);
     });
 
     it('counts unread messages for the signed-in actor', async () => {

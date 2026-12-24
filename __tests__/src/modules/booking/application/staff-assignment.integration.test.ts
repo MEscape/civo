@@ -24,7 +24,7 @@ describe('open bookings and who takes them', () => {
       await harness.queries.getOpenBookings.execute({
         websiteId: String(suite.world.scope.websiteId),
       })
-    )._unsafeUnwrap();
+    )._unsafeUnwrap().items;
     const offered = open.find((o) => o.booking.id === booking.id);
     expect(offered).toBeDefined();
     expect(offered).not.toHaveProperty('booking.customer');

@@ -53,6 +53,9 @@ describe('the address of the bookings list', () => {
       page: { page: '2', pageSize: undefined },
     });
     expect(parseCalendarParams({ view: 'year' })).toMatchObject({ view: 'week', date: undefined });
+    // A day that is not on the calendar is no day: it would only be refused later, as an error page.
+    expect(parseCalendarParams({ date: '2027-02-30' }).date).toBeUndefined();
+    expect(parseBookingListParams({ from: '2027-04-31' }).from).toBeUndefined();
   });
 
   it('keeps the filters in every link and starts a new state on its first page', () => {

@@ -19,7 +19,13 @@ const CHOICES = [
   { id: LOC_OST, name: 'Bürgerbüro Ost' },
 ];
 
-function Harness({ initial }: { initial: readonly CoverageInputDto[] }) {
+function Harness({
+  initial,
+  errors = {},
+}: {
+  initial: readonly CoverageInputDto[];
+  errors?: Record<string, string>;
+}) {
   const [value, setValue] = useState<readonly CoverageInputDto[]>(initial);
   return (
     <NextIntlClientProvider
@@ -31,6 +37,7 @@ function Harness({ initial }: { initial: readonly CoverageInputDto[] }) {
         value={value}
         home={LOC_MITTE}
         choices={CHOICES}
+        errors={errors}
         onChange={(next) => {
           setValue(next);
         }}
@@ -49,6 +56,21 @@ describe('where a manager sends an employee for some days', () => {
     render(<Harness initial={[]} />);
 
     expect(screen.getByText('Not sent to another location')).toBeInTheDocument();
+  });
+
+  it('shows what a refused save said about a spell in its row', () => {
+    render(
+      <Harness
+        initial={[
+          { locationId: LOC_WEST, from: '2027-02-01', to: '2027-02-03' },
+          { locationId: LOC_OST, from: '2027-02-03', to: '2027-02-04' },
+        ]}
+        errors={{ '1.from': 'These days overlap.' }}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('These days overlap.');
+    expect(rows()[1]).toContainElement(screen.getByRole('alert'));
   });
 
   it('lists a spell with its place and its days', () => {

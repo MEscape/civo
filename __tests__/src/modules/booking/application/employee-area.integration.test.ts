@@ -178,7 +178,7 @@ describe('open bookings, sorted by preferences and narrowed by the filters', () 
       await harness.queries.getOpenBookings.execute({
         websiteId: String(suite.world.scope.websiteId),
       })
-    )._unsafeUnwrap();
+    )._unsafeUnwrap().items;
     const fitOf = (id: string) => mine.find((offer) => offer.booking.id === id)?.fit;
     expect(fitOf(morning.id)).toEqual({
       level: 'very-good',
@@ -199,7 +199,7 @@ describe('open bookings, sorted by preferences and narrowed by the filters', () 
       await harness.queries.getOpenBookings.execute({
         websiteId: String(suite.world.scope.websiteId),
       })
-    )._unsafeUnwrap();
+    )._unsafeUnwrap().items;
     expect(theirs.find((o) => o.booking.id === morning.id)?.fit.level).toBe('possible');
   });
 
@@ -210,7 +210,7 @@ describe('open bookings, sorted by preferences and narrowed by the filters', () 
         websiteId: String(suite.world.scope.websiteId),
         partOfDay: 'afternoon',
       })
-    )._unsafeUnwrap();
+    )._unsafeUnwrap().items;
     expect(afternoon.length).toBeGreaterThan(0);
     expect(afternoon.every(({ booking }) => booking.start.slice(11, 13) >= '12')).toBe(true);
 
@@ -219,15 +219,15 @@ describe('open bookings, sorted by preferences and narrowed by the filters', () 
         websiteId: String(suite.world.scope.websiteId),
         date: '2027-01-13',
       })
-    )._unsafeUnwrap();
+    )._unsafeUnwrap().items;
     expect(otherDay).toHaveLength(0);
 
     const elsewhere = (
       await harness.queries.getOpenBookings.execute({
         websiteId: String(suite.world.scope.websiteId),
-        locationId: 'not-here',
+        locationId: '00000000-0000-4000-8000-00000000dead',
       })
-    )._unsafeUnwrap();
+    )._unsafeUnwrap().items;
     expect(elsewhere).toHaveLength(0);
 
     const invalid = (

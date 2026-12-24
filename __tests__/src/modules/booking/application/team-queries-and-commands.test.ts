@@ -135,7 +135,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
       save: vi.fn().mockImplementation((_scope, change) =>
         okAsync({
           saved: change.stored,
-          withdrawnBookingIds: (change.withdraw?.bookingIds ?? []).map((bookingId: unknown) => ({
+          withdrawn: (change.withdraw?.bookingIds ?? []).map((bookingId: unknown) => ({
             bookingId,
             serviceId: toBookableServiceId('00000000-0000-4000-8000-000000000201'),
           })),
@@ -149,7 +149,7 @@ describe('Team Queries and Commands Application Use Cases', () => {
             id: toBookableResourceId('00000000-0000-4000-8000-000000000403'),
             updatedAt: move.now,
           },
-          withdrawnBookingIds: move.leave.withdraw.bookingIds.map((bookingId: unknown) => ({
+          withdrawn: move.leave.withdraw.bookingIds.map((bookingId: unknown) => ({
             bookingId,
             serviceId: toBookableServiceId('00000000-0000-4000-8000-000000000201'),
           })),
@@ -194,6 +194,36 @@ describe('Team Queries and Commands Application Use Cases', () => {
       expect(view.candidates[0]?.name).toBe('Michael Meyer');
     });
 
+    it('lists the members by the names it shows, not by those kept on their calendars', async () => {
+      const deps = makeTeamDeps();
+      const other = toActorId('actor-other');
+      vi.mocked(deps.team.listAt).mockReturnValue(
+        okAsync({
+          members: [
+            { ...storedEmployee, actorId: other, name: 'A' },
+            { ...storedEmployee, name: 'B' },
+          ],
+          isTruncated: false,
+        }),
+      );
+      vi.mocked(deps.directory.listEmployees).mockReturnValue(
+        okAsync({
+          members: [
+            { id: other, name: 'Zoe' },
+            { id: employeeActorId, name: 'Anna' },
+          ],
+          isTruncated: false,
+        }),
+      );
+
+      const result = await new GetTeam(deps).execute({
+        websiteId: TENANT,
+        locationId: String(locationId),
+      });
+
+      expect(result._unsafeUnwrap().members.map(({ name }) => name)).toEqual(['Anna', 'Zoe']);
+    });
+
     it('returns team member view with qualifications and location context', async () => {
       const deps = makeTeamDeps();
       const query = new GetTeamMember(deps);
@@ -205,6 +235,41 @@ describe('Team Queries and Commands Application Use Cases', () => {
       const view = result._unsafeUnwrap();
       expect(view.name).toBe('Sabine Schmitt');
       expect(view.qualifications).toContain('ausweise');
+    });
+
+    it('says so when there are more locations than the team can be moved to from here', async () => {
+      const deps = makeTeamDeps();
+      vi.mocked(deps.locations.listNames).mockReturnValue(
+        okAsync({ locations: [], isTruncated: true }),
+      );
+
+      const result = await new GetTeam(deps).execute({
+        websiteId: TENANT,
+        locationId: String(locationId),
+      });
+
+      expect(result._unsafeUnwrap().isTruncated).toBe(true);
+    });
+
+    it('names a location the employee already covers although the list of locations is cut', async () => {
+      const far = toBookingLocationId('00000000-0000-4000-8000-000000000999');
+      const deps = makeTeamDeps();
+      const day = { year: 2027, month: 3, day: 1 };
+      vi.mocked(deps.team.findById).mockReturnValue(
+        okAsync({ ...storedEmployee, coverage: [{ locationId: far, from: day, to: day }] }),
+      );
+      vi.mocked(deps.locations.findByIds).mockReturnValue(
+        okAsync(new Map([[far, { ...location, id: far, name: 'Bürgeramt Fern' }]])),
+      );
+
+      const result = await new GetTeamMember(deps).execute({
+        websiteId: TENANT,
+        employeeId: String(employeeResourceId),
+      });
+
+      const view = result._unsafeUnwrap();
+      expect(view.coverage.map(({ locationName }) => locationName)).toEqual(['Bürgeramt Fern']);
+      expect(view.coverageChoices).toContainEqual({ id: far, name: 'Bürgeramt Fern' });
     });
   });
 

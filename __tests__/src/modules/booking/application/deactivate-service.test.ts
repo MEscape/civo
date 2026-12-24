@@ -5,6 +5,8 @@ import { toActorId } from '@modules/auth/domain/models/ids';
 import type { ServiceAdminDependencies } from '@modules/booking/application/booking-dependencies';
 import { DeactivateService } from '@modules/booking/application/commands/deactivate-service';
 import type { DeactivateServiceInput } from '@modules/booking/application/contracts/service-inputs';
+import { PreviewServiceDeactivation } from '@modules/booking/application/queries/preview-service-deactivation';
+import { bookingDataInvalid } from '@modules/booking/domain/errors/booking-errors';
 import {
   toBookableServiceId,
   toBookingLocationId,
@@ -104,7 +106,7 @@ describe('DeactivateService', () => {
     },
     locations: {
       findById: vi.fn().mockReturnValue(okAsync(location)),
-      list: vi.fn().mockReturnValue(okAsync([location])),
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map([[location.id, location]]))),
       listNames: vi.fn().mockReturnValue(
         okAsync({
           locations: [{ id: location.id, name: location.name, zone: location.zone }],
@@ -134,6 +136,7 @@ describe('DeactivateService', () => {
       }),
     } as any,
     resources: {
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map())),
       list: vi.fn().mockReturnValue(okAsync([])),
       listSummaries: vi.fn().mockReturnValue(okAsync({ resources: [], isTruncated: false })),
     },
@@ -250,5 +253,69 @@ describe('DeactivateService', () => {
       }),
     );
     expect(deps.notifier.notify).toHaveBeenCalled();
+  });
+
+  it('changes nothing when the places the cancellations are announced for cannot be read', async () => {
+    const bId = toBookingId('00000000-0000-4000-8000-000000000301');
+    const stored = storedBooking(
+      bId,
+      locationId,
+      at('2027-01-15', '10:00'),
+      at('2027-01-15', '10:30'),
+    );
+    Object.assign(stored.booking, { status: 'confirmed' });
+    const base = makeDeps();
+    const deps = makeDeps({
+      bookings: {
+        count: vi.fn().mockReturnValue(okAsync(1)),
+        list: vi.fn().mockReturnValue(okAsync([stored])),
+      },
+      locations: {
+        ...base.locations,
+        findByIds: vi.fn().mockReturnValue(errAsync(bookingDataInvalid('location'))),
+      },
+    });
+
+    const result = await new DeactivateService(deps).execute({
+      ...defaultInput,
+      mode: 'review',
+      resolutions: [{ bookingId: bId, kind: 'cancel' }],
+    });
+
+    expect(result.isErr()).toBe(true);
+    expect(deps.services.save).not.toHaveBeenCalled();
+    expect(deps.audit.record).not.toHaveBeenCalled();
+    expect(deps.notifier.notify).not.toHaveBeenCalled();
+  });
+
+  it('lists every booking to decide on, also at a location beyond the ones a website names', async () => {
+    const stored = storedBooking(
+      '00000000-0000-4000-8000-000000000301',
+      locationId,
+      at('2027-01-15', '10:00'),
+      at('2027-01-15', '10:30'),
+    );
+    const base = makeDeps();
+    const deps = makeDeps({
+      bookings: {
+        count: vi.fn().mockReturnValue(okAsync(1)),
+        list: vi.fn().mockReturnValue(okAsync([stored])),
+      },
+      locations: {
+        ...base.locations,
+        listNames: vi.fn().mockReturnValue(okAsync({ locations: [], isTruncated: true })),
+      },
+    });
+
+    const result = await new PreviewServiceDeactivation(deps).execute({
+      websiteId: TENANT,
+      serviceId: String(serviceId),
+      locationId: String(locationId),
+      scope: 'all',
+    });
+
+    expect(result._unsafeUnwrap().bookings.map(({ bookingId }) => bookingId)).toEqual([
+      stored.booking.id,
+    ]);
   });
 });

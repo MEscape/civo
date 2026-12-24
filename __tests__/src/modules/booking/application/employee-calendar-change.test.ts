@@ -125,7 +125,9 @@ describe('employee-calendar-change service', () => {
 
     it('delegates to findResourceImpact when hours check passes', async () => {
       vi.mocked(checkInsideLocation).mockReturnValue(ok({} as never));
-      vi.mocked(findResourceImpact).mockReturnValue(okAsync({ affected: [], isTruncated: false }));
+      vi.mocked(findResourceImpact).mockReturnValue(
+        okAsync({ affected: [], examined: [], isTruncated: false }),
+      );
 
       const deps = {
         bookings: {} as any,
@@ -146,7 +148,9 @@ describe('employee-calendar-change service', () => {
     it('asks about every place the person is, or is going to be, used', async () => {
       vi.mocked(findResourceImpact).mockClear();
       vi.mocked(checkInsideLocation).mockReturnValue(ok({} as never));
-      vi.mocked(findResourceImpact).mockReturnValue(okAsync({ affected: [], isTruncated: false }));
+      vi.mocked(findResourceImpact).mockReturnValue(
+        okAsync({ affected: [], examined: [], isTruncated: false }),
+      );
       const other = { ...location, id: toBookingLocationId('loc-2') };
       const deps = {
         bookings: {} as any,
@@ -207,7 +211,8 @@ describe('employee-calendar-change service', () => {
       vi.mocked(checkInsideLocation).mockReturnValue(ok({} as never));
       vi.mocked(findResourceImpact).mockReturnValue(
         okAsync({
-          affected: [{ bookingId: 'b-1', start: '2027-01-11T09:00:00+01:00' } as any],
+          affected: [{ booking: { id: 'b-1' } } as any],
+          examined: [],
           isTruncated: false,
         }),
       );
@@ -240,14 +245,16 @@ describe('employee-calendar-change service', () => {
 
     it('saves a calendar change made by a manager', async () => {
       vi.mocked(checkInsideLocation).mockReturnValue(ok({} as never));
-      vi.mocked(findResourceImpact).mockReturnValue(okAsync({ affected: [], isTruncated: false }));
+      vi.mocked(findResourceImpact).mockReturnValue(
+        okAsync({ affected: [], examined: [], isTruncated: false }),
+      );
 
       const savedEmployee = { ...employee, updatedAt: now };
       const deps = {
         locations: { findByIds: vi.fn().mockReturnValue(okAsync(new Map())) },
         bookings: {} as any,
         team: {
-          save: vi.fn().mockReturnValue(okAsync({ saved: savedEmployee, withdrawnBookingIds: [] })),
+          save: vi.fn().mockReturnValue(okAsync({ saved: savedEmployee, withdrawn: [] })),
         },
         audit: { record: vi.fn() },
       };
@@ -274,10 +281,8 @@ describe('employee-calendar-change service', () => {
       vi.mocked(checkInsideLocation).mockReturnValue(ok({} as never));
       vi.mocked(findResourceImpact).mockReturnValue(
         okAsync({
-          affected: [
-            { bookingId: 'b-1', start: '2027-01-11T09:00:00+01:00' } as any,
-            { bookingId: 'b-2', start: '2027-01-11T10:00:00+01:00' } as any,
-          ],
+          affected: [{ booking: { id: 'b-1' } } as any, { booking: { id: 'b-2' } } as any],
+          examined: [],
           isTruncated: false,
         }),
       );
@@ -285,7 +290,7 @@ describe('employee-calendar-change service', () => {
       const save = vi.fn().mockReturnValue(
         okAsync({
           saved: savedEmployee,
-          withdrawnBookingIds: [
+          withdrawn: [
             { bookingId: toBookingId('b-1'), serviceId: toBookableServiceId('svc-1') },
             { bookingId: toBookingId('b-2'), serviceId: toBookableServiceId('svc-1') },
           ],
@@ -325,12 +330,12 @@ describe('employee-calendar-change service', () => {
 
     it('tells the employee what a manager changed, and tells nobody about their own change', async () => {
       vi.mocked(checkInsideLocation).mockReturnValue(ok({} as never));
-      vi.mocked(findResourceImpact).mockReturnValue(okAsync({ affected: [], isTruncated: false }));
+      vi.mocked(findResourceImpact).mockReturnValue(
+        okAsync({ affected: [], examined: [], isTruncated: false }),
+      );
       const save = vi
         .fn()
-        .mockReturnValue(
-          okAsync({ saved: { ...employee, updatedAt: now }, withdrawnBookingIds: [] }),
-        );
+        .mockReturnValue(okAsync({ saved: { ...employee, updatedAt: now }, withdrawn: [] }));
       const deps = {
         locations: { findByIds: vi.fn().mockReturnValue(okAsync(new Map())) },
         bookings: {} as any,

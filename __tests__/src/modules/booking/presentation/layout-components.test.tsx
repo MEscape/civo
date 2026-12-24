@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BookingAdminPage } from '@modules/booking/presentation/components/shared/booking-admin-page';
 import { DetailFact } from '@modules/booking/presentation/components/shared/detail-fact';
-import { DetailPanel } from '@modules/booking/presentation/components/shared/detail-panel';
 import { FormSection } from '@modules/booking/presentation/components/shared/form-section';
 import { StatusChip } from '@modules/booking/presentation/components/shared/status-chip';
 
@@ -72,32 +71,16 @@ describe('StatusChip', () => {
   });
 });
 
-describe('DetailPanel', () => {
-  it('is a region named by its title, with labelled facts and the actions that belong to it', () => {
+describe('DetailFact', () => {
+  it('is a term with its value', () => {
     render(
-      <DetailPanel
-        title="Passport"
-        subtitle="Tue 22 Apr, 09:00"
-        status={<span>Open</span>}
-        actions={<button type="button">Assign</button>}
-      >
+      <dl>
         <DetailFact label="Citizen">Julia Becker</DetailFact>
-        <DetailFact label="Needs">Counter 3</DetailFact>
-      </DetailPanel>,
+      </dl>,
     );
 
-    const region = screen.getByRole('region', { name: 'Passport' });
-    expect(region).toHaveTextContent('Tue 22 Apr, 09:00');
-    expect(region).toHaveTextContent('Open');
-    expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
-      'Citizen',
-      'Needs',
-    ]);
-    expect(screen.getAllByRole('definition').map((value) => value.textContent)).toEqual([
-      'Julia Becker',
-      'Counter 3',
-    ]);
-    expect(screen.getByRole('button', { name: 'Assign' })).toBeInTheDocument();
+    expect(screen.getByRole('term')).toHaveTextContent('Citizen');
+    expect(screen.getByRole('definition')).toHaveTextContent('Julia Becker');
   });
 });
 

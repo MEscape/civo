@@ -8,7 +8,6 @@ import {
 } from '@modules/booking/presentation/forms/location-form-values';
 import {
   locationInputSchema,
-  pathOf,
   updateLocationSchema,
 } from '@modules/booking/presentation/schemas/location-schema';
 
@@ -108,13 +107,19 @@ describe('the location form schema', () => {
 
 describe('the path of a refused field', () => {
   it('names list positions as numbers, the way the form library addresses them', () => {
-    expect(pathOf('openingHours.weekly.0.intervals.12.end')).toEqual([
+    const weekly = officeWeek({
+      2: { intervals: [{ start: '08:00', end: '07:00' }], breaks: [] },
+    });
+    const result = locationInputSchema.safeParse(
+      locationInput({ openingHours: { weekly, exceptions: [] } }),
+    );
+
+    expect(result.error?.issues.map(({ path }) => path.slice(0, 5))).toContainEqual([
       'openingHours',
       'weekly',
-      0,
+      2,
       'intervals',
-      12,
-      'end',
+      0,
     ]);
   });
 });

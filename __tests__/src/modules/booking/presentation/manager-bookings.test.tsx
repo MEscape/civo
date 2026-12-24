@@ -48,7 +48,7 @@ vi.mock('@modules/booking/presentation/actions/unassign-employee-action', () => 
 }));
 
 const NAMES: BookingNamesDto = {
-  isServicesTruncated: false,
+  isTruncated: false,
   locations: [
     { id: 'loc-west', name: 'Bürgerbüro West', timeZone: 'Europe/Berlin', today: '2027-01-12' },
   ],

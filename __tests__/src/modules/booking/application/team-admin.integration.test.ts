@@ -190,7 +190,7 @@ describe('the team (real Postgres)', () => {
       const elsewhere = await harness.commands.setUpTeamMember.execute({
         websiteId: String(suite.world.scope.websiteId),
         actorId: carla(),
-        locationId: 'no-such-location',
+        locationId: '00000000-0000-4000-8000-00000000dead',
       });
 
       expect(stranger._unsafeUnwrapErr()).toMatchObject({
@@ -235,16 +235,16 @@ describe('the team (real Postgres)', () => {
       });
     });
 
-    it('grants qualifications, keeps a first-version service offer, and the employee is told', async () => {
+    it('sets exactly the qualifications granted, and the employee is told', async () => {
       await db.orm.public.BookableResource.where({ id: anna() }).updateAndCount({
-        skills: ['ausweise', 'svc-old'],
+        skills: ['ausweise', 'pass'],
       });
 
       (await change({ qualifications: ['meldewesen', ' ausweise '] }))._unsafeUnwrap();
       const row = await db.orm.public.BookableResource.where({ id: anna() }).first();
       const view = await memberView();
 
-      expect(row?.skills).toEqual(['svc-old', 'ausweise', 'meldewesen']);
+      expect(row?.skills).toEqual(['ausweise', 'meldewesen']);
       expect(view.qualifications).toEqual(['ausweise', 'meldewesen']);
       harness.actAs(employee());
       expect((await inbox()).map(({ type }) => type)).toEqual(['calendar_changed']);

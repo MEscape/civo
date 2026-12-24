@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { toTenantId } from '@modules/auth';
 import {
-  linksFor,
-  loadResourcesServing,
   qualificationsOf,
+  resolveLinks,
   toResourceOption,
   toServiceResources,
 } from '@modules/booking/application/services/service-resources';
 import type { BookableResource } from '@modules/booking/domain/models/bookable-resource';
+import type { BookableResourceId } from '@modules/booking/domain/models/ids';
 import {
   toBookableResourceId,
   toBookingLocationId,
@@ -54,28 +54,6 @@ describe('service-resources application service', () => {
     availability: null,
     coverage: [],
   };
-
-  describe('loadResourcesServing', () => {
-    it('loads resources that serve the given location via repository filter', async () => {
-      const list = vi.fn().mockReturnValue(okAsync([employeeResource, roomResource]));
-      const deps = {
-        resources: {
-          list,
-          listSummaries: vi.fn(),
-        },
-      };
-
-      const result = await loadResourcesServing(deps, scope, locationId);
-      expect(result.isOk()).toBe(true);
-      expect(list).toHaveBeenCalledWith(
-        scope,
-        expect.objectContaining({ servingLocationId: locationId }),
-      );
-      const serving = result._unsafeUnwrap();
-      expect(serving).toHaveLength(2);
-      expect(serving.map((r) => r.id)).toEqual([employeeResource.id, roomResource.id]);
-    });
-  });
 
   describe('qualificationsOf', () => {
     it('extracts unique, sorted qualifications from employee resources', () => {
@@ -125,26 +103,48 @@ describe('service-resources application service', () => {
     });
   });
 
-  describe('linksFor', () => {
-    it('validates and creates links for non-employee serving resources', () => {
-      const wanted = [{ resourceId: roomResource.id, isRequired: true }];
-      const result = linksFor(wanted, [roomResource, employeeResource]);
-      expect(result.isOk()).toBe(true);
+  describe('resolveLinks', () => {
+    const elsewhere: BookableResource = {
+      ...roomResource,
+      id: toBookableResourceId('00000000-0000-4000-8000-000000000303'),
+      locationId: toBookingLocationId('00000000-0000-4000-8000-000000000102'),
+      coverage: [],
+    };
+    const known = [employeeResource, roomResource, elsewhere];
+    const findByIds = vi.fn((_scope: BookingScope, ids: readonly BookableResourceId[]) =>
+      okAsync(new Map(known.filter(({ id }) => ids.includes(id)).map((one) => [one.id, one]))),
+    );
+    const resolve = (resources: ReadonlyArray<{ resourceId: string; isRequired: boolean }>) =>
+      resolveLinks({ resources: { findByIds, list: vi.fn(), listSummaries: vi.fn() } }, scope, {
+        locationId,
+        resources,
+      });
+
+    it('links the resources the form names, read by their ids', async () => {
+      const result = await resolve([{ resourceId: roomResource.id, isRequired: true }]);
+
+      expect(findByIds).toHaveBeenLastCalledWith(scope, [roomResource.id]);
       expect(result._unsafeUnwrap()).toEqual([
         { resourceId: roomResource.id, resourceType: 'room', isRequired: true },
       ]);
     });
 
-    it('reports error when an employee resource or unknown resource is linked', () => {
-      const wanted = [
-        { resourceId: employeeResource.id, isRequired: true }, // employee cannot be linked
-        { resourceId: '00000000-0000-4000-8000-000000000999', isRequired: false }, // missing
-      ];
-      const result = linksFor(wanted, [roomResource, employeeResource]);
-      expect(result.isErr()).toBe(true);
+    it('refuses an employee, a resource of another location, an unknown one and no id at its row', async () => {
+      const result = await resolve([
+        { resourceId: employeeResource.id, isRequired: true },
+        { resourceId: roomResource.id, isRequired: true },
+        { resourceId: elsewhere.id, isRequired: true },
+        { resourceId: '00000000-0000-4000-8000-000000000999', isRequired: false },
+        { resourceId: 'not-an-id', isRequired: false },
+      ]);
+
       const error = result._unsafeUnwrapErr();
-      expect(error.fieldErrors['resources.0.resourceId']).toBeDefined();
-      expect(error.fieldErrors['resources.1.resourceId']).toBeDefined();
+      expect(error.kind === 'validation' && Object.keys(error.fieldErrors)).toEqual([
+        'resources.0.resourceId',
+        'resources.2.resourceId',
+        'resources.3.resourceId',
+        'resources.4.resourceId',
+      ]);
     });
   });
 });

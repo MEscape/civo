@@ -14,7 +14,7 @@ import { db } from '@lib/db';
 import { closeDatabase, createWorld, stored } from './persistence-fixtures';
 import { at, unwrap } from './time-fixtures';
 
-import type { BookingSpec, World } from './persistence-fixtures';
+import type { BookingSpec, World, WorldOptions } from './persistence-fixtures';
 
 /** The moment every write of the persistence tests happens. */
 export const NOW = at('2027-01-10', '12:00');
@@ -54,11 +54,11 @@ export const version = ({ booking }: NewBooking) => ({
  * the helpers every persistence test uses. The world is read through `suite.world`, which exists
  * once `beforeAll` has run.
  */
-export function useWorld() {
+export function useWorld(options: WorldOptions = {}) {
   let current: World | undefined;
 
   beforeAll(async () => {
-    current = await createWorld();
+    current = await createWorld(options);
   });
 
   afterAll(async () => {

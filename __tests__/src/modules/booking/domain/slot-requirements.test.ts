@@ -4,16 +4,12 @@ import { prepareScheduling } from '@modules/booking/domain/scheduling/prepare-sc
 import type { ResourceRequirement } from '@modules/booking/domain/scheduling/scheduling-types';
 import { assessSlot, findSlots } from '@modules/booking/domain/scheduling/slot-engine';
 import { createStartWindow } from '@modules/booking/domain/scheduling/start-window';
-import { createLocalDateRange } from '@modules/booking/domain/time/local-date-range';
 
 import { MONDAY, NOW, WORKDAY, schedule } from '../support/booking-fixtures';
 import { BERLIN, at, day, rulesOf, unwrap } from '../support/time-fixtures';
 
 function planned(requirements: ResourceRequirement[]) {
-  const range = createLocalDateRange(day(MONDAY), day(MONDAY), 62);
-  if (range === null) {
-    throw new Error('fixture');
-  }
+  const range = { from: day(MONDAY), to: day(MONDAY) };
   const scheduling = unwrap(
     prepareScheduling({
       zone: BERLIN,

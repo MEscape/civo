@@ -4,8 +4,8 @@ import { toTenantId } from '@modules/auth';
 import {
   countsOf,
   daysView,
+  loadViews,
   resolveBookingFilter,
-  viewsOf,
 } from '@modules/booking/application/services/booking-filter';
 import { toBookingId, toBookingLocationId, toWebsiteId } from '@modules/booking/domain/models/ids';
 import type { BookingScope, StoredBooking } from '@modules/booking/domain/ports/booking.repository';
@@ -33,6 +33,10 @@ describe('booking-filter application service', () => {
   };
 
   const fakeDeps = {
+    locations: {
+      findById: () => okAsync(storedLocation),
+      findByIds: () => okAsync(new Map([[storedLocation.id, storedLocation]])),
+    },
     locationAdmin: {
       list: () => okAsync([storedLocation]),
       listNames: () =>
@@ -78,7 +82,6 @@ describe('booking-filter application service', () => {
         const filter = result.value;
         expect(filter.statuses).toHaveLength(6); // BOOKING_STATUSES
         expect(filter.assignment).toBeUndefined();
-        expect(filter.locations.size).toBe(1);
         expect(filter.query.span).toBeDefined();
       }
     });
@@ -171,7 +174,7 @@ describe('booking-filter application service', () => {
     });
   });
 
-  describe('viewsOf', () => {
+  describe('loadViews', () => {
     const storedBooking1: StoredBooking = {
       tenantId: toTenantId('00000000-0000-4000-8000-000000000001'),
       booking: makeBooking({
@@ -196,24 +199,29 @@ describe('booking-filter application service', () => {
       }),
     };
 
-    it('creates booking views with customer when withCustomer is true', () => {
-      const locations = new Map([['00000000-0000-4000-8000-000000000101', storedLocation as any]]);
-      const views = viewsOf([storedBooking1, storedBookingMissingLocation], locations as any, {
-        websiteId: toWebsiteId('website-1'),
+    it('refuses instead of dropping a booking whose location cannot be found', async () => {
+      const result = await loadViews(fakeDeps as any, scope, {
+        stored: [storedBooking1, storedBookingMissingLocation],
         withCustomer: true,
       });
+
+      expect(result.isErr()).toBe(true);
+    });
+
+    it('creates booking views with customer when withCustomer is true', async () => {
+      const views = (
+        await loadViews(fakeDeps as any, scope, { stored: [storedBooking1], withCustomer: true })
+      )._unsafeUnwrap();
 
       expect(views).toHaveLength(1);
       expect(views[0]?.id).toBe('b-1');
       expect(views[0]?.customer).toEqual({ firstName: 'Alice', email: 'alice@example.com' });
     });
 
-    it('masks customer when withCustomer is false', () => {
-      const locations = new Map([['00000000-0000-4000-8000-000000000101', storedLocation as any]]);
-      const views = viewsOf([storedBooking1], locations as any, {
-        websiteId: toWebsiteId('website-1'),
-        withCustomer: false,
-      });
+    it('masks customer when withCustomer is false', async () => {
+      const views = (
+        await loadViews(fakeDeps as any, scope, { stored: [storedBooking1], withCustomer: false })
+      )._unsafeUnwrap();
 
       expect(views).toHaveLength(1);
       expect(views[0]?.customer).toBeNull();

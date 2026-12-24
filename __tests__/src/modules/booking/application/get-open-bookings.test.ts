@@ -170,7 +170,7 @@ describe('GetOpenBookings', () => {
     const query = new GetOpenBookings(deps);
     const result = await query.execute({ websiteId: 'tenant-1' });
     expect(result.isOk()).toBe(true);
-    expect(result._unsafeUnwrap()).toEqual([]);
+    expect(result._unsafeUnwrap()).toEqual({ items: [], isTruncated: false });
   });
 
   it('returns empty list if no open bookings exist in repository', async () => {
@@ -182,7 +182,7 @@ describe('GetOpenBookings', () => {
     const query = new GetOpenBookings(deps);
     const result = await query.execute({ websiteId: 'tenant-1' });
     expect(result.isOk()).toBe(true);
-    expect(result._unsafeUnwrap()).toEqual([]);
+    expect(result._unsafeUnwrap()).toEqual({ items: [], isTruncated: false });
   });
 
   it('returns offered open bookings when eligible and maps labels and fit', async () => {
@@ -215,7 +215,7 @@ describe('GetOpenBookings', () => {
     const query = new GetOpenBookings(deps);
     const result = await query.execute({ websiteId: 'tenant-1' });
     expect(result.isOk()).toBe(true);
-    const views = result._unsafeUnwrap();
+    const views = result._unsafeUnwrap().items;
     expect(views).toHaveLength(1);
     expect(views[0]?.booking.id).toBe(stored.booking.id);
     expect(views[0]?.labels.serviceName).toBe('Personalausweis');
@@ -258,6 +258,39 @@ describe('GetOpenBookings', () => {
     const query = new GetOpenBookings(deps);
     const result = await query.execute({ websiteId: 'tenant-1' });
     expect(result.isOk()).toBe(true);
-    expect(result._unsafeUnwrap()).toHaveLength(0);
+    expect(result._unsafeUnwrap().items).toHaveLength(0);
+  });
+
+  it('reads only what can start on the chosen day, so earlier bookings cannot crowd it out', async () => {
+    const listOpen = vi.fn().mockReturnValue(okAsync([]));
+    const deps = makeDeps({ bookings: { listOpen } as any });
+
+    await new GetOpenBookings(deps).execute({ websiteId: 'tenant-1', date: '2027-03-28' });
+
+    expect(listOpen).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        startsIn: {
+          start: Date.parse('2027-03-27T10:00:00Z'),
+          end: Date.parse('2027-03-29T12:00:00Z'),
+        },
+      }),
+    );
+  });
+
+  it('says when there are more open bookings than it looked at', async () => {
+    const many = Array.from({ length: 101 }, (_, index) =>
+      storedBooking(`b-${index}`, locationFacts.id, at(MONDAY, '10:00'), at(MONDAY, '10:30')),
+    );
+    const deps = makeDeps({
+      bookings: {
+        listOpen: vi.fn().mockReturnValue(okAsync(many)),
+        listBlocking: vi.fn().mockReturnValue(okAsync({ bookings: [], isComplete: true })),
+      } as any,
+    });
+
+    const result = await new GetOpenBookings(deps).execute({ websiteId: 'tenant-1' });
+
+    expect(result._unsafeUnwrap().isTruncated).toBe(true);
   });
 });

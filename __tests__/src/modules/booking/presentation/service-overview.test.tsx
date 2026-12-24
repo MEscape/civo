@@ -8,7 +8,7 @@ import enBooking from '@modules/booking/presentation/i18n/en.json';
 
 import { expectNoViolations } from '../../../support/a11y';
 import { renderServer } from '../support/server-render';
-import { SHARED_SERVICE, serviceDto } from '../support/service-dtos';
+import { MEETING_ROOM, SHARED_SERVICE, serviceDto } from '../support/service-dtos';
 
 vi.mock('@i18n/server', () => ({
   getTranslations: () =>
@@ -84,6 +84,14 @@ describe('the overview of a service', () => {
     expect(text(/Rules/)).toContain(
       'Booking 1 day–90 days · Cancellation until 1 day · Qualification Ausweise',
     );
+  });
+
+  it('warns that nothing is reserved when every resource is optional and no employee is needed', async () => {
+    await renderOverview(
+      serviceDto({ employee: 'none', resources: [{ ...MEETING_ROOM, isRequired: false }] }),
+    );
+
+    expect(screen.getByText(/needs neither an employee nor a required resource/)).toBeVisible();
   });
 
   it('gives each part its own way in, named by the part, and none to someone who may only look', async () => {

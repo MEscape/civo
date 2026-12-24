@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { beforeEach } from 'vitest';
 
 import type { ServiceInput } from '@modules/booking/application/contracts/service-inputs';
@@ -63,7 +65,7 @@ export function useServiceSuite() {
   /** A second location of the same website, with the same hours, for tests that need two places. */
   async function addLocation(name: string): Promise<string> {
     const site = String(suite.world.scope.websiteId);
-    const id = `${site}-${name.toLowerCase().replace(/\W+/g, '-')}`;
+    const id = randomUUID();
     const west = await db.orm.public.BookingLocation.where({ id: locationId() }).first();
     await db.orm.public.BookingLocation.create({
       id,

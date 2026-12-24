@@ -114,13 +114,12 @@ describe('Adopt, Reactivate, and Create Bookable Service', () => {
         }
         return okAsync(null);
       }),
-      list: vi.fn().mockReturnValue(okAsync([location1, location2])),
-      listNames: vi.fn().mockReturnValue(
-        okAsync({
-          locations: [location1, location2].map(({ id, name, zone }) => ({ id, name, zone })),
-          isTruncated: false,
-        }),
-      ),
+      findByIds: vi
+        .fn()
+        .mockReturnValue(
+          okAsync(new Map([location1, location2].map((location) => [location.id, location]))),
+        ),
+      listNames: vi.fn(),
     },
     services: {
       findById: vi.fn().mockReturnValue(okAsync(storedService)),
@@ -160,6 +159,7 @@ describe('Adopt, Reactivate, and Create Bookable Service', () => {
       }),
     } as any,
     resources: {
+      findByIds: vi.fn().mockReturnValue(okAsync(new Map())),
       list: vi.fn().mockReturnValue(okAsync([])),
       listSummaries: vi.fn().mockReturnValue(okAsync({ resources: [], isTruncated: false })),
     },

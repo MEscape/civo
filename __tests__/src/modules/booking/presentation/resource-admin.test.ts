@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBookableResourceAction } from '@modules/booking/presentation/actions/create-bookable-resource-action';
 import { updateBookableResourceAction } from '@modules/booking/presentation/actions/update-bookable-resource-action';
 import {
-  firstResourceStepWith,
   parseResourceStep,
+  resourcePartOfPath,
 } from '@modules/booking/presentation/forms/resource-steps';
 import { todayBar } from '@modules/booking/presentation/forms/resource-today-bar';
 import { resourceFormSchema } from '@modules/booking/presentation/schemas/resource-schema';
@@ -97,10 +97,10 @@ describe('the wizard of a resource', () => {
     expect(parseResourceStep('nope')).toBe('basics');
   });
 
-  it('goes back to the first step that holds a refused field', () => {
-    expect(firstResourceStepWith(['openingHours.exceptions.0.to', 'capacity'])).toBe('basics');
-    expect(firstResourceStepWith(['followsLocation'])).toBe('availability');
-    expect(firstResourceStepWith([])).toBeUndefined();
+  it('knows which step a refused field is on', () => {
+    expect(resourcePartOfPath('openingHours.exceptions.0.to')).toBe('availability');
+    expect(resourcePartOfPath('followsLocation')).toBe('availability');
+    expect(resourcePartOfPath('capacity')).toBe('basics');
   });
 });
 
@@ -117,6 +117,7 @@ describe('the bar of today', () => {
           { start: '2027-01-11T13:00:00+01:00', end: '2027-01-11T15:30:00+01:00', isFull: true },
         ],
         peak: 2,
+        isTruncated: false,
       },
       range,
     );
@@ -130,7 +131,10 @@ describe('the bar of today', () => {
 
   it('is nothing on a day the location is closed', () => {
     expect(
-      todayBar({ timeZone: 'Europe/Berlin', window: null, busy: [], peak: 0 }, range),
+      todayBar(
+        { timeZone: 'Europe/Berlin', window: null, busy: [], peak: 0, isTruncated: false },
+        range,
+      ),
     ).toBeNull();
   });
 });

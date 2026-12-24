@@ -83,7 +83,11 @@ describe('availability', () => {
   it('answers "website not found" for a website that does not exist, without a tenant to guess', async () => {
     const error = (
       await harness.queries.getAvailableSlots.execute(
-        target({ websiteId: 'no-such-site', from: '2027-01-12', to: '2027-01-12' }),
+        target({
+          websiteId: '00000000-0000-4000-8000-00000000dead',
+          from: '2027-01-12',
+          to: '2027-01-12',
+        }),
       )
     )._unsafeUnwrapErr();
     expect(error.code).toBe(CODES.websiteNotFound);

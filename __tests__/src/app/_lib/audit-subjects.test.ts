@@ -63,7 +63,7 @@ beforeEach(() => {
     okAsync({ dataSources: [], datasets: [{ id: 'd1', name: 'Events' }], isTruncated: false }),
   );
   queries.bookingNames.mockReturnValue(
-    okAsync({ locations: [], services: [], isServicesTruncated: false, resources: [] }),
+    okAsync({ locations: [], services: [], isTruncated: false, resources: [] }),
   );
 });
 

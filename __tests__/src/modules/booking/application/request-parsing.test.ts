@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  parseDateRange,
-  parseSpan,
-  parseStart,
-} from '@modules/booking/application/services/request-parsing';
+import { parseDateRange, parseStart } from '@modules/booking/application/services/request-parsing';
 import { BOOKING_VALIDATION_CODES as CODES } from '@modules/booking/domain/errors/booking-errors';
 
 describe('booking request-parsing application service', () => {
@@ -61,42 +57,15 @@ describe('booking request-parsing application service', () => {
       }
     });
 
+    it('counts both ends towards maxDays, and takes a single day', () => {
+      // 1 January to 3 March is exactly 62 days.
+      expect(parseDateRange({ from: '2027-01-01', to: '2027-03-03' }, 62).isOk()).toBe(true);
+      expect(parseDateRange({ from: '2027-01-01', to: '2027-03-04' }, 62).isOk()).toBe(false);
+      expect(parseDateRange({ from: '2027-01-11', to: '2027-01-11' }, 1).isOk()).toBe(true);
+    });
+
     it('rejects when range exceeds maxDays', () => {
       const tooLong = parseDateRange({ from: '2027-01-01', to: '2027-01-20' }, 10);
-      expect(tooLong.isErr()).toBe(true);
-      if (tooLong.isErr()) {
-        expect(tooLong.error.fieldErrors['to']).toContain(CODES.dateRangeTooLong);
-      }
-    });
-  });
-
-  describe('parseSpan', () => {
-    it('parses valid span within maxDays', () => {
-      const result = parseSpan({ from: '2027-01-10T00:00:00Z', to: '2027-01-12T00:00:00Z' }, 7);
-      expect(result.isOk()).toBe(true);
-      if (result.isOk()) {
-        expect(result.value.end).toBeGreaterThan(result.value.start);
-      }
-    });
-
-    it('rejects invalid from or to instants', () => {
-      const bad = parseSpan({ from: 'not-an-instant', to: '2027-01-12T00:00:00Z' }, 7);
-      expect(bad.isErr()).toBe(true);
-
-      const badTo = parseSpan({ from: '2027-01-10T00:00:00Z', to: 'not-an-instant' }, 7);
-      expect(badTo.isErr()).toBe(true);
-    });
-
-    it('rejects when to is before or equal to from', () => {
-      const bad = parseSpan({ from: '2027-01-12T00:00:00Z', to: '2027-01-10T00:00:00Z' }, 7);
-      expect(bad.isErr()).toBe(true);
-      if (bad.isErr()) {
-        expect(bad.error.fieldErrors['to']).toContain(CODES.dateRangeInvalid);
-      }
-    });
-
-    it('rejects when span exceeds maxDays in milliseconds', () => {
-      const tooLong = parseSpan({ from: '2027-01-01T00:00:00Z', to: '2027-01-20T00:00:00Z' }, 5);
       expect(tooLong.isErr()).toBe(true);
       if (tooLong.isErr()) {
         expect(tooLong.error.fieldErrors['to']).toContain(CODES.dateRangeTooLong);

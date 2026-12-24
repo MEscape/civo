@@ -85,9 +85,9 @@ describe('public holds', () => {
     expect(other.isOk()).toBe(true);
   });
 
-  it('lets a visitor whose address cannot be determined hold, under the website cap only', async () => {
+  it('refuses a visitor whose address cannot be determined: nobody could count their holds', async () => {
     client = UNRESOLVED_CLIENT;
 
-    expect((await hold('16:00')).isOk()).toBe(true);
+    expect((await hold('16:00'))._unsafeUnwrapErr().code).toBe(CODES.rateLimiterFailed);
   });
 });

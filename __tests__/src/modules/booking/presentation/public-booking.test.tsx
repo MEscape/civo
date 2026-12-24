@@ -285,6 +285,45 @@ describe('the booking journey', () => {
   });
 });
 
+describe('a time that was reserved', () => {
+  it('is lost when the employee it was reserved with is gone: the visitor picks another', async () => {
+    await reachTimes();
+    mocks.hold.mockReturnValueOnce(ok(bookingOf('held')));
+    await press(/^09:00/);
+    await screen.findByRole('heading', { name: 'Your details' });
+    const panel = within(screen.getByRole('tabpanel', { name: 'Book an appointment' }));
+    fireEvent.change(panel.getByRole('textbox', { name: 'E-mail address' }), {
+      target: { value: 'mira@example.org' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    mocks.confirm.mockReturnValue(refused('booking.assignment_incomplete'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Book now' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This time was just taken');
+    expect(screen.getByRole('heading', { name: 'At what time?' })).toBeInTheDocument();
+  });
+
+  it('is given back at once when the visitor chooses another place', async () => {
+    await reachTimes();
+    mocks.hold.mockReturnValueOnce(ok(bookingOf('held')));
+    await press(/^09:00/);
+    await screen.findByRole('heading', { name: 'Your details' });
+    for (const heading of ['At what time?', 'On which day?']) {
+      await press('Back');
+      await screen.findByRole('heading', { name: heading });
+    }
+    await press('Back');
+    expect(mocks.release).not.toHaveBeenCalled();
+
+    await press('Town hall East');
+
+    await waitFor(() => {
+      expect(mocks.release).toHaveBeenCalledWith({ websiteId: 'site', bookingId: 'bk-1' });
+    });
+    expect(mocks.release).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('my booking', () => {
   it('opens with the number of the link filled in, and answers a wrong address with "not found"', async () => {
     window.history.replaceState(null, '', '/?manage=7KQ2M9XB4C');

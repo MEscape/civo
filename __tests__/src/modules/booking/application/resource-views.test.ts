@@ -55,6 +55,7 @@ describe('resource-views application service', () => {
   };
 
   const context: ResourceContext = {
+    isTodayTruncated: false,
     isUsersTruncated: false,
     location,
     today: [

@@ -16,7 +16,7 @@ import { at, between, unwrap } from '../support/time-fixtures';
 const ALL = ['held', 'confirmed', 'cancelled', 'completed', 'no_show', 'expired'] as const;
 
 describe('booking queries (real Postgres)', () => {
-  const suite = useWorld();
+  const suite = useWorld({ isAlwaysOpen: true });
 
   describe('the calendar', () => {
     const FEBRUARY_FIRST = between('2027-02-01', '00:00', '23:59');

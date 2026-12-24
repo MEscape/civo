@@ -1,7 +1,7 @@
 /**
  * A resource with several places (a room for two) takes that many overlapping bookings and no
- * more, also when the requests arrive together. The exclusion constraint leaves such units out, so
- * the count under the resource lock is the guarantee; only a real Postgres can show it holds.
+ * more, also when the requests arrive together. The count under the resource lock is the only
+ * guarantee; only a real Postgres can show it holds.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -32,7 +32,7 @@ describe('a resource with several places (real Postgres)', () => {
       resourceId: suite.world.ids.room,
     })
       .where({ isActive: true })
-      .select('bookingId', 'usesPlace')
+      .select('bookingId')
       .all();
 
   beforeEach(async () => {
@@ -54,9 +54,7 @@ describe('a resource with several places (real Postgres)', () => {
     expect(outcomes.flatMap((outcome) => (outcome.isErr() ? [outcome.error.code] : []))).toEqual(
       Array(4).fill(CODES.resourceTaken),
     );
-    const units = await liveRoomUnits();
-    expect(units).toHaveLength(2);
-    expect(units.every((unit) => unit.usesPlace)).toBe(true);
+    expect(await liveRoomUnits()).toHaveLength(2);
   });
 
   it('takes a booking at another time when the room is full at one', async () => {
@@ -74,15 +72,16 @@ describe('a resource with several places (real Postgres)', () => {
     await setPlaces(1);
 
     expect((await bookRoom('narrow', '09:00'))._unsafeUnwrapErr().code).toBe(CODES.resourceTaken);
-    const [unit] = await liveRoomUnits();
-    expect(unit?.usesPlace).toBe(true);
   });
 
-  it('keeps a room with one place under the exclusion constraint', async () => {
+  it('takes one booking at a time in a room with one place, however many ask at once', async () => {
     await setPlaces(1);
-    expect((await bookRoom('only', '09:00')).isOk()).toBe(true);
 
-    const [unit] = await liveRoomUnits();
-    expect(unit?.usesPlace).toBe(false);
+    const outcomes = await Promise.all(
+      Array.from({ length: 4 }, (_, n) => bookRoom(`only-${n}`, '09:00')),
+    );
+
+    expect(outcomes.filter((outcome) => outcome.isOk())).toHaveLength(1);
+    expect(await liveRoomUnits()).toHaveLength(1);
   });
 });

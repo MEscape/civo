@@ -11,7 +11,6 @@ import { prepareScheduling } from '@modules/booking/domain/scheduling/prepare-sc
 import { assessSlot, findSlots } from '@modules/booking/domain/scheduling/slot-engine';
 import { appointmentAt } from '@modules/booking/domain/scheduling/slot-rules';
 import { createStartWindow } from '@modules/booking/domain/scheduling/start-window';
-import { createLocalDateRange } from '@modules/booking/domain/time/local-date-range';
 
 import { MONDAY, NOW, minutes } from '../support/booking-fixtures';
 import { BERLIN, at, between, clock, day, rulesOf, unwrap } from '../support/time-fixtures';
@@ -82,10 +81,7 @@ describe('the engine holds every resource for what the occupancy says', () => {
   function schedulingWith(options: {
     readonly room: { busy: Array<ReturnType<typeof between>>; margins: [number, number] };
   }) {
-    const range = createLocalDateRange(day(MONDAY), day(MONDAY), 62);
-    if (range === null) {
-      throw new Error('fixture: range');
-    }
+    const range = { from: day(MONDAY), to: day(MONDAY) };
     const workday = between(MONDAY, '08:00', '17:00');
     const [setup, teardown] = options.room.margins;
     return unwrap(
@@ -166,10 +162,7 @@ describe('the engine holds every resource for what the occupancy says', () => {
   });
 
   it('holds a resource without margins like staff, for the service’s own buffers', () => {
-    const range = createLocalDateRange(day(MONDAY), day(MONDAY), 62);
-    if (range === null) {
-      throw new Error('fixture: range');
-    }
+    const range = { from: day(MONDAY), to: day(MONDAY) };
     const workday = between(MONDAY, '08:00', '17:00');
     const scheduling = unwrap(
       prepareScheduling({

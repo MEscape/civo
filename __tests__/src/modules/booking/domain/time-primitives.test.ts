@@ -16,7 +16,7 @@ import {
   parseLocalDate,
   weekdayOf,
 } from '@modules/booking/domain/time/local-date';
-import { createLocalDateRange, datesOf } from '@modules/booking/domain/time/local-date-range';
+import { datesOf } from '@modules/booking/domain/time/local-date-range';
 import { MAX_MINUTES, minutesToMs, parseMinutes } from '@modules/booking/domain/time/minutes';
 import { formatTimeOfDay, parseTimeOfDay } from '@modules/booking/domain/time/time-of-day';
 
@@ -151,22 +151,16 @@ describe('local dates', () => {
 });
 
 describe('local date ranges', () => {
-  it('includes both ends', () => {
-    const range = createLocalDateRange(day('2027-01-11'), day('2027-01-13'), 62);
-    expect(range?.from).toEqual(day('2027-01-11'));
-    expect(range === null ? [] : datesOf(range).map(formatLocalDate)).toEqual([
-      '2027-01-11',
-      '2027-01-12',
-      '2027-01-13',
-    ]);
-  });
+  it('list every day, both ends included', () => {
+    const datesFrom = (from: string, to: string) =>
+      datesOf({ from: day(from), to: day(to) }).map(formatLocalDate);
 
-  it('is valid for a single day and refuses a reversed or too long range', () => {
-    expect(createLocalDateRange(day('2027-01-11'), day('2027-01-11'), 62)).not.toBeNull();
-    expect(createLocalDateRange(day('2027-01-12'), day('2027-01-11'), 62)).toBeNull();
-    // 1 January to 3 March is exactly 62 days, both ends included.
-    expect(createLocalDateRange(day('2027-01-01'), day('2027-03-04'), 62)).toBeNull();
-    expect(createLocalDateRange(day('2027-01-01'), day('2027-03-03'), 62)).not.toBeNull();
+    expect(datesFrom('2027-01-31', '2027-02-02')).toEqual([
+      '2027-01-31',
+      '2027-02-01',
+      '2027-02-02',
+    ]);
+    expect(datesFrom('2027-01-11', '2027-01-11')).toEqual(['2027-01-11']);
   });
 });
 

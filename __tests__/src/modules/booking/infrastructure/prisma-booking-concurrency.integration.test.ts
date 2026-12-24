@@ -37,7 +37,7 @@ const codesOfFailures = (outcomes: readonly Outcome[]) =>
   outcomes.flatMap((outcome) => (outcome.isErr() ? [outcome.error.code] : []));
 
 describe('concurrent bookings (real Postgres)', () => {
-  const suite = useWorld();
+  const suite = useWorld({ isAlwaysOpen: true });
 
   const create = (spec: Parameters<typeof stored>[1]) =>
     repository.create(suite.world.scope, stored(suite.world, spec), NOW);

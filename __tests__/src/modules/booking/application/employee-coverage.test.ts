@@ -7,7 +7,6 @@ import { isWorkingAt } from '@modules/booking/domain/models/employee-coverage';
 import type { CoverageSpell } from '@modules/booking/domain/models/employee-coverage';
 import { toBookingLocationId } from '@modules/booking/domain/models/ids';
 import type { WeeklyHours } from '@modules/booking/domain/scheduling/weekly-hours';
-import { createLocalDateRange } from '@modules/booking/domain/time/local-date-range';
 
 import { LOCATION, MONDAY, OTHER_LOCATION, employee } from '../support/booking-fixtures';
 import { BERLIN, between, day } from '../support/time-fixtures';
@@ -42,7 +41,7 @@ const away: CoverageSpell = {
   from: day(TUESDAY),
   to: day(WEDNESDAY),
 };
-const range = createLocalDateRange(day(MONDAY), day(FRIDAY), 62)!;
+const range = { from: day(MONDAY), to: day(FRIDAY) };
 const person = employee('anna', { coverage: [away] });
 
 describe('where a person works on a day', () => {

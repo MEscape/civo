@@ -6,12 +6,14 @@ import {
   assignResource,
   assignmentStateOf,
   releaseAssignment,
+  withdrawResource,
 } from '@modules/booking/domain/assignment/booking-assignment';
 import { BOOKING_ERROR_CODES as CODES } from '@modules/booking/domain/errors/booking-errors';
 import { findInvariantViolations } from '@modules/booking/domain/lifecycle/booking-invariants';
 import type { ServiceRequirement } from '@modules/booking/domain/models/bookable-service';
 import type { Booking } from '@modules/booking/domain/models/booking';
 import { toBookableResourceId, toBookingId } from '@modules/booking/domain/models/ids';
+import { asInstant } from '@modules/booking/domain/time/instant';
 
 import {
   NOW,
@@ -207,19 +209,37 @@ describe('handing an assignment back', () => {
   });
 });
 
+describe('an employee who is no longer there', () => {
+  const ben = toBookableResourceId('ben');
+  const reserved = (expiresAt: number) =>
+    makeBooking({
+      status: 'held',
+      customer: null,
+      holdExpiresAt: asInstant(expiresAt),
+      assignments: [unitOf('ben')],
+    });
+
+  it('is taken off a time a visitor is still reserving, which stays reserved', () => {
+    const next = withdrawResource(reserved(NOW + 1), ben, NOW);
+
+    expect(next?.status).toBe('held');
+    expect(next?.assignments).toEqual([unitOf(null)]);
+  });
+
+  it('is left on a reservation that has run out', () => {
+    expect(withdrawResource(reserved(NOW), ben, NOW)).toBeNull();
+  });
+});
+
 describe('the assignment state', () => {
-  it('is open while a unit waits, assigned when all are filled, and conflict when told so', () => {
-    expect(assignmentStateOf(makeBooking({ assignments: [unitOf(null)] }), false)).toBe('open');
-    expect(assignmentStateOf(makeBooking({ assignments: [unitOf('ben')] }), false)).toBe(
-      'assigned',
-    );
-    expect(assignmentStateOf(makeBooking({ assignments: [unitOf('ben')] }), true)).toBe('conflict');
-    expect(assignmentStateOf(makeBooking({ assignments: [unitOf(null)] }), true)).toBe('conflict');
+  it('is open while a unit waits, and assigned when all are filled', () => {
+    expect(assignmentStateOf(makeBooking({ assignments: [unitOf(null)] }))).toBe('open');
+    expect(assignmentStateOf(makeBooking({ assignments: [unitOf('ben')] }))).toBe('assigned');
   });
 
   it('is not a status: the lifecycle statuses are unchanged by it', () => {
     const open = makeBooking({ assignments: [unitOf(null)] });
     expect(open.status).toBe('confirmed');
-    expect(assignmentStateOf(open, false)).toBe('open');
+    expect(assignmentStateOf(open)).toBe('open');
   });
 });

@@ -170,7 +170,7 @@ describe('taking over a service as a link', () => {
     const empty = await addLocation('Leer');
     const third = await addLocation('Dritter');
     const wrongSource = await adopt(original.id, third, 'copy', empty);
-    const unknown = await adopt('no-such-service', south, 'copy');
+    const unknown = await adopt('00000000-0000-4000-8000-00000000dead', south, 'copy');
 
     expect(again._unsafeUnwrapErr().code).toBe(CODES.serviceAlreadyOffered);
     expect(here._unsafeUnwrapErr().code).toBe(CODES.serviceAlreadyOffered);

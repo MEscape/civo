@@ -9,7 +9,6 @@ import type {
 import { findSlots } from '@modules/booking/domain/scheduling/slot-engine';
 import type { SlotRulesInput } from '@modules/booking/domain/scheduling/slot-rules';
 import { createStartWindow } from '@modules/booking/domain/scheduling/start-window';
-import { createLocalDateRange } from '@modules/booking/domain/time/local-date-range';
 import type { TimeInterval } from '@modules/booking/domain/time/time-interval';
 import type { TimeZone } from '@modules/booking/domain/time/time-zone';
 
@@ -32,10 +31,7 @@ export interface Setup {
 export function inputOf(setup: Setup): SchedulingInput {
   const zone = setup.zone ?? BERLIN;
   const [from, to] = setup.range ?? [MONDAY, MONDAY];
-  const range = createLocalDateRange(day(from), day(to), 400);
-  if (range === null) {
-    throw new Error('fixture: range');
-  }
+  const range = { from: day(from), to: day(to) };
   const now = setup.now ?? { date: '2027-01-01', time: '08:00' };
   return {
     zone,

@@ -11,7 +11,7 @@ import {
 } from '@modules/booking/presentation/forms/team-list';
 import type { TeamListView } from '@modules/booking/presentation/forms/team-list';
 import enBooking from '@modules/booking/presentation/i18n/en.json';
-import { ANY_FILTER } from '@modules/booking/presentation/schemas/parse-service-list-input';
+import { ANY_FILTER } from '@modules/booking/presentation/schemas/list-params-schema';
 
 import enApp from '@i18n/messages/en.json';
 

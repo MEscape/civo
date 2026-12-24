@@ -54,7 +54,20 @@ const POLICY = {
   allowedActors: ['customer', 'employee', 'manager'],
 };
 
-export async function createWorld(): Promise<World> {
+/** Open day and night, for tests that only need many different times. */
+const ALWAYS_OPEN = {
+  weekly: Array.from({ length: 7 }, () => ({
+    intervals: [{ start: '00:00', end: '24:00' }],
+    breaks: [],
+  })),
+  exceptions: [],
+};
+
+export interface WorldOptions {
+  readonly isAlwaysOpen?: boolean;
+}
+
+export async function createWorld({ isAlwaysOpen = false }: WorldOptions = {}): Promise<World> {
   const site = randomUUID();
   const otherSite = randomUUID();
   const ids = {
@@ -94,7 +107,7 @@ export async function createWorld(): Promise<World> {
     websiteId: site,
     name: 'Rathaus West',
     timeZone: 'Europe/Berlin',
-    openingHours: STORED_WORKING_WEEK,
+    openingHours: isAlwaysOpen ? ALWAYS_OPEN : STORED_WORKING_WEEK,
   });
   const resource = (
     id: string,

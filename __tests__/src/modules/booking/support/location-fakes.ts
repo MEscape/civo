@@ -12,6 +12,7 @@ import type {
   BookingEvent,
 } from '@modules/booking/domain/ports/booking-audit-log.port';
 import type {
+  BookingCountQuery,
   BookingListQuery,
   BookingScope,
   StoredBooking,
@@ -128,7 +129,7 @@ export class FakeLocations implements LocationAdminRepository {
 
 /** Read-only bookings, filtered the way the repository filters them (span of start times, status, location). */
 export function fakeBookings(stored: readonly StoredBooking[]) {
-  const matching = (query: BookingListQuery) =>
+  const matching = (query: BookingCountQuery) =>
     stored
       .filter(({ booking }) => booking.start >= query.span.start && booking.start < query.span.end)
       .filter(({ booking }) => query.statuses.includes(booking.status))
@@ -139,7 +140,7 @@ export function fakeBookings(stored: readonly StoredBooking[]) {
   return {
     list: (_scope: BookingScope, query: BookingListQuery) =>
       okAsync(matching(query).slice(query.offset ?? 0, (query.offset ?? 0) + query.limit)),
-    count: (_scope: BookingScope, query: BookingListQuery) => okAsync(matching(query).length),
+    count: (_scope: BookingScope, query: BookingCountQuery) => okAsync(matching(query).length),
   };
 }
 

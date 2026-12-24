@@ -76,6 +76,18 @@ describe('the booking message', () => {
     ).toBe(true);
   });
 
+  it('writes a service or a name as it was typed, whatever signs are in it', () => {
+    const mail = renderBookingEmail(
+      { ...NOTICE, serviceName: 'Kosten $& {date}', recipientName: "Mira $' {name}" },
+      { ...options, locale: 'de' },
+    );
+
+    expect(mail.subject).toBe('Termin gebucht: Kosten $& {date}, 11.01.2027');
+    expect(mail.text).toContain("Hallo Mira $' {name},");
+    expect(mail.text).toContain('Ihr Termin „Kosten $& {date}“ ist gebucht.');
+    expect(mail.attachments[0]?.content).toContain('In einer Stunde: Kosten $& {date}');
+  });
+
   it('cancels in English without a calendar file or a link to change it', () => {
     const mail = renderBookingEmail(
       { ...NOTICE, kind: 'cancelled', serviceName: null },

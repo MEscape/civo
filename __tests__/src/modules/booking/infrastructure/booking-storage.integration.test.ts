@@ -31,7 +31,7 @@ import {
 import { unwrap } from '../support/time-fixtures';
 
 describe('storing and reading bookings (real Postgres)', () => {
-  const suite = useWorld();
+  const suite = useWorld({ isAlwaysOpen: true });
 
   describe('a booking and its units', () => {
     it('reads back what it stored, units and customer included', async () => {
@@ -117,7 +117,7 @@ describe('storing and reading bookings (real Postgres)', () => {
         NOW,
       );
 
-      expect(again._unsafeUnwrapErr()).toMatchObject({ code: CODES.referenceTaken });
+      expect(again._unsafeUnwrapErr()).toMatchObject({ code: CODES.bookingIdTaken });
       expect(unwrap(await bookings.findById(world.scope, first.booking.id))?.booking.start).toBe(
         first.booking.start,
       );

@@ -29,7 +29,7 @@ import { NOW, bookings, shifted, useWorld, version } from '../support/persistenc
 import { at, between, unwrap } from '../support/time-fixtures';
 
 describe('changing a booking (real Postgres)', () => {
-  const suite = useWorld();
+  const suite = useWorld({ isAlwaysOpen: true });
 
   const save = (change: NewBooking, from: NewBooking, now = NOW) =>
     bookings.save(suite.world.scope, { stored: change, expected: version(from), now });
