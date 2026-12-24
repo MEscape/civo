@@ -18,17 +18,17 @@ function isOfferedField(field: PropFieldDescriptor, placesMaps: boolean): boolea
 
 /**
  * The fields a session may edit: the SAME rule the server enforces on
- * save (`editablePropKeys`), so the panel never offers an edit that the
- * save would refuse.
+ * save (`municipalPropKeys` for whoever may not restructure), so the panel
+ * never offers an edit that the save would refuse.
  */
 export function visibleFields(
   descriptor: ComponentDescriptor,
   canRestructure: boolean,
   catalog: ComponentCatalog,
 ): readonly PropFieldDescriptor[] {
-  const allowed = catalog.editablePropKeys(descriptor.type, canRestructure);
+  const municipal = catalog.municipalPropKeys(descriptor.type);
   const placesMaps = descriptor.fields.some((field) => field.control === 'map');
   return descriptor.fields.filter(
-    (field) => (allowed === null || allowed.has(field.key)) && isOfferedField(field, placesMaps),
+    (field) => (canRestructure || municipal.has(field.key)) && isOfferedField(field, placesMaps),
   );
 }

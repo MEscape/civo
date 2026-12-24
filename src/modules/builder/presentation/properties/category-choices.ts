@@ -1,20 +1,13 @@
 import { unique } from '@lib/utils';
 
+import { optionsByKey } from './options-by-key';
+
 import type { CategoryOptionsDto } from '../dto/category-options-dto';
 
 interface CategoryChoiceRequest {
   readonly kind: string;
   /** The datasets the node is bound to; empty while it shows sample data. */
   readonly datasetIds: readonly string[];
-}
-
-const NONE: readonly string[] = [];
-
-function lookup(
-  table: Readonly<Record<string, readonly string[]>>,
-  key: string,
-): readonly string[] {
-  return Object.hasOwn(table, key) ? (table[key] ?? NONE) : NONE;
 }
 
 /**
@@ -27,9 +20,9 @@ export function categoryChoices(
   request: CategoryChoiceRequest,
 ): readonly string[] {
   if (request.datasetIds.length === 0) {
-    return lookup(options.sampleByKind, request.kind);
+    return optionsByKey(options.sampleByKind, request.kind);
   }
-  return unique(request.datasetIds.flatMap((id) => lookup(options.byDataset, id))).sort(
+  return unique(request.datasetIds.flatMap((id) => optionsByKey(options.byDataset, id))).sort(
     (first, second) => first.localeCompare(second),
   );
 }

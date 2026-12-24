@@ -89,10 +89,7 @@ export interface ComponentDescriptor {
   /** At most one on a page: a second is refused when placed and when saved. */
   readonly isSingleton: boolean;
   readonly fields: readonly PropFieldDescriptor[];
-  /**
-   * Prop keys a municipality editor may change. Today `municipality` is the
-   * only restricted mode; a second one means a per-mode map here.
-   */
+  /** The only prop keys someone who may not restructure pages can change. */
   readonly municipalPropKeys: readonly string[];
   /** The default node a fresh instance starts from. */
   readonly blueprint: NodeBlueprint;

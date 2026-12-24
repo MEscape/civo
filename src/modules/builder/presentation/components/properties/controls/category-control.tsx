@@ -1,6 +1,7 @@
 import { useTranslations } from '@i18n/client';
 
 import { categoryChoices } from '../../../properties/category-choices';
+import { storedText, storedTexts } from '../../../properties/stored-values';
 import { useBuilderSession } from '../../../state/builder-session-context';
 
 import { NullableSelectControl } from './nullable-select-control';
@@ -8,14 +9,9 @@ import { NullableSelectControl } from './nullable-select-control';
 import type { ControlProps } from './control-props';
 
 function boundDatasetIds(nodeProps: ControlProps['nodeProps']): readonly string[] {
-  const primary = nodeProps['datasetId'];
-  const further = nodeProps['additionalDatasetIds'];
-  return [
-    ...(typeof primary === 'string' && primary !== '' ? [primary] : []),
-    ...(Array.isArray(further)
-      ? further.filter((entry): entry is string => typeof entry === 'string' && entry !== '')
-      : []),
-  ];
+  const primary = storedText(nodeProps['datasetId']);
+  const further = storedTexts(nodeProps['additionalDatasetIds']);
+  return primary === null ? further : [primary, ...further];
 }
 
 /**
@@ -31,7 +27,7 @@ export function CategoryControl({ id, field, value, nodeProps, onChange, onCommi
     kind === null
       ? []
       : categoryChoices(categoryOptions, { kind, datasetIds: boundDatasetIds(nodeProps) });
-  const stored = typeof value === 'string' && value !== '' ? value : null;
+  const stored = storedText(value);
   const staleLabel =
     stored !== null && !choices.includes(stored)
       ? t('properties.category.storedValue', { value: stored })

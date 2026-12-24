@@ -10,5 +10,3 @@ export interface CategoryOptionsDto {
   /** The sample data's category values per content kind. */
   readonly sampleByKind: Readonly<Record<string, readonly string[]>>;
 }
-
-export const NO_CATEGORY_OPTIONS: CategoryOptionsDto = { byDataset: {}, sampleByKind: {} };

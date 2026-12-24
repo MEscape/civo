@@ -16,7 +16,6 @@ type DraftRenderOutcome =
  */
 export async function requestDraftRender(
   page: { readonly websiteId: string; readonly pageId: string },
-
   children: PageConfigInput['children'],
   /** `preview` draws the page as visitors will see it; the default is the editing canvas. */
   view: 'canvas' | 'preview' = 'canvas',
@@ -25,7 +24,7 @@ export async function requestDraftRender(
     const result = await renderDraftPageAction({
       ...page,
       config: { type: 'page', children },
-      ...(view === 'preview' ? { isPreview: true } : {}),
+      isPreview: view === 'preview',
     });
     return result.ok
       ? { ok: true, node: result.data }

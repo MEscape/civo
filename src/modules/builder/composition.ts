@@ -30,7 +30,7 @@ import { RenderDraftPage } from './application/queries/render-draft-page';
 import { ResolvePageTitles } from './application/queries/resolve-page-titles';
 import { createComponentCatalog } from './domain/models/component-catalog';
 import { restorePageConfig } from './domain/models/page-config';
-import { datasetUsesOf, savedMapIdsOf } from './domain/models/page-dataset-usage';
+import { datasetUsesOf, savedMapUsesOf } from './domain/models/page-resource-usage';
 import { AuthBuilderAccess } from './infrastructure/access/auth-builder-access';
 import {
   LEVEL_BY_EVENT,
@@ -56,7 +56,9 @@ import type {
 } from './application/contracts/page-views';
 import type { ReleasePageView } from './application/contracts/release-page-views';
 import type { ListPagesForReleaseError } from './application/queries/list-pages-for-release';
-import type { DatasetUse } from './domain/models/page-dataset-usage';
+import type { ComponentCatalog } from './domain/models/component-catalog';
+import type { PageConfig } from './domain/models/page-config';
+import type { ResourceUse } from './domain/models/page-resource-usage';
 
 /**
  * The module's composition root: the one file that knows both the
@@ -190,29 +192,28 @@ export function restoreStoredPageConfig(
 /** Which stored page holds the booking, for links that name the website and not a page. */
 export { findBookingPagePath } from './application/services/find-booking-page';
 
-/**
- * The components of stored page JSON (a release snapshot's page, say) that
- * read datasets, found through the builder's own catalog. A tree that cannot
- * be read reads nothing. Lets another module answer "is this dataset live?"
- * without its own tree walker.
- */
-export function datasetUsesInStoredPage(stored: unknown): readonly DatasetUse[] {
+/** What stored page JSON uses, found through the builder's own catalog. A tree that cannot be read uses nothing. */
+function idsInStoredPage(
+  stored: unknown,
+  usesOf: (config: PageConfig, catalog: ComponentCatalog) => readonly ResourceUse[],
+): ReadonlySet<string> {
   return restorePageConfig(stored).match(
-    (config) => datasetUsesOf(config, getComponents()),
-    () => [],
+    (config) => new Set(usesOf(config, getComponents()).map((use) => use.resourceId)),
+    () => new Set<string>(),
   );
 }
 
 /**
- * The saved maps stored page JSON places, found through the builder's own catalog. A tree that
- * cannot be read places none. Lets another module answer "is this map on a page?" without its
- * own tree walker.
+ * The datasets stored page JSON (a release snapshot's page, say) reads. Lets another module
+ * answer "is this dataset live?" without its own tree walker.
  */
+export function datasetIdsInStoredPage(stored: unknown): ReadonlySet<string> {
+  return idsInStoredPage(stored, datasetUsesOf);
+}
+
+/** The saved maps stored page JSON places: "is this map on a page?", likewise. */
 export function savedMapIdsInStoredPage(stored: unknown): ReadonlySet<string> {
-  return restorePageConfig(stored).match(
-    (config) => savedMapIdsOf(config, getComponents()),
-    () => new Set<string>(),
-  );
+  return idsInStoredPage(stored, savedMapUsesOf);
 }
 
 /**

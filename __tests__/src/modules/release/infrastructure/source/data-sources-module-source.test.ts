@@ -16,7 +16,7 @@ function source(isTruncated: boolean) {
         actorId: toActorId('actor-1'),
         tenantId: toTenantId('website-1'),
       }),
-    usesInStoredPage: () => [],
+    idsInStoredPage: () => new Set(['live']),
     draftUsage: () => okAsync({ byDataset: { visible: [] }, isTruncated }),
     mapUsage: () => okAsync({ datasetIds: [] }),
     inUse: () => conflictError('dataset.in_use', 'Used.'),
@@ -36,5 +36,9 @@ describe('data source release adapter', () => {
     expect([
       ...(await source(false).datasetsInDrafts(toWebsiteId('website-1')))._unsafeUnwrap(),
     ]).toEqual(['visible']);
+  });
+
+  it('names the datasets a stored page reads', () => {
+    expect([...source(false).datasetsInStoredPage({})]).toEqual(['live']);
   });
 });

@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { BUILDER_ERROR_CODES } from '@modules/builder/domain/errors/builder-errors';
 import {
-  toNullablePage,
+  toPage,
   toPageListItem,
   toReleasePage,
-  toSavedRevision,
 } from '@modules/builder/infrastructure/prisma/page-record-mapper';
 
 import { dateToInstant } from '@lib/db';
@@ -27,10 +26,8 @@ const BASE_RECORD = {
 const VALID_CONFIG = { type: 'page', children: [] };
 
 describe('page-record-mapper', () => {
-  it('restores a valid page record and handles null cleanly', () => {
-    expect(toNullablePage(null)._unsafeUnwrap()).toBeNull();
-
-    const restored = toNullablePage({ ...BASE_RECORD, configs: [{ content: VALID_CONFIG }] });
+  it('restores a valid page record', () => {
+    const restored = toPage({ ...BASE_RECORD, configs: [{ content: VALID_CONFIG }] });
     expect(restored._unsafeUnwrap()).toMatchObject({
       id: BASE_RECORD.id,
       tenantId: BASE_RECORD.tenantId,
@@ -43,13 +40,13 @@ describe('page-record-mapper', () => {
   });
 
   it('fails closed with pageConfigCorrupted when a page has missing or invalid config JSON', () => {
-    const missing = toNullablePage({ ...BASE_RECORD, configs: [] });
+    const missing = toPage({ ...BASE_RECORD, configs: [] });
     expect(missing._unsafeUnwrapErr()).toMatchObject({
       kind: 'unexpected',
       code: BUILDER_ERROR_CODES.pageConfigCorrupted,
     });
 
-    const damaged = toNullablePage({ ...BASE_RECORD, configs: [{ content: { bad: true } }] });
+    const damaged = toPage({ ...BASE_RECORD, configs: [{ content: { bad: true } }] });
     expect(damaged._unsafeUnwrapErr()).toMatchObject({
       kind: 'unexpected',
       code: BUILDER_ERROR_CODES.pageConfigCorrupted,
@@ -74,13 +71,6 @@ describe('page-record-mapper', () => {
     });
     expect(toReleasePage({ ...BASE_RECORD, configs: [{ content: 42 }] }).state).toEqual({
       status: 'config_invalid',
-    });
-  });
-
-  it('maps saved revision timestamps back to UTC Date', () => {
-    expect(toSavedRevision({ version: 4, updatedAt: INSTANT })).toEqual({
-      version: 4,
-      savedAt: NOW,
     });
   });
 });

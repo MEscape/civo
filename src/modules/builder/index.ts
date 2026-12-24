@@ -12,7 +12,7 @@ export { getBuilderQueries, loadEditorSession } from './composition';
 export {
   createSystemPage,
   listPagesForRelease,
-  datasetUsesInStoredPage,
+  datasetIdsInStoredPage,
   savedMapIdsInStoredPage,
   findBookingPagePath,
   restoreStoredPageConfig,
@@ -42,5 +42,4 @@ export type {
   SavedRevisionView,
 } from './application/contracts/page-views';
 export type { ReleasePageView } from './application/contracts/release-page-views';
-export type { MapPageUseView, MapUsageView } from './application/contracts/map-usage-views';
 export { PagesOverviewTile } from './presentation/components/pages/pages-overview-tile';

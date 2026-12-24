@@ -1,5 +1,6 @@
 import { useTranslations } from '@i18n/client';
 
+import { storedText } from '../../../properties/stored-values';
 import { useBuilderSession } from '../../../state/builder-session-context';
 
 import { NullableSelectControl } from './nullable-select-control';
@@ -13,7 +14,7 @@ import type { ControlProps } from './control-props';
 export function BookingCategoryControl({ id, value, onChange, onCommit }: ControlProps) {
   const t = useTranslations('builder');
   const { categories } = useBuilderSession().bookingChoices;
-  const stored = typeof value === 'string' && value !== '' ? value : null;
+  const stored = storedText(value);
   const staleLabel =
     stored !== null && !categories.includes(stored)
       ? t('properties.booking.staleCategory', { value: stored })

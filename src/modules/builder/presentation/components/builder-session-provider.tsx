@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 
 import { Provider } from 'react-redux';
 
-import { NO_CATEGORY_OPTIONS } from '../dto/category-options-dto';
 import { useSessionStore } from '../hooks/use-session-store';
 import { BuilderSessionContext } from '../state/builder-session-context';
 
@@ -16,12 +15,11 @@ import type { EditorSessionDto } from '../dto/editor-session-dto';
 interface BuilderSessionProviderProps {
   readonly session: EditorSessionDto;
   readonly datasetOptions: DatasetOptionsByKind;
-  /** Category values for `category` controls; omitted when no component asks for them. */
-  readonly categoryOptions?: CategoryOptionsDto;
+  readonly categoryOptions: CategoryOptionsDto;
   /** The services and categories the booking component can be narrowed to (empty when unknown). */
   readonly bookingChoices: BookingChoicesDto;
   /** A component to select when the editor opens (`?select=`); ignored unless it is on the page. */
-  readonly initialSelection?: string | undefined;
+  readonly initialSelection: string | undefined;
   readonly children: ReactNode;
 }
 
@@ -33,7 +31,7 @@ interface BuilderSessionProviderProps {
 export function BuilderSessionProvider({
   session,
   datasetOptions,
-  categoryOptions = NO_CATEGORY_OPTIONS,
+  categoryOptions,
   bookingChoices,
   initialSelection,
   children,

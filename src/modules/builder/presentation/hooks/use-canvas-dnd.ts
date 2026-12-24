@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
 
 import { createCanvasDragController } from '../dnd/canvas-drag-controller';
@@ -55,12 +55,11 @@ export function useCanvasDnd(containerRef: RefObject<HTMLElement | null>): Canva
       },
     }),
   );
-  const subscribe = useCallback(
-    (onChange: () => void) => controller.subscribe(onChange),
-    [controller],
+  const state = useSyncExternalStore(
+    controller.subscribe,
+    controller.getSnapshot,
+    controller.getSnapshot,
   );
-  const getSnapshot = useCallback(() => controller.getSnapshot(), [controller]);
-  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   // Leaving edit mode (preview) cancels any active drag and re-attaches when returning.
   useEffect(() => {

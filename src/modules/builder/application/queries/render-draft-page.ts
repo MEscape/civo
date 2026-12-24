@@ -17,12 +17,11 @@ type RenderDraftPageError = BuilderAccessError | FindPageSummaryError | ActorLim
  * Renders an unsaved draft for the editor canvas and the component preview.
  *
  * The website whose data the components preview against is read from the
- * STORED page, never from the request. Previously a caller could name any
- * website and have data-aware components render with its data. Unregistered
- * component types are rendered as placeholders, not rejected: a draft may
- * still contain a since-removed component, and the editor must be able to
- * show it so it can be deleted. Only the summary is loaded because this
- * runs on every debounced edit, and each editor has a budget of renders.
+ * STORED page, never from the request. Unregistered component types are
+ * rendered as placeholders, not rejected: a draft may still contain a
+ * since-removed component, and the editor must be able to show it so it can
+ * be deleted. Only the summary is loaded because this runs on every debounced
+ * edit, and each editor has a budget of renders.
  */
 export class RenderDraftPage<TOutput> {
   constructor(private readonly deps: RenderDraftPageDependencies<TOutput>) {}
@@ -37,7 +36,7 @@ export class RenderDraftPage<TOutput> {
           this.deps.renderer.render({
             websiteId: page.websiteId,
             children: config.children,
-            isPreview: input.isPreview === true,
+            isPreview: input.isPreview,
           }),
         ),
       );

@@ -1,3 +1,5 @@
+import type { AppResult } from '@lib/result';
+
 import { BUILDER_ERROR_CODES } from '../../application/contracts/builder-constraints';
 import {
   APPEND_INDEX,
@@ -14,102 +16,84 @@ import {
 import { noticeRaised } from './builder-actions';
 import { commit } from './node-edit-commit';
 
-import type { BuilderDispatch, BuilderRootState } from './builder-store';
+import type { BuilderThunkExtra } from './builder-store';
 import type { BuilderThunk } from './builder-thunk';
 import type {
   ActiveDrag,
   ComponentCatalog,
   DropTarget,
+  EditorSnapshot,
   InsertedComponent,
-  PageNode,
+  NodeOperationError,
   PageNodeId,
   Placement,
 } from '../../application/contracts/editor-model';
 
-function toSnapshot(inserted: InsertedComponent) {
+/**
+ * Every change to the page's structure runs through here: refused with a notice when this session
+ * may not restructure pages, whoever calls it (a button, a shortcut, a drag). The edit answers the
+ * document's next state, or `null` when there is nothing to do.
+ */
+function restructure(
+  edit: (
+    present: EditorSnapshot,
+    extra: BuilderThunkExtra,
+  ) => AppResult<EditorSnapshot, NodeOperationError> | null,
+): BuilderThunk {
+  return (dispatch, getState, extra) => {
+    const { document, ui } = getState();
+    if (!ui.canRestructure) {
+      dispatch(noticeRaised(BUILDER_ERROR_CODES.structureChangeNotPermitted));
+      return;
+    }
+    const outcome = edit(document.history.present, extra);
+    if (outcome !== null) {
+      dispatch(commit(outcome));
+    }
+  };
+}
+
+function toSnapshot(inserted: InsertedComponent): EditorSnapshot {
   return { children: inserted.tree, selectedNodeId: inserted.newNodeId };
 }
 
-/** Guards every structural thunk so keyboard or programmatic callers respect edit capabilities. */
-function requireRestructure(state: BuilderRootState, dispatch: BuilderDispatch): boolean {
-  if (state.ui.canRestructure) {
-    return true;
-  }
-  dispatch(noticeRaised(BUILDER_ERROR_CODES.structureChangeNotPermitted));
-  return false;
-}
-
 /**
- * Click-to-add goes to the page root when the component may live there,
- * else into the selected container, else nowhere.
+ * Click-to-add goes to the page root when the component may live there, else
+ * into the selected container. The root is also the answer when neither takes
+ * it: inserting there is refused with the reason.
  */
-function resolveAppendPlacement({
-  children,
-  selectedId,
-  componentType,
-  catalog,
-}: {
-  readonly children: readonly PageNode[];
-  readonly selectedId: PageNodeId | null;
-  readonly componentType: string;
-  readonly catalog: ComponentCatalog;
-}): Placement | null {
-  if (catalog.canNest(null, componentType)) {
-    return { parentId: null, index: APPEND_INDEX };
-  }
-  const selected = selectedId === null ? null : findNode(children, selectedId);
-  return selected !== null && catalog.canNest(selected.type, componentType)
-    ? { parentId: selected.id, index: APPEND_INDEX }
-    : null;
+function resolveAppendPlacement(
+  { children, selectedNodeId }: EditorSnapshot,
+  componentType: string,
+  catalog: ComponentCatalog,
+): Placement {
+  const selected = selectedNodeId === null ? null : findNode(children, selectedNodeId);
+  const goesIntoSelected =
+    selected !== null &&
+    !catalog.canNest(null, componentType) &&
+    catalog.canNest(selected.type, componentType);
+  return { parentId: goesIntoSelected ? selected.id : null, index: APPEND_INDEX };
 }
 
 export function insertComponent(componentType: string): BuilderThunk {
-  return (dispatch, getState, { catalog, createIdSeed }) => {
-    const state = getState();
-    if (!requireRestructure(state, dispatch)) {
-      return;
-    }
-    const { children, selectedNodeId } = state.document.history.present;
-    const placement = resolveAppendPlacement({
-      children,
-      selectedId: selectedNodeId,
-      componentType,
+  return restructure((present, { catalog, createIdSeed }) =>
+    insertNewComponent({
+      nodes: present.children,
       catalog,
-    });
-    if (placement === null) {
-      dispatch(noticeRaised(BUILDER_ERROR_CODES.placementRejected));
-      return;
-    }
-    dispatch(
-      commit(
-        insertNewComponent({
-          nodes: children,
-          catalog,
-          componentType,
-          placement,
-          idSeed: createIdSeed(),
-        }).map(toSnapshot),
-      ),
-    );
-  };
+      componentType,
+      placement: resolveAppendPlacement(present, componentType, catalog),
+      idSeed: createIdSeed(),
+    }).map(toSnapshot),
+  );
 }
 
 export function removeNodeById(nodeId: PageNodeId): BuilderThunk {
-  return (dispatch, getState) => {
-    const state = getState();
-    if (!requireRestructure(state, dispatch)) {
-      return;
-    }
-    const { children, selectedNodeId } = state.document.history.present;
-    dispatch(
-      commit(
-        removeNode(children, nodeId).map((tree) => ({
-          children: tree,
-          selectedNodeId: nextSelectionAfterRemoval(children, nodeId, selectedNodeId),
-        })),
-      ),
-    );
-  };
+  return restructure(({ children, selectedNodeId }) =>
+    removeNode(children, nodeId).map((tree) => ({
+      children: tree,
+      selectedNodeId: nextSelectionAfterRemoval(children, nodeId, selectedNodeId),
+    })),
+  );
 }
 
 export function removeSelectedNode(): BuilderThunk {
@@ -122,85 +106,42 @@ export function removeSelectedNode(): BuilderThunk {
 }
 
 export function duplicateNodeById(nodeId: PageNodeId): BuilderThunk {
-  return (dispatch, getState, { catalog, createIdSeed }) => {
-    const state = getState();
-    if (!requireRestructure(state, dispatch)) {
-      return;
-    }
-    const { children } = state.document.history.present;
-    dispatch(
-      commit(
-        duplicateNode(children, { nodeId, idSeed: createIdSeed() }, catalog).map(
-          ({ tree, newNodeId }) => ({
-            children: tree,
-            selectedNodeId: newNodeId,
-          }),
-        ),
-      ),
-    );
-  };
+  return restructure(({ children }, { catalog, createIdSeed }) =>
+    duplicateNode(children, { nodeId, idSeed: createIdSeed() }, catalog).map(toSnapshot),
+  );
 }
 
 /** Moves a node one step among its siblings; a no-op at the ends. */
 export function moveNodeBy(nodeId: PageNodeId, direction: -1 | 1): BuilderThunk {
-  return (dispatch, getState, { catalog }) => {
-    const state = getState();
-    if (!requireRestructure(state, dispatch)) {
-      return;
-    }
-    const { children, selectedNodeId } = state.document.history.present;
+  return restructure(({ children, selectedNodeId }, { catalog }) => {
     const placement = stepPlacement(children, nodeId, direction);
-    if (placement === null) {
-      return;
-    }
-    dispatch(
-      commit(
-        moveNode(children, { nodeId, placement }, catalog).map((tree) => ({
+    return placement === null
+      ? null
+      : moveNode(children, { nodeId, placement }, catalog).map((tree) => ({
           children: tree,
           selectedNodeId,
-        })),
-      ),
-    );
-  };
+        }));
+  });
 }
 
 /** Applies a finished drag: inserts a palette component or moves an existing node. */
 export function applyDrop(source: ActiveDrag, target: DropTarget): BuilderThunk {
-  return (dispatch, getState, { catalog, createIdSeed }) => {
-    const state = getState();
-    if (!requireRestructure(state, dispatch)) {
-      return;
-    }
-    const { children } = state.document.history.present;
-
-    const placement = resolvePlacement(children, source.id, target);
-    if (source.id !== null) {
-      const movedId = source.id;
-      dispatch(
-        commit(
-          placement.andThen((resolved) =>
-            moveNode(children, { nodeId: movedId, placement: resolved }, catalog).map((tree) => ({
+  return restructure(({ children }, { catalog, createIdSeed }) => {
+    const { id: movedId, type } = source;
+    return resolvePlacement(children, movedId, target).andThen(
+      (placement): AppResult<EditorSnapshot, NodeOperationError> =>
+        movedId === null
+          ? insertNewComponent({
+              nodes: children,
+              catalog,
+              componentType: type,
+              placement,
+              idSeed: createIdSeed(),
+            }).map(toSnapshot)
+          : moveNode(children, { nodeId: movedId, placement }, catalog).map((tree) => ({
               children: tree,
               selectedNodeId: movedId,
             })),
-          ),
-        ),
-      );
-      return;
-    }
-
-    dispatch(
-      commit(
-        placement.andThen((resolved) =>
-          insertNewComponent({
-            nodes: children,
-            catalog,
-            componentType: source.type,
-            placement: resolved,
-            idSeed: createIdSeed(),
-          }).map(toSnapshot),
-        ),
-      ),
     );
-  };
+  });
 }

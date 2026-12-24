@@ -1,3 +1,5 @@
+import { storedText } from './stored-values';
+
 import type { BookingChoicesDto } from '../dto/booking-choices-dto';
 
 type BookingServiceChoice = BookingChoicesDto['services'][number];
@@ -19,8 +21,7 @@ export function bookingServiceChoices(
   readonly options: readonly BookingServiceChoice[];
   readonly storedState: StoredBookingServiceState;
 } {
-  const category =
-    typeof request.category === 'string' && request.category !== '' ? request.category : null;
+  const category = storedText(request.category);
   const options =
     category === null
       ? choices.services

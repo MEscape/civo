@@ -26,10 +26,7 @@ export class BuilderLegalSource implements WebsitePageLegalSource {
           pageId: page.pageId,
           path: page.path,
           title: page.title,
-          capabilities:
-            page.status === 'ready' && Array.isArray(page.legalRequirements)
-              ? page.legalRequirements
-              : [],
+          capabilities: page.status === 'ready' ? page.legalRequirements : [],
         })),
       )
       .orElse((error) => errAsync(legalSourceFailed(error)));

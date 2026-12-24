@@ -38,8 +38,8 @@ export interface SavePageConfigInput {
 /**
  * Persistence for pages. Every tenant-owned read and write takes the tenant
  * and matches on (id, tenantId), so another tenant's id behaves exactly like
- * an id that does not exist. `listReleasePages`
- * is the unscoped lookup: it serves a trusted publisher, which has no actor.
+ * an id that does not exist. `listReleasePages` is the unscoped lookup: it
+ * serves a trusted publisher, which has no actor.
  * The public site never reads pages: it serves release snapshots.
  *
  * A page's tenant always equals its website's tenant: the database enforces
@@ -94,7 +94,7 @@ export interface PageRepository {
   /** `NotFoundAppError` means the website does not exist in this tenant. */
   create(
     input: NewPage,
-  ): AppResultAsync<Page, NotFoundAppError | ConflictAppError | InfrastructureAppError>;
+  ): AppResultAsync<PageSummary, NotFoundAppError | ConflictAppError | InfrastructureAppError>;
 
   /**
    * Stores a new revision atomically against `expectedVersion`, so two

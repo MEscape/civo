@@ -1,17 +1,10 @@
 import { unique } from '@lib/utils';
 
+import { optionsByKey } from '../properties/options-by-key';
+import { storedTexts } from '../properties/stored-values';
 import { useBuilderSession } from '../state/builder-session-context';
 
 import type { ControlProps } from '../components/properties/controls/control-props';
-import type { DatasetOptionDto } from '../dto/dataset-options-dto';
-
-const NO_OPTIONS: readonly DatasetOptionDto[] = [];
-
-function selectedIds(value: ControlProps['value']): readonly string[] {
-  return Array.isArray(value)
-    ? unique(value.filter((entry): entry is string => typeof entry === 'string' && entry !== ''))
-    : [];
-}
 
 type DatasetsControlInput = Omit<ControlProps, 'id' | 'labelId'>;
 
@@ -31,12 +24,9 @@ export function useDatasetsControl({
 }: DatasetsControlInput) {
   const { datasetOptions } = useBuilderSession();
   const kind = field.canonicalKind;
-  const selected = selectedIds(value);
+  const selected = unique(storedTexts(value));
   const max = field.bounds?.max ?? null;
-  const options =
-    kind === null
-      ? NO_OPTIONS
-      : ((Object.hasOwn(datasetOptions, kind) ? datasetOptions[kind] : undefined) ?? NO_OPTIONS);
+  const options = kind === null ? [] : optionsByKey(datasetOptions, kind);
   const allOptionIds = new Set(options.map((option) => option.id));
   const choices = options.filter(
     (option) => option.id !== nodeProps['datasetId'] || selected.includes(option.id),

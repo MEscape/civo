@@ -1,5 +1,6 @@
 import { MapPicker } from '@modules/map/client';
 
+import { storedText } from '../../../properties/stored-values';
 import { useBuilderSelector } from '../../../state/builder-hooks';
 import { selectWebsiteId } from '../../../state/builder-selectors';
 
@@ -11,7 +12,7 @@ export function MapControl({ id, value, onChange, onCommit }: ControlProps) {
     <MapPicker
       id={id}
       websiteId={websiteId}
-      value={typeof value === 'string' && value !== '' ? value : undefined}
+      value={storedText(value) ?? undefined}
       onChange={onChange}
       onCommit={onCommit}
     />

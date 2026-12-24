@@ -6,7 +6,7 @@ import { withAuditTrail } from '@modules/audit';
 import { getAccessControl, getAuthQueries } from '@modules/auth';
 import {
   getBuilderQueries,
-  datasetUsesInStoredPage,
+  datasetIdsInStoredPage,
   listPagesForRelease,
   restoreStoredPageConfig,
   savedMapIdsInStoredPage,
@@ -131,7 +131,7 @@ const getDependencies = once<
   data: new DataSourcesModuleSource({
     authorizeRemoval: authorizeDataRemoval,
     mapUsage: (websiteId) => getMapQueries().getMapDatasetUsage.execute(websiteId),
-    usesInStoredPage: datasetUsesInStoredPage,
+    idsInStoredPage: datasetIdsInStoredPage,
     draftUsage: (websiteId) => getBuilderQueries().listDatasetUsage.execute(websiteId),
     inUse: datasetInUse,
     deleteDataset: deleteDatasetGuarded,

@@ -52,7 +52,6 @@ export {
   updateNodeProps,
 } from '../../domain/tree/tree-operations';
 export type {
-  DuplicatedNode,
   InsertedComponent,
   NodeOperationError,
   Placement,

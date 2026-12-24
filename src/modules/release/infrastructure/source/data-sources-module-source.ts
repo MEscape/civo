@@ -46,7 +46,7 @@ export class DataSourcesModuleSource implements DataSourcePort {
   constructor(
     private readonly modules: {
       readonly authorizeRemoval: typeof authorizeDataRemoval;
-      readonly usesInStoredPage: (stored: unknown) => ReadonlyArray<{ readonly datasetId: string }>;
+      readonly idsInStoredPage: (stored: unknown) => ReadonlySet<string>;
       readonly draftUsage: (websiteId: string) => AppResultAsync<{
         readonly byDataset: Readonly<Record<string, unknown>>;
         readonly isTruncated: boolean;
@@ -80,7 +80,7 @@ export class DataSourcesModuleSource implements DataSourcePort {
   }
 
   datasetsInStoredPage(stored: unknown): ReadonlySet<DatasetId> {
-    return new Set(this.modules.usesInStoredPage(stored).map((use) => toDatasetId(use.datasetId)));
+    return new Set([...this.modules.idsInStoredPage(stored)].map(toDatasetId));
   }
 
   datasetsInDrafts(websiteId: WebsiteId): AppResultAsync<ReadonlySet<DatasetId>> {

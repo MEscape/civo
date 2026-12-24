@@ -41,7 +41,7 @@ export interface RenderDraftPageInput {
   readonly pageId: string;
   readonly config: PageConfigInput;
   /** Draw the draft as visitors will see it (the editor's preview), not as the editing canvas. */
-  readonly isPreview?: boolean | undefined;
+  readonly isPreview: boolean;
 }
 
 export interface ListPagesInput {

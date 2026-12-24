@@ -10,7 +10,7 @@ import {
   fieldValidationFailed,
 } from '../errors/builder-errors';
 
-import { isValidWebsiteId, toWebsiteId } from './ids';
+import { parseWebsiteId } from './ids';
 import { EMPTY_PAGE_CONFIG, readPageConfig } from './page-config';
 
 import type { PageId, WebsiteId } from './ids';
@@ -125,18 +125,15 @@ function checkPath(path: string, bag: FieldErrorBag): void {
 function checkFields(input: PageDraftInput, bag: FieldErrorBag): PageFields | null {
   const title = input.title.trim();
   const path = input.path.trim();
-  const isWebsiteIdValid = isValidWebsiteId(input.websiteId);
+  const websiteId = parseWebsiteId(input.websiteId);
 
-  if (!isWebsiteIdValid) {
+  if (websiteId.isErr()) {
     bag.add('websiteId', CODES.idInvalid);
   }
   checkTitle(title, bag);
   checkPath(path, bag);
 
-  if (!isWebsiteIdValid || bag.hasErrors) {
-    return null;
-  }
-  return { websiteId: toWebsiteId(input.websiteId.toLowerCase()), path, title };
+  return websiteId.isErr() || bag.hasErrors ? null : { websiteId: websiteId.value, path, title };
 }
 
 /** A new, empty page. Reports every invalid field. */

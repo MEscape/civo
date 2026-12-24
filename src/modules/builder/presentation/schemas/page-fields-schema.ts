@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { isUuid } from '@lib/utils';
+
 import {
   BUILDER_VALIDATION_CODES as CODES,
   HOME_PAGE_PATH,
@@ -7,7 +9,6 @@ import {
   PAGE_LIMITS,
   PAGE_PATH_PATTERN,
   RESERVED_LEGAL_PAGE_PATHS,
-  isValidWebsiteId,
 } from '../../application/contracts/builder-constraints';
 
 /**
@@ -17,7 +18,7 @@ import {
  */
 export const idSchema = z
   .string({ message: CODES.idInvalid })
-  .refine(isValidWebsiteId, { message: CODES.idInvalid });
+  .refine(isUuid, { message: CODES.idInvalid });
 
 export const pageVersionSchema = z
   .number({ message: CODES.versionInvalid })

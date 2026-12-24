@@ -2,7 +2,7 @@ import { fieldPath } from '@lib/errors';
 import type { ForbiddenAppError, ValidationAppError } from '@lib/errors';
 import { err, ok } from '@lib/result';
 import type { AppResult } from '@lib/result';
-import { changedKeys, isDefined, keyBy } from '@lib/utils';
+import { changedKeys, isDefined } from '@lib/utils';
 
 import {
   BUILDER_VALIDATION_CODES as CODES,
@@ -87,48 +87,27 @@ function hasSameStructure(before: readonly FlatNode[], after: readonly FlatNode[
 }
 
 /**
- * Compares the stored page with the submitted one against what `mode` may
- * change: without `editStructure` the tree shape (ids, types, nesting,
- * order) must be identical, and in restricted modes only the props the
- * catalog lists (plus the visibility toggle) may differ.
+ * What someone who may NOT restructure pages can save over the stored page:
+ * the tree shape (ids, types, nesting, order) must be identical, and only the
+ * props the catalog lists as municipal, plus the visibility toggle, may differ.
  */
-export function checkEditScope({
-  previous,
-  next,
-  canRestructure,
-  catalog,
-}: {
-  readonly previous: PageConfig;
-  readonly next: PageConfig;
-  readonly canRestructure: boolean;
-  readonly catalog: ComponentCatalog;
-}): AppResult<void, ForbiddenAppError> {
+export function checkMunicipalEdit(
+  previous: PageConfig,
+  next: PageConfig,
+  catalog: ComponentCatalog,
+): AppResult<void, ForbiddenAppError> {
   const before = flattenNodes(previous.children);
   const after = flattenNodes(next.children);
-
-  if (!canRestructure && !hasSameStructure(before, after)) {
+  if (!hasSameStructure(before, after)) {
     return err(structureChangeNotPermitted());
   }
 
-  const previousById = keyBy(before, (entry) => entry.node.id);
-
-  for (const { node } of after) {
-    const old = previousById.get(node.id);
-    if (old === undefined) {
-      continue;
-    } // new nodes exist only with `editStructure`, checked above
-
-    const allowed = catalog.editablePropKeys(node.type, canRestructure);
-    if (allowed === null) {
-      continue;
-    }
-
-    const isForbidden = changedKeys(old.node.props, node.props).some(
+  // The same structure means the same node at every index.
+  const hasForbiddenChange = after.some(({ node }, index) => {
+    const allowed = catalog.municipalPropKeys(node.type);
+    return changedKeys(before[index]?.node.props ?? {}, node.props).some(
       (key) => !allowed.has(key) && key !== VISIBILITY_PROP_KEY,
     );
-    if (isForbidden) {
-      return err(propChangeNotPermitted());
-    }
-  }
-  return ok(undefined);
+  });
+  return hasForbiddenChange ? err(propChangeNotPermitted()) : ok(undefined);
 }

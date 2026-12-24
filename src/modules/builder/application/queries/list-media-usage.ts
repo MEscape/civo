@@ -1,13 +1,13 @@
 import type { InfrastructureAppError } from '@lib/errors';
 import type { AppResultAsync } from '@lib/result';
 
-import { mediaUsesOf } from '../../domain/models/page-media-usage';
-import { groupPageUses } from '../services/group-page-uses';
+import { mediaUsesOf } from '../../domain/models/page-resource-usage';
+import { groupPageUses } from '../services/page-uses';
 import { readWebsitePages } from '../services/read-website-pages';
 
 import type { BuilderAccessError } from '../../domain/ports/builder-access.port';
 import type { ListPagesDependencies } from '../builder-dependencies';
-import type { MediaUsageView } from '../contracts/media-usage-views';
+import type { MediaUsageView } from '../contracts/resource-usage-views';
 
 /**
  * Which saved pages show which uploaded file, for the media screen: it says where a file is used
@@ -22,20 +22,9 @@ export class ListMediaUsage {
   ): AppResultAsync<MediaUsageView, BuilderAccessError | InfrastructureAppError> {
     return this.deps.access
       .authorizeWebsite('page.read', websiteId)
-      .andThen((scope) =>
-        readWebsitePages(this.deps.pages, {
-          websiteId: scope.websiteId,
-          tenantId: scope.tenantId,
-        }),
-      )
+      .andThen((scope) => readWebsitePages(this.deps.pages, scope))
       .map(({ pages, isTruncated }) => ({
-        byAsset: groupPageUses(pages, (config) =>
-          mediaUsesOf(config, this.deps.components).map(({ assetId, nodeId, type }) => ({
-            key: assetId,
-            nodeId,
-            type,
-          })),
-        ),
+        byAsset: groupPageUses(pages, (config) => mediaUsesOf(config, this.deps.components)),
         isTruncated,
       }));
   }

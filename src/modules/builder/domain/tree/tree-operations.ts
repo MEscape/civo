@@ -13,7 +13,14 @@ import {
 import { deriveNodeId, parseIdSeed } from '../models/ids';
 import { isWithinDepthLimit, isWithinNodeLimit } from '../models/page-node';
 
-import { PAGE_TREE, findNode, flattenNodes, isInSubtree, locateNode } from './tree-queries';
+import {
+  PAGE_TREE,
+  collectNodeTypes,
+  findNode,
+  flattenNodes,
+  isInSubtree,
+  locateNode,
+} from './tree-queries';
 
 import type { NodeLocation } from './tree-queries';
 import type { ComponentCatalog, NestingPolicy } from '../models/component-catalog';
@@ -43,7 +50,8 @@ export interface Placement {
   readonly index: number;
 }
 
-export interface DuplicatedNode {
+/** A tree after a component was added, with the node the editor should focus next. */
+export interface InsertedComponent {
   readonly tree: readonly PageNode[];
   readonly newNodeId: PageNodeId;
 }
@@ -106,10 +114,15 @@ function collidesWithIds(nodes: readonly PageNode[], candidate: PageNode): boole
   return flattenNodes([candidate]).some((entry) => existing.has(entry.node.id));
 }
 
-/** True when `subtree` contains any component declared singleton by `catalog`. */
-function containsSingleton(subtree: PageNode, catalog: ComponentCatalog): boolean {
-  return flattenNodes([subtree]).some(
-    (entry) => catalog.describe(entry.node.type)?.isSingleton === true,
+/** True when adding `added` would put a component that fits once on a page there a second time. */
+function repeatsSingleton(
+  nodes: readonly PageNode[],
+  added: PageNode,
+  catalog: ComponentCatalog,
+): boolean {
+  const present = new Set(collectNodeTypes(nodes));
+  return collectNodeTypes([added]).some(
+    (type) => present.has(type) && catalog.describe(type)?.isSingleton === true,
   );
 }
 
@@ -175,12 +188,6 @@ export function insertNode(
   );
 }
 
-/** A tree after an edit, with the node the editor should focus next. */
-export interface InsertedComponent {
-  readonly tree: readonly PageNode[];
-  readonly newNodeId: PageNodeId;
-}
-
 /**
  * "Add a fresh component here": instantiates the component's default
  * blueprint and inserts it. The one definition shared by click-to-add and
@@ -198,19 +205,14 @@ export function insertNewComponent(input: {
   if (descriptor === null) {
     return err(fieldValidationFailed('type', CODES.nodeTypeUnknown));
   }
-  // A component that may appear once on a page is not added a second time, by click or by drag.
-  if (
-    descriptor.isSingleton &&
-    flattenNodes(nodes).some((entry) => entry.node.type === componentType)
-  ) {
-    return err(fieldValidationFailed('type', CODES.singletonExceeded));
-  }
   return createNodeFromBlueprint(descriptor.blueprint, idSeed).andThen(
     (node): AppResult<InsertedComponent, NodeOperationError> =>
-      insertNode(nodes, { node, placement }, catalog).map((tree) => ({
-        tree,
-        newNodeId: node.id,
-      })),
+      repeatsSingleton(nodes, node, catalog)
+        ? err(fieldValidationFailed('type', CODES.singletonExceeded))
+        : insertNode(nodes, { node, placement }, catalog).map((tree) => ({
+            tree,
+            newNodeId: node.id,
+          })),
   );
 }
 
@@ -296,20 +298,20 @@ export function moveNode(
 /**
  * Duplicates a node and its whole subtree right after the original. Every
  * clone gets a fresh id derived from `idSeed`: ids are never copied. A seed
- * that was used before collides and is refused. When `catalog` is provided,
- * duplicating a singleton or a container holding one is refused immediately.
+ * that was used before collides and is refused, and so is a singleton or a
+ * container holding one.
  */
 export function duplicateNode(
   nodes: readonly PageNode[],
   { nodeId, idSeed }: { readonly nodeId: PageNodeId; readonly idSeed: string },
-  catalog?: ComponentCatalog,
-): AppResult<DuplicatedNode, NodeOperationError> {
+  catalog: ComponentCatalog,
+): AppResult<InsertedComponent, NodeOperationError> {
   const located = requireLocation(nodes, nodeId);
   if (located.isErr()) {
     return err(located.error);
   }
   const location = located.value;
-  if (catalog !== undefined && containsSingleton(location.node, catalog)) {
+  if (repeatsSingleton(nodes, location.node, catalog)) {
     return err(fieldValidationFailed('type', CODES.singletonExceeded));
   }
   const seedResult = parseIdSeed(idSeed);

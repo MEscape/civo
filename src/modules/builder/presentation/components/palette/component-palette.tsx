@@ -28,7 +28,7 @@ interface ComponentPaletteProps {
   readonly dnd: CanvasDnd;
   readonly themeStyle: ThemeStyle;
   /** After a component was added by a tap or Enter: a narrow screen then shows the page it went into. */
-  readonly onInserted?: () => void;
+  readonly onInserted: () => void;
 }
 
 const PALETTE_ITEM_ATTRIBUTE = 'data-palette-item';
@@ -79,7 +79,7 @@ export function ComponentPalette({ dnd, themeStyle, onInserted }: ComponentPalet
     if (!palette.wasDragged()) {
       dispatch(insertComponent(type));
       setHovered(null);
-      onInserted?.();
+      onInserted();
     }
   }
 

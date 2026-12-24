@@ -1,6 +1,7 @@
 import { useTranslations } from '@i18n/client';
 
 import { bookingServiceChoices } from '../../../properties/booking-choices';
+import { storedText } from '../../../properties/stored-values';
 import { useBuilderSession } from '../../../state/builder-session-context';
 
 import { NullableSelectControl } from './nullable-select-control';
@@ -15,7 +16,7 @@ import type { ControlProps } from './control-props';
 export function BookingServiceControl({ id, value, nodeProps, onChange, onCommit }: ControlProps) {
   const t = useTranslations('builder');
   const { bookingChoices } = useBuilderSession();
-  const stored = typeof value === 'string' && value !== '' ? value : null;
+  const stored = storedText(value);
   const { options, storedState } = bookingServiceChoices(bookingChoices, {
     category: nodeProps['category'],
     stored,

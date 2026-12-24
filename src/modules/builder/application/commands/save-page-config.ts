@@ -1,10 +1,10 @@
 import type { ConflictAppError, ForbiddenAppError, ValidationAppError } from '@lib/errors';
-import { err, ok } from '@lib/result';
+import { err } from '@lib/result';
 import type { AppResult, AppResultAsync } from '@lib/result';
 
 import { parsePageVersion } from '../../domain/models/page';
 import { parsePageConfig } from '../../domain/models/page-config';
-import { checkComposition, checkEditScope } from '../../domain/rules/page-save-checks';
+import { checkComposition, checkMunicipalEdit } from '../../domain/rules/page-save-checks';
 import { countPageNodes } from '../../domain/tree/tree-queries';
 import { toSavedRevisionView } from '../builder-view-mappers';
 import { BUILDER_RATE_LIMITS } from '../rate-limits';
@@ -24,7 +24,7 @@ import type { ActorLimitError } from '../services/within-actor-limit';
 export type SavePageConfigError =
   BuilderAccessError | FindPageError | ConflictAppError | ActorLimitError;
 
-/** What a save is judged against: the stored page and who is saving it, in which mode. */
+/** What a save is judged against: the stored page and who is saving it. */
 interface SaveContext {
   readonly page: Page;
   readonly scope: BuilderScope;
@@ -86,33 +86,20 @@ export class SavePageConfig {
     }
     const config = parsedConfig.value;
 
-    const editScope = checkEditScope({
-      previous: page.config,
-      next: config,
-      canRestructure,
-      catalog: this.deps.components,
-    });
-    if (editScope.isErr()) {
-      this.deps.audit.record({
-        type: 'page.edit_scope_violation',
-        actorId: scope.actorId,
-        tenantId: scope.tenantId,
-        pageId: page.id,
-        errorCode: editScope.error.code,
-      });
-      return err(editScope.error);
-    }
-
-    // Without `page.restructure`, `checkEditScope` already proved the structure identical to the
-    // stored page; re-validating it would lock restricted editors out of pages with removed types.
-    if (canRestructure) {
-      const composition = checkComposition(config, this.deps.components);
-      if (composition.isErr()) {
-        return err(composition.error);
-      }
-    }
-
-    return ok({ config, expectedVersion: version.value });
+    // A restricted edit keeps the stored structure, so its composition is not checked again: that
+    // would lock restricted editors out of pages with removed types.
+    const permitted = canRestructure
+      ? checkComposition(config, this.deps.components)
+      : checkMunicipalEdit(page.config, config, this.deps.components).orTee((error) => {
+          this.deps.audit.record({
+            type: 'page.edit_scope_violation',
+            actorId: scope.actorId,
+            tenantId: scope.tenantId,
+            pageId: page.id,
+            errorCode: error.code,
+          });
+        });
+    return permitted.map(() => ({ config, expectedVersion: version.value }));
   }
 
   private persist({ page, scope }: SaveContext, { config, expectedVersion }: ValidatedSave) {

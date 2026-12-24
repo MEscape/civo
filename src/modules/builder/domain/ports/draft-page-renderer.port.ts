@@ -15,6 +15,6 @@ export interface DraftPageRenderer<TOutput> {
     readonly websiteId: WebsiteId;
     readonly children: readonly PageNode[];
     /** Draw the draft as visitors will see it, not as the editable canvas. */
-    readonly isPreview?: boolean | undefined;
+    readonly isPreview: boolean;
   }): TOutput;
 }

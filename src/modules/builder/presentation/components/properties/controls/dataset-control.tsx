@@ -1,13 +1,12 @@
 import { useTranslations } from '@i18n/client';
 
+import { optionsByKey } from '../../../properties/options-by-key';
+import { storedText } from '../../../properties/stored-values';
 import { useBuilderSession } from '../../../state/builder-session-context';
 
 import { NullableSelectControl } from './nullable-select-control';
 
 import type { ControlProps } from './control-props';
-import type { DatasetOptionDto } from '../../../dto/dataset-options-dto';
-
-const NO_OPTIONS: readonly DatasetOptionDto[] = [];
 
 /**
  * Picks a dataset for a data-aware component. The options were loaded on
@@ -29,10 +28,8 @@ export function DatasetControl({ id, field, value, onChange, onCommit }: Control
     );
   }
 
-  const options = Object.hasOwn(datasetOptions, type)
-    ? (datasetOptions[type] ?? NO_OPTIONS)
-    : NO_OPTIONS;
-  const stored = typeof value === 'string' && value !== '' ? value : null;
+  const options = optionsByKey(datasetOptions, type);
+  const stored = storedText(value);
   const staleLabel =
     stored !== null && !options.some((option) => option.id === stored)
       ? t('properties.dataset.staleValue')

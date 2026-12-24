@@ -16,11 +16,10 @@ export interface ComponentCatalog extends NestingPolicy {
   describe(type: string): ComponentDescriptor | null;
 
   /**
-   * Prop keys an editor may change on a node of `type`, or `null` when
-   * nothing is restricted (whoever may restructure pages). The restricted
-   * editor fails closed: an unregistered type yields an empty set.
+   * The prop keys someone who may NOT restructure pages can change on a node
+   * of `type`. Fails closed: an unregistered type yields an empty set.
    */
-  editablePropKeys(type: string, canRestructure: boolean): ReadonlySet<string> | null;
+  municipalPropKeys(type: string): ReadonlySet<string>;
 }
 
 /** Everything the catalog looks up per type, computed once at construction. */
@@ -59,11 +58,6 @@ export function createComponentCatalog(
       }
       return entries.get(parentType)?.childTypes.has(childType) ?? false;
     },
-    editablePropKeys(type, canRestructure) {
-      if (canRestructure) {
-        return null;
-      }
-      return entries.get(type)?.municipalPropKeys ?? NO_PROP_KEYS;
-    },
+    municipalPropKeys: (type) => entries.get(type)?.municipalPropKeys ?? NO_PROP_KEYS,
   };
 }

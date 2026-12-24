@@ -7,8 +7,8 @@ import {
   componentsAwaitingDataOf,
   datasetUsesOf,
   mapsAwaitingChoiceOf,
-  savedMapIdsOf,
-} from '@modules/builder/domain/models/page-dataset-usage';
+  savedMapUsesOf,
+} from '@modules/builder/domain/models/page-resource-usage';
 
 const catalog = createComponentCatalog([
   {
@@ -50,7 +50,7 @@ describe('datasetUsesOf', () => {
       ]),
     );
     expect(datasetUsesOf(config, catalog)).toEqual([
-      { datasetId: 'nested', nodeId: 'node-events', type: 'events' },
+      { resourceId: 'nested', nodeId: 'node-events', type: 'events' },
     ]);
   });
   it('finds each component reading a dataset, through single and list fields at any depth', () => {
@@ -60,9 +60,23 @@ describe('datasetUsesOf', () => {
     );
 
     expect(datasetUsesOf(config, catalog)).toEqual([
-      { datasetId: 'd1', nodeId: 'node-events', type: 'events' },
-      { datasetId: 'd2', nodeId: 'node-chart', type: 'chart' },
-      { datasetId: 'd1', nodeId: 'node-chart', type: 'chart' },
+      { resourceId: 'd1', nodeId: 'node-events', type: 'events' },
+      { resourceId: 'd2', nodeId: 'node-chart', type: 'chart' },
+      { resourceId: 'd1', nodeId: 'node-chart', type: 'chart' },
+    ]);
+  });
+
+  it('counts a blank value as nothing chosen: the component waits for data and reads none', () => {
+    const config = page(
+      node('events', { datasetId: '' }),
+      node('chart', { datasetIds: ['', 'd1'] }),
+    );
+
+    expect(datasetUsesOf(config, catalog)).toEqual([
+      { resourceId: 'd1', nodeId: 'node-chart', type: 'chart' },
+    ]);
+    expect(componentsAwaitingDataOf(config, catalog)).toEqual([
+      { nodeId: 'node-events', type: 'events', kind: 'Event' },
     ]);
   });
 
@@ -118,8 +132,8 @@ describe('componentsAwaitingDataOf', () => {
   });
 });
 
-describe('savedMapIdsOf', () => {
-  it('finds the saved maps a page places, at any depth, once each', () => {
+describe('savedMapUsesOf', () => {
+  it('finds each component placing a saved map, at any depth', () => {
     const config = page(
       node('map', { savedMapId: 'map-1' }),
       node('section', {}, [
@@ -128,7 +142,11 @@ describe('savedMapIdsOf', () => {
       ]),
     );
 
-    expect([...savedMapIdsOf(config, catalog)]).toEqual(['map-1', 'map-2']);
+    expect(savedMapUsesOf(config, catalog).map((use) => use.resourceId)).toEqual([
+      'map-1',
+      'map-2',
+      'map-1',
+    ]);
   });
 
   it('ignores an unset map, inline bindings and components the catalog no longer knows', () => {
@@ -139,6 +157,6 @@ describe('savedMapIdsOf', () => {
       node('events', { datasetId: 'd2' }),
     );
 
-    expect(savedMapIdsOf(config, catalog).size).toBe(0);
+    expect(savedMapUsesOf(config, catalog)).toEqual([]);
   });
 });

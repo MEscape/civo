@@ -30,16 +30,6 @@ export const NODE_ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
  */
 const ID_SEED_PATTERN = /^[A-Za-z0-9]{1,36}$/;
 
-/** Canonical UUID predicate for page ids, shared with presentation schemas. */
-export function isValidPageId(raw: string): boolean {
-  return isUuid(raw);
-}
-
-/** Canonical UUID predicate for website ids, shared with presentation schemas. */
-export function isValidWebsiteId(raw: string): boolean {
-  return isUuid(raw);
-}
-
 export function isValidNodeId(raw: string): boolean {
   return raw.length > 0 && raw.length <= ID_MAX_LENGTH && NODE_ID_PATTERN.test(raw);
 }
@@ -74,14 +64,14 @@ export function deriveNodeId(type: string, seed: string, ordinal: number): PageN
 
 /** Brands and lowercases a page UUID that arrived from a request. */
 export const parsePageId = createIdParser({
-  isValid: isValidPageId,
+  isValid: isUuid,
   brand: (raw) => toPageId(raw.toLowerCase()),
   mapError: () => fieldValidationFailed('pageId', CODES.idInvalid),
 });
 
 /** Brands and lowercases a website UUID that arrived from a request. */
 export const parseWebsiteId = createIdParser({
-  isValid: isValidWebsiteId,
+  isValid: isUuid,
   brand: (raw) => toWebsiteId(raw.toLowerCase()),
   mapError: () => fieldValidationFailed('websiteId', CODES.idInvalid),
 });

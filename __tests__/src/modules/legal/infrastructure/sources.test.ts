@@ -24,9 +24,7 @@ describe('BuilderLegalSource', () => {
           pageId: 'p2',
           path: 'draft',
           title: 'Entwurf',
-          status: 'draft',
-          config: {},
-          legalRequirements: ['analytics_processing'],
+          status: 'config_invalid',
         },
         {
           pageId: 'p3',
@@ -34,6 +32,7 @@ describe('BuilderLegalSource', () => {
           title: 'Impressum',
           status: 'ready',
           config: {},
+          legalRequirements: [],
         },
       ] as never),
     );

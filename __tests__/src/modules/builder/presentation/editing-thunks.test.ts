@@ -155,7 +155,7 @@ describe('editing-thunks', () => {
       store.dispatch(insertComponent('leaf'));
       const state = store.getState().document.history.present;
       expect(state.children).toHaveLength(0);
-      expect(store.getState().ui.noticeCode).not.toBeNull();
+      expect(store.getState().ui.noticeCode).toBe(BUILDER_VALIDATION_CODES.placementInvalid);
     });
 
     it('inserts a child inside a selected container that allows it', () => {

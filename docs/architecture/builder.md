@@ -8,8 +8,8 @@ Builder owns a website's draft pages and the page editor: creating pages, loadin
 
 Builder uses the same layers as auth, audit and website, with `builder-dependencies.ts`, `builder-limits.ts`, `rate-limits.ts` and `builder-view-mappers.ts` at the application root, a server-only `composition.ts`, an intentional server API in `index.ts` and a browser-safe `client.ts`.
 
-- **Domain.** `models/` (`Page`, `PageConfig`, `PageNode`, revisions, the outline, the component catalog and descriptor) and four folders for the rules that act on a page: `tree/` (pure tree operations, queries and drop placement), `history/` (`document-history`: undo and redo as a value), `rules/` (`page-save-checks`) and `ports/`. The domain never generates randomness and contains no React.
-- **Application.** Commands `CreatePage`, `SavePageConfig` and `CreateSystemPage`; queries `GetEditorSession`, `ListPages`, `RenderDraftPage`, `ResolvePageTitles`, `ListDatasetUsage`, `ListMapUsage`, `ListMediaUsage` (which components show each uploaded file, for the media screen) and `ListPagesForRelease`. Services: `findBookingPagePath`, `findPage`, `groupPageUses`, `mayRestructure`, `readWebsitePages`, `withinActorLimit`.
+- **Domain.** `models/` (`Page`, `PageConfig`, `PageNode`, revisions, the outline, resource usage, the component catalog and descriptor) and four folders for the rules that act on a page: `tree/` (pure tree operations, queries and drop placement), `history/` (`document-history`: undo and redo as a value), `rules/` (`page-save-checks`) and `ports/`. The domain never generates randomness and contains no React.
+- **Application.** Commands `CreatePage`, `SavePageConfig` and `CreateSystemPage`; queries `GetEditorSession`, `ListPages`, `RenderDraftPage`, `ResolvePageTitles`, `ListDatasetUsage`, `ListMapUsage`, `ListMediaUsage` (which components show each uploaded file, for the media screen) and `ListPagesForRelease`. Services: `findBookingPagePath`, `findPage`, `groupPageUses` and `listAwaiting` (`page-uses.ts`), `mayRestructure`, `readWebsitePages`, `withinActorLimit`. The three usage queries differ only in which use they ask for (`page-resource-usage.ts` in the domain) and share one view shape (`resource-usage-views.ts`).
 - **Infrastructure.** `access/auth-builder-access.ts` validates and normalizes the target website UUID and delegates to auth. `prisma/` holds the page repository and mapper; `transactions/page-writes.ts` creates a page with its first revision and saves a revision. `component-platform/` holds three adapters: the descriptor provider (the catalog built from the platform's component definitions), the draft renderer, and the legal-requirement inspector.
 - **Presentation.** Actions and schemas, loaders (`load-builder-pages`, `load-builder-editor`), and the editor: a per-session store (`state/`), drag and drop (`dnd/`), canvas, palette, properties panel with one control per prop type, and toolbar components.
 
@@ -71,7 +71,7 @@ sequenceDiagram
 
 The canvas shows what visitors will see because `RenderDraftPage` renders the draft through the component platform's real pipeline, in `draft` mode (nodes carry markers for hit testing and drag and drop). The element tree travels to the client through the RSC payload.
 
-The toolbar's preview is a second view of the same pipeline: `RenderDraftPage` takes `isPreview` and renders in `published` mode with `isPreview` on the `RenderContext`. It therefore shows what a release would publish (no labelled sample data: an unbound list is empty, a failing source is an error; blocks switched off are left out; no editing marks), while a saved map is still read from its stored settings because no release has frozen it yet. The viewport controls (desktop, tablet, phone) apply in both views. In the preview the booking journey can be walked through, but nothing is reserved or booked (`isPreview` on the journey simulates the hold and the confirmation, and "my booking" is hidden).
+The toolbar's preview is a second view of the same pipeline: `RenderDraftPage` takes `isPreview` (every render states which view it is for) and renders in `published` mode with `isPreview` on the `RenderContext`. It therefore shows what a release would publish (no labelled sample data: an unbound list is empty, a failing source is an error; blocks switched off are left out; no editing marks), while a saved map is still read from its stored settings because no release has frozen it yet. The viewport controls (desktop, tablet, phone) apply in both views. In the preview the booking journey can be walked through, but nothing is reserved or booked (`isPreview` on the journey simulates the hold and the confirmation, and "my booking" is hidden).
 
 ### Draft rendering workflow
 
@@ -86,7 +86,7 @@ sequenceDiagram
 
   Canvas->>Action: { websiteId, pageId, draftNodes }
   Action->>Query: execute()
-  Query->>Access: Authorize "page.read"
+  Query->>Access: Authorize "page.update"
   Query->>Renderer: render(draftNodes, context: "draft")
   Renderer->>Platform: renderPageNodes(nodes, draftContext)
   Platform-->>Renderer: Interactive React tree with hit-test markers
@@ -107,7 +107,7 @@ The page list (`/websites/[websiteId]/builder`, `BuilderPagesAdministration`) ha
 ## 6. Business rules and invariants
 
 - Page and website identifiers are canonical lowercase UUIDs validated at both schema and domain boundaries (`parsePageId`, `parseWebsiteId`), and every page load verifies both `tenantId` and `websiteId` against the authorized `BuilderScope`.
-- A saved page contains only registered components nested the way the catalog allows, and a component that may appear once on a page appears once (enforced on insert, duplicate, and save).
+- A saved page contains only registered components nested the way the catalog allows, and a component that may appear once on a page appears once (enforced on insert, duplicate, and save, also for a component nested inside the one being added).
 - Without `page.restructure`, the tree shape (ids, types, nesting, order) must be identical to the stored page, and only the props the catalog lists for that component, plus the visibility toggle, may differ. A restricted editor fails closed: an unregistered type allows no props.
 - Only editors who can restructure must produce a clean tree. A restricted editor is not locked out of a page that still holds a since-removed component.
 - Saves are compare-and-swap on the version: a stale editor matches no row and surfaces as a version conflict; the draft is kept.
@@ -115,15 +115,16 @@ The page list (`/websites/[websiteId]/builder`, `BuilderPagesAdministration`) ha
 
 ## 7. Errors and edge cases
 
-| Situation                                      | Result                                                       |
-| ---------------------------------------------- | ------------------------------------------------------------ |
-| Another person saved a newer revision          | Version conflict, the editor keeps its draft                 |
-| Edit exceeds the actor's scope                 | Refused and recorded as a security signal                    |
-| Page path already taken                        | Mapped from the unique violation                             |
-| Website of another tenant                      | Absent: "not found"                                          |
-| Stored page no longer parses at release time   | Reported per page (`config_invalid`); other pages still load |
-| Website with more pages than the release bound | Answered from the first pages, flagged `isTruncated`         |
-| Rate limit exceeded on save or render          | Rate-limited error, draft kept                               |
+| Situation                                       | Result                                                                                   |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Another person saved a newer revision           | Version conflict, the editor keeps its draft                                             |
+| Edit exceeds the actor's scope                  | Refused and recorded as a security signal                                                |
+| Page path already taken                         | Mapped from the unique violation                                                         |
+| Website of another tenant                       | Absent: "not found"                                                                      |
+| Stored page no longer parses at release time    | Reported per page (`config_invalid`); other pages still load                             |
+| Website with more pages than the release bound  | Usage is answered from the first pages, flagged `isTruncated`                            |
+| Saved page that cannot be read, asked for usage | Flagged `isTruncated`: nothing is called unused, and release refuses to delete a dataset |
+| Rate limit exceeded on save or render           | Rate-limited error, draft kept                                                           |
 
 ## 8. Security and access control
 
@@ -137,7 +138,8 @@ The editor's client provider includes `builder`, `componentPlatform`, `map` and 
 
 Tests live under `__tests__/src/modules/builder`, with `support/builder-world.ts` building a page and catalog:
 
-- `domain/`: tree operations, drop placement, document history, edit scope, outline, dataset usage, singleton components.
+- `domain/`: tree operations, drop placement, document history, edit scope, outline, resource usage, singleton components.
+- `application/`: usage queries (including unreadable pages), and `save-page-config.test.ts` for what each role may save.
 - `application/website-scope.test.ts`: use cases refuse a website the actor does not belong to, reject non-UUID ids, and verify page website ownership.
 - `infrastructure/`: record mapper and access adapter unit tests, plus real PostgreSQL integration tests for `PrismaPageRepository` (compare-and-swap, revision pruning, tenant isolation).
 - `presentation/`: editing thunks, drag controller, shortcuts, palette, property controls, message keys, loaders and canvas pieces.

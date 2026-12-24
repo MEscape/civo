@@ -9,10 +9,10 @@ import type {
   UnexpectedAppError,
 } from '@lib/errors';
 import { logger } from '@lib/logger';
-import { offsetOf, toPage } from '@lib/pagination';
+import { offsetOf, toPage as toSlice } from '@lib/pagination';
 import type { Page as Slice, PageRequest } from '@lib/pagination';
-import { errAsync, fromThrowableAsync, okAsync } from '@lib/result';
-import type { AppResultAsync } from '@lib/result';
+import { errAsync, fromThrowableAsync, ok, okAsync } from '@lib/result';
+import type { AppResult, AppResultAsync } from '@lib/result';
 
 import {
   BUILDER_ERROR_CODES,
@@ -27,12 +27,10 @@ import { insertPage, writeRevision } from '../transactions/page-writes';
 import {
   PAGE_CONFIG_SELECT,
   PAGE_SUMMARY_SELECT,
-  toCreatedPage,
-  toNullablePage,
+  toPage,
   toPageListItem,
   toPageSummary,
   toReleasePage,
-  toSavedRevision,
 } from './page-record-mapper';
 
 import type { PageRecord } from './page-record-mapper';
@@ -74,15 +72,16 @@ const pagesWithLatestConfig = () =>
  * A read that fails closed on a damaged page is an anomaly operations
  * must see, so it is logged here, where it is detected, with ids only.
  */
-function restore(record: PageRecord | null): AppResultAsync<Page | null, UnexpectedAppError> {
-  const restored = toNullablePage(record);
-  if (restored.isErr() && record !== null) {
+function restore(record: PageRecord | null): AppResult<Page | null, UnexpectedAppError> {
+  if (record === null) {
+    return ok(null);
+  }
+  return toPage(record).orTee(() => {
     persistenceLogger.error('page.config_corrupted', {
       pageId: record.id,
       websiteId: record.websiteId,
     });
-  }
-  return restored.isOk() ? okAsync(restored.value) : errAsync(restored.error);
+  });
 }
 
 function toReleasePages(records: readonly PageRecord[]): readonly ReleasePage[] {
@@ -111,8 +110,7 @@ type SaveConfigError = ConflictAppError | NotFoundAppError | InfrastructureAppEr
  * Failure conventions (see `createPersistenceFailures`):
  * - reads -> `infraOnly`
  * - writes that can hit a unique constraint -> `orConflict`
- * - single-row writes -> `requireRow` (Prisma 8 `update()` resolves to
- *   `null` on a miss, which is also how a stale revision shows up)
+ * - a write that answers `null` when its owner is absent -> `requireRow`
  *
  * The clock is injected so a save's timestamp is testable; `updatedAt` has
  * no `@updatedAt` in the schema, so every write sets it.
@@ -180,7 +178,7 @@ export class PrismaPageRepository implements PageRepository {
         .all();
       return { records, total: total.total };
     }, failures.infraOnly('listByWebsite')).map(({ records, total }) =>
-      toPage(records.map(toPageListItem), total, request),
+      toSlice(records.map(toPageListItem), total, request),
     );
   }
 
@@ -201,7 +199,7 @@ export class PrismaPageRepository implements PageRepository {
 
   create(
     input: NewPage,
-  ): AppResultAsync<Page, NotFoundAppError | ConflictAppError | InfrastructureAppError> {
+  ): AppResultAsync<PageSummary, NotFoundAppError | ConflictAppError | InfrastructureAppError> {
     const { tenantId, draft } = input;
 
     return fromThrowableAsync(
@@ -209,7 +207,7 @@ export class PrismaPageRepository implements PageRepository {
       failures.orConflict('create', pagePathTaken),
     )
       .andThen(failures.requireRow(websiteNotFound))
-      .map((record) => toCreatedPage(record, draft.config));
+      .map(toPageSummary);
   }
 
   saveConfig(input: SavePageConfigInput): AppResultAsync<SavedRevision, SaveConfigError> {
@@ -218,11 +216,9 @@ export class PrismaPageRepository implements PageRepository {
     return fromThrowableAsync(
       () => writeRevision({ ...input, savedAt: this.clock.now() }),
       failures.infraOnly('saveConfig'),
-    )
-      .andThen((revision) =>
-        revision === null ? this.explainMissingPage(id, tenantId) : okAsync(revision),
-      )
-      .map(toSavedRevision);
+    ).andThen((revision) =>
+      revision === null ? this.explainMissingPage(id, tenantId) : okAsync(revision),
+    );
   }
 
   /**

@@ -54,7 +54,7 @@ function renderPalette() {
           reloadPage: vi.fn(),
         }}
       >
-        <ComponentPalette dnd={DND} themeStyle={{}} />
+        <ComponentPalette dnd={DND} themeStyle={{}} onInserted={vi.fn()} />
       </BuilderSessionContext.Provider>
     </NextIntlClientProvider>,
   );

@@ -4,16 +4,12 @@ import { dateToInstant, db, retryTransient } from '@lib/db';
 
 import { INITIAL_PAGE_VERSION, PAGE_REVISION_LIMIT } from '../../domain/models/page';
 import { serializePageConfig } from '../../domain/models/page-config';
-import {
-  PAGE_SUMMARY_SELECT,
-  PUBLISHED_STATUS,
-  SAVED_REVISION_SELECT,
-} from '../prisma/page-record-mapper';
+import { PAGE_SUMMARY_SELECT, PUBLISHED_STATUS } from '../prisma/page-record-mapper';
 
-import type { PageId } from '../../domain/models/ids';
 import type { PageDraft } from '../../domain/models/page';
-import type { PageConfig } from '../../domain/models/page-config';
-import type { PageSummaryRecord, SavedRevisionRecord } from '../prisma/page-record-mapper';
+import type { SavedRevision } from '../../domain/models/page-revision';
+import type { SavePageConfigInput } from '../../domain/ports/page.repository';
+import type { PageSummaryRecord } from '../prisma/page-record-mapper';
 
 /**
  * Stores a new page and its first revision in one transaction, so a page never exists without a
@@ -54,12 +50,7 @@ export function insertPage(
   );
 }
 
-interface RevisionWrite {
-  readonly id: PageId;
-  readonly tenantId: TenantId;
-  readonly config: PageConfig;
-  /** The revision the editor loaded; the write only happens while it is still the stored one. */
-  readonly expectedVersion: number;
+interface RevisionWrite extends SavePageConfigInput {
   readonly savedAt: Date;
 }
 
@@ -69,7 +60,7 @@ interface RevisionWrite {
  * save cannot pass the check. `null`: no row matched (the page is gone or the editor is stale).
  * The revision rows are written and pruned in the same transaction as the version bump.
  */
-export function writeRevision(write: RevisionWrite): Promise<SavedRevisionRecord | null> {
+export function writeRevision(write: RevisionWrite): Promise<SavedRevision | null> {
   const { id, tenantId, config, expectedVersion, savedAt } = write;
   const nextVersion = expectedVersion + 1;
 
@@ -81,12 +72,6 @@ export function writeRevision(write: RevisionWrite): Promise<SavedRevisionRecord
         version: expectedVersion,
       }).updateAndCount({ version: nextVersion, updatedAt: dateToInstant(savedAt) });
       if (won === 0) {
-        return null;
-      }
-      const revision = await tx.orm.public.Page.where({ id, tenantId })
-        .select(...SAVED_REVISION_SELECT)
-        .first();
-      if (revision === null) {
         return null;
       }
 
@@ -102,7 +87,7 @@ export function writeRevision(write: RevisionWrite): Promise<SavedRevisionRecord
       await tx.orm.public.PageConfig.where({ pageId: id })
         .where((revisionRow) => revisionRow.version.lte(nextVersion - PAGE_REVISION_LIMIT))
         .deleteAndCount();
-      return revision;
+      return { version: nextVersion, savedAt };
     }),
   );
 }

@@ -28,11 +28,11 @@ export class ComponentPlatformDraftRenderer implements DraftPageRenderer<ReactNo
   render(input: {
     readonly websiteId: WebsiteId;
     readonly children: readonly PageNode[];
-    readonly isPreview?: boolean | undefined;
+    readonly isPreview: boolean;
   }): ReactNode {
     return this.renderNodes(
       input.children,
-      input.isPreview === true
+      input.isPreview
         ? { mode: 'published', websiteId: input.websiteId, isPreview: true }
         : { mode: 'draft', websiteId: input.websiteId },
     );

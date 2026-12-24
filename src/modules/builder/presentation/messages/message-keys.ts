@@ -58,7 +58,7 @@ export const MESSAGE_KEY_BY_CODE = {
   [VALIDATION.nodeIdDuplicate]: fieldPath('validation', 'contentInvalid'),
   [VALIDATION.nodeTypeInvalid]: fieldPath('validation', 'contentInvalid'),
   [VALIDATION.nodePropsInvalid]: fieldPath('validation', 'contentInvalid'),
-  [VALIDATION.placementInvalid]: fieldPath('validation', 'contentInvalid'),
+  [VALIDATION.placementInvalid]: fieldPath('errors', 'placementRejected'),
   [VALIDATION.titleTooShort]: fieldPath('validation', 'titleTooShort'),
   [VALIDATION.titleTooLong]: fieldPath('validation', 'titleTooLong'),
   [VALIDATION.pathInvalid]: fieldPath('validation', 'pathInvalid'),

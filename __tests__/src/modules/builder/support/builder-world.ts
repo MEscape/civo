@@ -89,6 +89,9 @@ export class InMemoryPageRepository implements PageRepository {
   readonly rows = new Map<string, Page>();
   readonly saved: string[] = [];
 
+  /** Pages whose stored config the real table could not parse. */
+  readonly unreadable = new Set<string>();
+
   add(overrides: Partial<Omit<Page, 'id'>> & { id: string }): Page {
     const tenantId = overrides.tenantId ?? toTenantId(SITE);
     const page: Page = {
@@ -133,9 +136,9 @@ export class InMemoryPageRepository implements PageRepository {
     tenantId: TenantId,
     page: Parameters<PageRepository['listByWebsite']>[2],
   ) {
-    const all = [...this.rows.values()].filter(
-      (row) => row.tenantId === tenantId && row.websiteId === websiteId,
-    );
+    const all = [...this.rows.values()]
+      .filter((row) => row.tenantId === tenantId && row.websiteId === websiteId)
+      .map((row) => (this.unreadable.has(row.id) ? { ...row, config: null } : row));
     const start = offsetOf(page);
     return okAsync(toPage(all.slice(start, start + page.pageSize), all.length, page));
   }
@@ -190,7 +193,7 @@ export function builderWorld(
 ) {
   const pages = parts.pages ?? new InMemoryPageRepository();
   const events: BuilderEvent[] = [];
-  const rendered: Array<{ websiteId: string; isPreview?: true }> = [];
+  const rendered: Array<{ websiteId: string; isPreview: boolean }> = [];
   const rateLimiter = parts.rateLimiter ?? createTestRateLimiter();
   const deps: BuilderDependencies = {
     access: accessFor(actor),
@@ -225,7 +228,7 @@ export function builderWorld(
       pages,
       renderer: {
         render: ({ websiteId, isPreview }) => {
-          rendered.push(isPreview === true ? { websiteId, isPreview } : { websiteId });
+          rendered.push({ websiteId, isPreview });
           return 'rendered';
         },
       },

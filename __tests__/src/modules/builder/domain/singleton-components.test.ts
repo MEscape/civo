@@ -18,7 +18,19 @@ const descriptor = (type: string, isSingleton: boolean) =>
     blueprint: { type, props: {}, children: [] },
   }) as unknown as ComponentDescriptor;
 
+/** A layout that comes with the booking already inside it. */
+const bookingLayout = {
+  ...descriptor('booking-layout', false),
+  acceptsChildren: true,
+  blueprint: {
+    type: 'booking-layout',
+    props: {},
+    children: [{ type: 'booking', props: {}, children: [] }],
+  },
+} as unknown as ComponentDescriptor;
+
 const catalog = createComponentCatalog([
+  bookingLayout,
   descriptor('booking', true),
   descriptor('text', false),
   descriptor('section', false),
@@ -69,6 +81,22 @@ describe('a component that fits once on a page', () => {
     expect(second.isErr()).toBe(true);
     expect(another.isOk()).toBe(true);
   });
+
+  it('is not added a second time inside a component that brings it along', () => {
+    const insertLayout = (...existing: unknown[]) =>
+      insertNewComponent({
+        nodes: config(...existing).children,
+        catalog,
+        componentType: 'booking-layout',
+        placement: { parentId: null, index: 0 },
+        idSeed: 'seed',
+      });
+
+    expect(insertLayout(node('1', 'text')).isOk()).toBe(true);
+    expect(JSON.stringify(insertLayout(node('1', 'booking'))._unsafeUnwrapErr())).toContain(
+      'singleton_exceeded',
+    );
+  });
 });
 
 describe('finding the page that holds the booking, for the links in e-mails', () => {
@@ -89,5 +117,15 @@ describe('finding the page that holds the booking, for the links in e-mails', ()
     );
     expect(findBookingPagePath([stored('c'), withBooking('b'), withBooking('a')], 'x')).toBe('b');
     expect(findBookingPagePath([stored('c', node('1', 'text'))], 'x')).toBeNull();
+  });
+
+  it('never sends anyone to a page that cannot be read', () => {
+    const damaged = {
+      path: 'termine',
+      config: { type: 'page', children: [{ type: 'booking', props: {}, children: [] }] },
+    };
+
+    expect(findBookingPagePath([damaged], 'termine')).toBeNull();
+    expect(findBookingPagePath([damaged, stored('b', node('1', 'booking'))], 'termine')).toBe('b');
   });
 });

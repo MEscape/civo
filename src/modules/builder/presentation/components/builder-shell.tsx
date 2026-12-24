@@ -36,7 +36,7 @@ interface BuilderShellProps {
   readonly pageTitle: string;
   /** CSS custom properties of the website's theme, computed by the route. */
   readonly themeStyle: ThemeStyle;
-  readonly isDatasetListTruncated?: boolean;
+  readonly isDatasetListTruncated: boolean;
   readonly links: EditorLinks;
 }
 
@@ -58,7 +58,7 @@ function shownOn(panel: BuilderPanel, active: BuilderPanel): string {
 export function BuilderShell({
   pageTitle,
   themeStyle,
-  isDatasetListTruncated = false,
+  isDatasetListTruncated,
   links,
 }: BuilderShellProps) {
   const t = useTranslations('builder');

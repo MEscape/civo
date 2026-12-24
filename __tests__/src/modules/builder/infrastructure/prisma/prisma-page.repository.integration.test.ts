@@ -76,7 +76,10 @@ describe('PrismaPageRepository (real Postgres)', () => {
     )._unsafeUnwrap();
 
     expect(createdHome.version).toBe(1);
-    expect(createdHome.config).toEqual({ type: 'page', children: [] });
+    expect((await repo.findById(createdHome.id, tenantA))._unsafeUnwrap()?.config).toEqual({
+      type: 'page',
+      children: [],
+    });
 
     // Duplicate path on same website maps to pagePathTaken conflict.
     const duplicate = await repo.create({ tenantId: tenantA, draft: draftAbout });
@@ -170,6 +173,7 @@ describe('PrismaPageRepository (real Postgres)', () => {
         })
       )._unsafeUnwrap();
       version = saved.version;
+      expect(saved.savedAt).toEqual(fixedNow);
     }
 
     const storedRevisions = await db.orm.public.PageConfig.where({ pageId: created.id })
@@ -178,7 +182,9 @@ describe('PrismaPageRepository (real Postgres)', () => {
     expect(storedRevisions).toHaveLength(PAGE_REVISION_LIMIT);
 
     const latest = (await repo.findById(created.id, tenantB))._unsafeUnwrap();
+    // The save answers what it wrote without reading it back, so the stored row must agree.
     expect(latest?.version).toBe(version);
+    expect(latest?.updatedAt).toEqual(fixedNow);
     expect(latest?.config.children[0]?.props['body']).toBe(`rev-${version}`);
   });
 });

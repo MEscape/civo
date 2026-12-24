@@ -99,6 +99,7 @@ describe('website scope of the builder', () => {
           websiteId: OTHER_SITE,
           pageId: PAGE_1,
           config: config() as never,
+          isPreview: false,
         }),
       ),
     ).toBe(DENIED);
@@ -128,6 +129,7 @@ describe('website scope of the builder', () => {
           websiteId: SITE,
           pageId: FOREIGN_PAGE,
           config: config() as never,
+          isPreview: false,
         }),
       ),
     ).toBe(BUILDER_ERROR_CODES.pageNotFound);
@@ -162,9 +164,10 @@ describe('website scope of the builder', () => {
       websiteId: SITE,
       pageId: PAGE_1,
       config: config() as never,
+      isPreview: false,
     });
 
-    expect(world.rendered).toEqual([{ websiteId: SITE }]);
+    expect(world.rendered).toEqual([{ websiteId: SITE, isPreview: false }]);
   });
 
   it('renders the editor preview as visitors will see it, and the canvas as an editing draft', async () => {
@@ -173,9 +176,12 @@ describe('website scope of the builder', () => {
     const page = { websiteId: SITE, pageId: PAGE_1, config: config() as never };
 
     await world.renderDraftPage.execute({ ...page, isPreview: true });
-    await world.renderDraftPage.execute(page);
+    await world.renderDraftPage.execute({ ...page, isPreview: false });
 
-    expect(world.rendered).toEqual([{ websiteId: SITE, isPreview: true }, { websiteId: SITE }]);
+    expect(world.rendered).toEqual([
+      { websiteId: SITE, isPreview: true },
+      { websiteId: SITE, isPreview: false },
+    ]);
   });
 
   it('keeps the editor away from a viewer, who may read pages but not open the editor', async () => {
@@ -242,6 +248,7 @@ describe('builder rate limits', () => {
         websiteId: OTHER_SITE,
         pageId: PAGE_1,
         config: config() as never,
+        isPreview: false,
       });
     }
 
@@ -249,6 +256,7 @@ describe('builder rate limits', () => {
       websiteId: SITE,
       pageId: PAGE_1,
       config: config() as never,
+      isPreview: false,
     });
     expect(render.isOk()).toBe(true);
   });
