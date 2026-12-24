@@ -6,10 +6,9 @@ import type { Locale } from '@i18n';
 import { getTranslations } from '@i18n/server';
 
 import { resourceListNavigation } from '../../forms/resource-list-navigation';
-import { weekdayId } from '../../forms/week/draft';
-import { summarizeWeek } from '../../forms/week/summary';
 import { RESOURCE_TYPE_MESSAGE_KEYS } from '../../messages/message-keys';
 import { bookingRoutes } from '../../routes';
+import { weekLines } from '../../translation/phrases';
 import { SectionOverview } from '../shared/section-overview';
 
 import { ResourceStatusChip } from './resource-status-chip';
@@ -55,14 +54,7 @@ export async function ResourceOverview({
           ),
         }
       : undefined;
-  const ownHours = summarizeWeek(resource.weekly, {
-    none: t('overview.hoursNone'),
-    day: (index) => t(`weekdays.short.${weekdayId(index)}`),
-    range: (from, to) => t('week.range', { from, to }),
-    group: (days, hoursText) => t('week.group', { days, hours: hoursText }),
-    withBreak: (hoursText, breaks) => t('week.withBreak', { hours: hoursText, breaks }),
-    total: (hoursCount, minutes) => t('week.total', { hours: hoursCount, minutes }),
-  });
+  const ownHours = weekLines(t, resource.weekly);
   const blocks = resource.blocks.length;
 
   return (

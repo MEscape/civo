@@ -11,7 +11,7 @@ import { matchingCount } from '../../forms/open-bookings';
 import { createZonedFormat } from '../../hooks/use-zoned-format';
 import { bookingRoutes } from '../../routes';
 
-import type { OpenBookingDto } from '../../dto/booking-dto';
+import type { OpenBookingsDto } from '../../dto/booking-dto';
 import type { DayPlanDto } from '../../dto/employee-dto';
 
 export interface EmployeeStartTilesProps {
@@ -19,7 +19,7 @@ export interface EmployeeStartTilesProps {
   readonly websiteId: string;
   readonly plan: DayPlanDto;
   /** The open bookings on offer; `null` when the person may not take any. */
-  readonly open: readonly OpenBookingDto[] | null;
+  readonly open: OpenBookingsDto | null;
   readonly unread: number;
 }
 
@@ -64,8 +64,9 @@ export async function EmployeeStartTiles({
       {open !== null && (
         <OverviewTile
           label={t('employee.start.tiles.open')}
-          value={format.number(matchingCount(open))}
+          value={format.number(matchingCount(open.items))}
           detail={t('employee.start.tiles.openDetail')}
+          hint={open.isTruncated ? t('workspace.lowerBound') : undefined}
           href={bookingRoutes.meOpen(websiteId)}
         />
       )}

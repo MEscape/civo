@@ -7,7 +7,7 @@ import { getBookingQueries } from '../../composition';
 import { previewLocationChangeSchema } from '../schemas/location-schema';
 import { parseBookingInput } from '../schemas/parse-booking-input';
 
-import type { LocationImpactDto } from '../dto/location-dto';
+import type { BookingImpactDto } from '../dto/location-dto';
 
 /**
  * Which bookings a change of a location's hours would leave outside them. A read, so nothing is invalidated. A thin adapter: it validates the request, hands it to the use case, which authorizes and
@@ -15,7 +15,7 @@ import type { LocationImpactDto } from '../dto/location-dto';
  */
 export async function previewLocationChangeAction(
   input: unknown,
-): Promise<ActionResult<LocationImpactDto>> {
+): Promise<ActionResult<BookingImpactDto>> {
   const result = await parseBookingInput(previewLocationChangeSchema, input).asyncAndThen(
     (command) => getBookingQueries().previewLocationChange.execute(command),
   );

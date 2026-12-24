@@ -11,7 +11,7 @@ import { getTranslations } from '@i18n/server';
 import { cn, isDefined } from '@lib/utils';
 
 import { adoptHref } from '../../forms/service-list-href';
-import { ANY_FILTER } from '../../schemas/parse-service-list-input';
+import { ANY_FILTER } from '../../schemas/list-params-schema';
 
 import type { AdoptablePageDto } from '../../dto/service-dto';
 import type { AdoptView } from '../../forms/service-list-href';
@@ -73,6 +73,10 @@ export async function AdoptServiceList({ locale, base, page, view }: AdoptServic
               ...page.sources.map((source) => ({ value: source.id, label: source.name })),
             ]}
           />
+          {view.service !== undefined && (
+            <input type="hidden" name="service" value={view.service} />
+          )}
+          {view.from !== undefined && <input type="hidden" name="from" value={view.from} />}
           <input type="hidden" name="pageSize" value={view.pageSize} />
         </FilterBar>
       </div>

@@ -28,9 +28,6 @@ export interface LocationColumnsInput {
   readonly mayConfigure: boolean;
 }
 
-/** The id of a location's row: the map beside the list finds the row of a pin by it, and the pin of a row. */
-export const locationRowId = (id: string) => `location-row-${id}`;
-
 /**
  * The columns every table of locations shares (the list and the overview): the name with its tile and
  * address, whether it is on, and when it is open today on its own clock. A table, so it reads like

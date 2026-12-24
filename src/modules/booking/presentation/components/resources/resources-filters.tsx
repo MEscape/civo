@@ -5,8 +5,8 @@ import type { Locale } from '@i18n';
 import { getTranslations } from '@i18n/server';
 
 import { RESOURCE_TYPE_MESSAGE_KEYS } from '../../messages/message-keys';
+import { ANY_FILTER } from '../../schemas/list-params-schema';
 import { RESOURCE_KIND_FILTERS } from '../../schemas/parse-resource-list-input';
-import { ANY_FILTER } from '../../schemas/parse-service-list-input';
 
 import type { ResourceListView } from '../../forms/resource-list-href';
 

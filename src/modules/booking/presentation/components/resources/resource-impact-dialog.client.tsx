@@ -3,14 +3,14 @@
 import { useTranslations } from '@i18n/client';
 
 import { useZonedFormat } from '../../hooks/use-zoned-format';
-import { IMPACT_REASON_MESSAGE_KEYS } from '../../messages/message-keys';
+import { impactItems } from '../../translation/phrases';
 import { ImpactReviewDialog } from '../shared/impact-review-dialog.client';
 
-import type { ResourceImpactDto } from '../../dto/resource-dto';
+import type { BookingImpactDto } from '../../dto/location-dto';
 
 export interface ResourceImpactDialogProps {
   /** The bookings the waiting change reaches, or `null` when nothing waits. */
-  readonly impact: ResourceImpactDto | null;
+  readonly impact: BookingImpactDto | null;
   readonly confirmLabel: string;
   readonly isPending: boolean;
   readonly onConfirm: () => void;
@@ -37,11 +37,7 @@ export function ResourceImpactDialog({
       total={impact?.affected.length ?? 0}
       isTruncated={impact?.isTruncated ?? false}
       changes={[]}
-      items={(impact?.affected ?? []).map((booking) => ({
-        id: booking.bookingId,
-        label: `${zoned.longDate(booking.start, booking.timeZone)}, ${zoned.timeRange(booking.start, booking.end, booking.timeZone)}`,
-        detail: t(IMPACT_REASON_MESSAGE_KEYS[booking.reason]),
-      }))}
+      items={impactItems(t, zoned, impact?.affected ?? [])}
       description={t(`${words}.impactDescription`)}
       note={t(`${words}.impactNote`)}
       confirmLabel={confirmLabel}

@@ -1,11 +1,10 @@
+import { MINUTES_PER_DAY, MINUTES_PER_HOUR } from './week/time';
+
 /** A length of time as a person says it: a whole number of one unit. */
 export interface SpokenLength {
   readonly unit: 'minutes' | 'hours' | 'days';
   readonly count: number;
 }
-
-const MINUTES_PER_HOUR = 60;
-const MINUTES_PER_DAY = 1440;
 
 /** 90 minutes, 24 hours and 3 days: the biggest unit that divides the length without a rest. */
 export function speakLength(minutes: number): SpokenLength {

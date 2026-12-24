@@ -7,7 +7,7 @@ import { getBookingQueries } from '../../composition';
 import { parseBookingInput } from '../schemas/parse-booking-input';
 import { previewTeamMemberRemovalSchema } from '../schemas/team-schema';
 
-import type { ResourceImpactDto } from '../dto/resource-dto';
+import type { BookingImpactDto } from '../dto/location-dto';
 
 /**
  * Which bookings are open again when a member leaves their team or moves to another. A read, so nothing is
@@ -16,7 +16,7 @@ import type { ResourceImpactDto } from '../dto/resource-dto';
  */
 export async function previewTeamMemberRemovalAction(
   input: unknown,
-): Promise<ActionResult<ResourceImpactDto>> {
+): Promise<ActionResult<BookingImpactDto>> {
   const result = await parseBookingInput(previewTeamMemberRemovalSchema, input).asyncAndThen(
     (command) => getBookingQueries().previewTeamMemberRemoval.execute(command),
   );

@@ -7,7 +7,7 @@ import { useTranslations } from '@i18n/client';
 
 import { weekdayId } from '../../forms/week/draft';
 import { WEEK_TEMPLATE_KEYS } from '../../forms/week/templates';
-import { formatRanges } from '../../forms/week/time';
+import { hoursInWords } from '../../forms/week/time';
 import { useWeekTemplate } from '../../hooks/use-week-template';
 import { WEEK_TEMPLATE_MESSAGE_KEYS } from '../../messages/message-keys';
 
@@ -32,12 +32,7 @@ export function WeekTemplatePicker({ value, onApply, disabled = false }: WeekTem
   const describe = (day: DayDto) =>
     day.intervals.length === 0
       ? t('hours.closed')
-      : [
-          formatRanges(day.intervals),
-          ...(day.breaks.length === 0
-            ? []
-            : [t('hours.breakWord', { breaks: formatRanges(day.breaks) })]),
-        ].join(', ');
+      : hoursInWords(day, (breaks) => t('hours.breakWord', { breaks })).join(', ');
 
   return (
     <div className="space-y-3">

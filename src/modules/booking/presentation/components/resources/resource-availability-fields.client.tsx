@@ -6,7 +6,7 @@ import { RadioCardGroup } from '@components/shared/select-field';
 
 import { useTranslations } from '@i18n/client';
 
-import { useWeekSummary } from '../../hooks/use-week-summary';
+import { weekLines } from '../../translation/phrases';
 import { FormSection } from '../shared/form-section';
 import { PeriodsEditor } from '../shared/periods-editor.client';
 import { WeeklyHoursEditor } from '../shared/weekly-hours-editor.client';
@@ -35,7 +35,6 @@ export function ResourceAvailabilityFields({
   translateErrors,
 }: ResourceAvailabilityFieldsProps) {
   const t = useTranslations('booking');
-  const summarize = useWeekSummary();
   const followsLocation = useWatch({ control: form.control, name: 'followsLocation' });
   const { errors } = form.formState;
 
@@ -57,7 +56,7 @@ export function ResourceAvailabilityFields({
                   value: 'location',
                   label: t('resources.form.followsLocation'),
                   description: t('resources.form.followsLocationDescription', {
-                    hours: summarize(locationWeekly).join(' · '),
+                    hours: weekLines(t, locationWeekly).join(' · '),
                   }),
                 },
                 {

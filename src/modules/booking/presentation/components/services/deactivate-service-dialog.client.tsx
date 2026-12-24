@@ -5,6 +5,8 @@ import { RadioCardGroup } from '@components/shared/select-field';
 
 import { useTranslations } from '@i18n/client';
 
+import { literalGuard } from '@lib/utils';
+
 import {
   DEACTIVATION_MODES,
   DEACTIVATION_SCOPES,
@@ -14,10 +16,6 @@ import { useZonedFormat } from '../../hooks/use-zoned-format';
 import { MESSAGE_PARAMS, messageKeyForCode } from '../../messages/message-keys';
 import { ImpactReviewDialog } from '../shared/impact-review-dialog.client';
 
-import type {
-  DeactivationMode,
-  DeactivationScope,
-} from '../../../application/contracts/booking-constraints';
 import type { ServiceDto } from '../../dto/service-dto';
 import type { useDeactivation } from '../../hooks/use-deactivation';
 
@@ -26,10 +24,8 @@ export interface DeactivateServiceDialogProps {
   readonly closing: ReturnType<typeof useDeactivation>;
 }
 
-const isMode = (value: string): value is DeactivationMode =>
-  DEACTIVATION_MODES.some((mode) => mode === value);
-const isScope = (value: string): value is DeactivationScope =>
-  DEACTIVATION_SCOPES.some((scope) => scope === value);
+const isMode = literalGuard(DEACTIVATION_MODES);
+const isScope = literalGuard(DEACTIVATION_SCOPES);
 
 /**
  * The two questions of closing a service: how (only stop new bookings, or review the existing ones,

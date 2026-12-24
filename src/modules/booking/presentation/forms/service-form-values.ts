@@ -91,3 +91,9 @@ export function changedSharedFields(
     (field) => JSON.stringify(before[field]) !== JSON.stringify(after[field]),
   );
 }
+
+/** Whether booking the service holds nobody and nothing: an optional resource alone does not keep two appointments apart. */
+export const reservesNothing = (service: {
+  readonly employee: ServiceFormValues['employee'];
+  readonly resources: ReadonlyArray<{ readonly isRequired: boolean }>;
+}) => service.employee === 'none' && !service.resources.some(({ isRequired }) => isRequired);

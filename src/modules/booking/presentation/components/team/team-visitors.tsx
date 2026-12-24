@@ -9,6 +9,7 @@ import { getTranslations } from '@i18n/server';
 
 import { createZonedFormat } from '../../hooks/use-zoned-format';
 import { bookingRoutes } from '../../routes';
+import { periodText } from '../../translation/phrases';
 
 import type { TeamVisitorDto } from '../../dto/team-dto';
 
@@ -53,13 +54,7 @@ export async function TeamVisitors({ locale, websiteId, visitors }: TeamVisitors
           {
             id: 'period',
             label: t('team.visitors.columns.period'),
-            cell: ({ from, to }) =>
-              from === to
-                ? zoned.calendarDate(from)
-                : t('exceptions.range', {
-                    from: zoned.calendarDate(from),
-                    to: zoned.calendarDate(to),
-                  }),
+            cell: ({ from, to }) => periodText(t, zoned, { from, to }),
           },
           {
             id: 'open',

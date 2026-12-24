@@ -5,12 +5,10 @@ import { useForm } from 'react-hook-form';
 
 import { useReportUnsavedChanges } from '@hooks/use-unsaved-changes';
 
-import { useTranslations } from '@i18n/client';
-
-import { messagesByPath } from '../forms/field-errors';
 import { newLocationValues, toFormValues } from '../forms/location-form-values';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../messages/message-keys';
 import { locationInputSchema } from '../schemas/location-schema';
+
+import { useFormMessages } from './use-form-messages';
 
 import type { LocationDto } from '../dto/location-dto';
 import type { LocationFormValues } from '../schemas/location-schema';
@@ -21,7 +19,7 @@ import type { LocationFormValues } from '../schemas/location-schema';
  * part of it into the words of the current language. Reports unsaved work to the surrounding guard.
  */
 export function useLocationForm(location: LocationDto | null) {
-  const t = useTranslations('booking');
+  const { translateErrors } = useFormMessages();
   const [initial] = useState(() =>
     location === null ? newLocationValues() : toFormValues(location),
   );
@@ -30,15 +28,6 @@ export function useLocationForm(location: LocationDto | null) {
     defaultValues: initial,
   });
   useReportUnsavedChanges(form.formState.isDirty);
-
-  /** The messages under a part of the form's errors, by path inside it, already translated. */
-  const translateErrors = (subtree: unknown): Record<string, string> =>
-    Object.fromEntries(
-      Object.entries(messagesByPath(subtree)).map(([path, code]) => [
-        path,
-        t(messageKeyForCode(code), MESSAGE_PARAMS),
-      ]),
-    );
 
   return { form, initial, translateErrors };
 }

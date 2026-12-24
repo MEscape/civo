@@ -3,6 +3,8 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { locationOfRow, locationRowId } from '../../forms/location-row';
+
 interface LocationFocus {
   /** The location the pointer or keyboard is on, in the list or on the map. */
   readonly activeId: string | null;
@@ -40,14 +42,6 @@ export function useLocationFocus(): LocationFocus {
   return focus;
 }
 
-const ROW_PREFIX = 'location-row-';
-
-/** The location a row of the table is for, read from the row's address of its own (`locationRowId`). */
-function locationOf(target: EventTarget): string | null {
-  const row = target instanceof Element ? target.closest(`[id^="${ROW_PREFIX}"]`) : null;
-  return row === null ? null : row.id.slice(ROW_PREFIX.length);
-}
-
 /**
  * The table of locations as one hover and focus surface: the row under the pointer or the keyboard
  * is the location in focus, and the row of the focused location (hovered on its pin, or the last pin
@@ -62,7 +56,7 @@ export function LocationFocusScope({ children }: { readonly children: ReactNode 
     if (focused === null) {
       return undefined;
     }
-    const row = document.getElementById(`${ROW_PREFIX}${focused}`);
+    const row = document.getElementById(locationRowId(focused));
     row?.setAttribute('data-focused', 'true');
     return () => {
       row?.removeAttribute('data-focused');
@@ -71,7 +65,7 @@ export function LocationFocusScope({ children }: { readonly children: ReactNode 
 
   useEffect(() => {
     if (pickedId !== null) {
-      document.getElementById(`${ROW_PREFIX}${pickedId}`)?.scrollIntoView({
+      document.getElementById(locationRowId(pickedId))?.scrollIntoView({
         block: 'nearest',
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       });
@@ -83,13 +77,13 @@ export function LocationFocusScope({ children }: { readonly children: ReactNode 
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Pointer and focus events bubble up from the links in the rows.
     <div
       onMouseOver={(event) => {
-        setActiveId(locationOf(event.target));
+        setActiveId(locationOfRow(event.target));
       }}
       onMouseLeave={() => {
         setActiveId(null);
       }}
       onFocus={(event) => {
-        setActiveId(locationOf(event.target));
+        setActiveId(locationOfRow(event.target));
       }}
       onBlur={() => {
         setActiveId(null);

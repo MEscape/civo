@@ -8,7 +8,6 @@ export type {
   ResourceBlockView as ResourceBlockDto,
   ResourceBusyView as ResourceBusyDto,
   ResourceView as ResourceDto,
-  ResourceImpactView as ResourceImpactDto,
   ResourcePageView as ResourcePageDto,
   ResourceStatus as ResourceStatusDto,
   ResourceSummaryView as ResourceSummaryDto,

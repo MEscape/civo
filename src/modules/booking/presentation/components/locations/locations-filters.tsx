@@ -52,6 +52,7 @@ export async function LocationsFilters({
           defaultValue={search ?? ''}
         />
         {status !== 'all' && <input type="hidden" name="status" value={status} />}
+        <input type="hidden" name="pageSize" value={pageSize} />
       </FilterBar>
     </div>
   );

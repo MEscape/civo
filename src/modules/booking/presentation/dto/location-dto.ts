@@ -8,7 +8,7 @@ export type {
   AffectedBookingView as AffectedBookingDto,
   ExceptionView as ExceptionDto,
   LocationView as LocationDto,
-  LocationImpactView as LocationImpactDto,
+  BookingImpactView as BookingImpactDto,
   LocationPageView as LocationPageDto,
   LocationSummaryView as LocationSummaryDto,
 } from '../../application/contracts/location-views';

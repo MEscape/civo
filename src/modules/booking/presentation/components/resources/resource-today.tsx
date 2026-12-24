@@ -82,6 +82,11 @@ export function ResourceToday({ locale, t, today, places }: ResourceTodayProps) 
           ? `${t('resources.today.free')} · ${bar.hours}`
           : t('resources.today.peak', { peak: today.peak, places, hours: bar.hours })}
       </p>
+      {today.isTruncated && (
+        <p role="status" className="text-xs text-copy-muted">
+          {t('resources.today.truncated')}
+        </p>
+      )}
       {bar.segments.length > 0 && (
         <ul className="space-y-0.5 text-xs text-copy-muted">
           {bar.segments.map((segment) => (

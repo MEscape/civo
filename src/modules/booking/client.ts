@@ -46,7 +46,6 @@ export type {
   ExceptionDto,
   ExceptionInputDto,
   LocationDto,
-  LocationImpactDto,
   LocationInputDto,
   LocationPageDto,
   LocationSummaryDto,
@@ -54,7 +53,6 @@ export type {
 } from './presentation/dto/location-dto';
 export type {
   ResourceDto,
-  ResourceImpactDto,
   ResourceInputDto,
   ResourcePageDto,
   ResourceSummaryDto,

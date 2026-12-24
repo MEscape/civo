@@ -7,11 +7,11 @@ import { useTranslations } from '@i18n/client';
 import { messagesByPath } from '../forms/field-errors';
 import { nextStepLabel } from '../forms/next-step-label';
 import { serviceListNavigation } from '../forms/service-list-navigation';
-import { partsOfPaths, serviceStepsFor } from '../forms/service-steps';
+import { FIELDS_OF_STEP, partOfPath, serviceStepsFor } from '../forms/service-steps';
 import { bookingRoutes } from '../routes';
 
+import { useFormSteps } from './use-form-steps';
 import { useServiceForm } from './use-service-form';
-import { useServiceSteps } from './use-service-steps';
 import { useServiceSubmit } from './use-service-submit';
 
 import type { ServiceDto } from '../dto/service-dto';
@@ -52,14 +52,21 @@ export function useServiceScreen({
   const steps = serviceStepsFor(hasResources);
   // An address may name a step this wizard does not have: it starts at the first.
   const step = steps.includes(requestedStep) ? requestedStep : (steps[0] ?? 'general');
-  const wizard = useServiceSteps({
-    websiteId,
-    locationId,
-    service,
+  const isWizard = part === 'wizard';
+  const wizard = useFormSteps({
     steps,
     step,
+    isWizard,
+    fieldsOf: FIELDS_OF_STEP,
+    stepOf: partOfPath,
+    hrefOf: (key) =>
+      serviceListNavigation.withOrigin(
+        service === null
+          ? `${bookingRoutes.serviceNew(websiteId, locationId)}?step=${key}`
+          : `${bookingRoutes.serviceEdit(websiteId, { locationId, serviceId: service.id }, 'all')}&step=${key}`,
+        listOrigin,
+      ),
     trigger: form.trigger,
-    listOrigin,
   });
   const submission = useServiceSubmit({
     websiteId,
@@ -70,11 +77,10 @@ export function useServiceScreen({
     onFieldErrors: wizard.showFirstStepWith,
     listOrigin,
   });
-  const isWizard = part === 'wizard';
 
   // A field that fails the form's own check may be on a step that is not shown: go to it.
   const onInvalid = (errors: FieldErrors<ServiceFormValues>) => {
-    wizard.showFirstStepWith(partsOfPaths(Object.keys(messagesByPath(errors))));
+    wizard.showFirstStepWith(Object.keys(messagesByPath(errors)));
   };
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();

@@ -10,7 +10,6 @@ import { createBookableServiceAction } from '../actions/create-bookable-service-
 import { updateBookableServiceAction } from '../actions/update-bookable-service-action';
 import { changedSharedFields } from '../forms/service-form-values';
 import { serviceListNavigation } from '../forms/service-list-navigation';
-import { partsOfPaths } from '../forms/service-steps';
 import { bookingRoutes } from '../routes';
 
 import type { ServiceDto } from '../dto/service-dto';
@@ -32,8 +31,8 @@ export interface ServiceSubmitOptions {
   /** What the form started from: a change to the shared definition is a difference from it. */
   readonly initial: ServiceFormValues;
   readonly setError: UseFormSetError<ServiceFormValues>;
-  /** Called with the parts a refused save named fields in. */
-  readonly onFieldErrors: (parts: ReadonlySet<string>) => void;
+  /** Called with the field paths a refused save named. */
+  readonly onFieldErrors: (paths: readonly string[]) => void;
   readonly listOrigin?: string | undefined;
 }
 
@@ -70,7 +69,7 @@ export function useServiceSubmit({
       return;
     }
     setFormCode(applyActionError(error, setError));
-    onFieldErrors(partsOfPaths(Object.keys(error.fieldErrors ?? {})));
+    onFieldErrors(Object.keys(error.fieldErrors ?? {}));
   }
 
   function save(values: ServiceFormValues, acknowledgeShared: boolean) {

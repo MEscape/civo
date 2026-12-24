@@ -2,18 +2,14 @@ import { z } from 'zod';
 
 import {
   BOOKING_VALIDATION_CODES as CODES,
-  LOCATION_LIMITS,
   RESOURCE_LIMITS as LIMITS,
-  parseResourceInput,
 } from '../../application/contracts/booking-constraints';
+import { parseResourceInput } from '../../application/contracts/form-constraints';
 
 import { idSchema } from './booking-fields-schema';
-import { openingHoursSchema, pathOf } from './location-schema';
+import { openingHoursSchema } from './location-schema';
+import { ruleIssues, tooBig, versionSchema } from './rule-issues-schema';
 
-import type { ResourceInput } from '../../application/contracts/resource-inputs';
-
-/** A size limit that stops the check: text that is too long is not read by the rules as well. */
-const tooBig = (code: string) => ({ message: code, abort: true }) as const;
 const minutesSchema = z.number({ message: CODES.bufferInvalid });
 
 /**
@@ -32,17 +28,7 @@ const resourceShapeSchema = z.object({
   openingHours: openingHoursSchema,
 });
 
-/** The refusals of the rules as issues at their fields. */
-function addRuleIssues(value: ResourceInput, context: z.RefinementCtx): void {
-  const result = parseResourceInput(value);
-  if (result.isErr()) {
-    for (const [path, codes] of Object.entries(result.error.fieldErrors)) {
-      for (const code of codes) {
-        context.addIssue({ code: 'custom', path: pathOf(path), message: code });
-      }
-    }
-  }
-}
+const addRuleIssues = ruleIssues(parseResourceInput);
 
 const kindSchema = z.string().max(LIMITS.nameMax, tooBig(CODES.resourceTypeInvalid));
 
@@ -60,10 +46,7 @@ export const updateResourceSchema = resourceShapeSchema
   .extend({
     websiteId: idSchema,
     resourceId: idSchema,
-    expectedVersion: z
-      .string()
-      .min(1, { message: CODES.idInvalid })
-      .max(LOCATION_LIMITS.versionMax, { message: CODES.idInvalid }),
+    expectedVersion: versionSchema,
     acknowledgeImpact: z.boolean({ message: CODES.limitInvalid }),
   })
   .superRefine(addRuleIssues);

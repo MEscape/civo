@@ -1,6 +1,7 @@
 import { connection } from 'next/server';
 
 import { orNotFound } from '@lib/errors/or-not-found';
+import { isRefusalKind } from '@lib/errors/refusal-kinds';
 
 import { calendarDays } from '../forms/calendar-range';
 import { parseBookingListParams, parseCalendarParams } from '../schemas/parse-booking-list-input';
@@ -24,16 +25,20 @@ export async function loadBookingsAdministration({ websiteId, searchParams, quer
   const filters = parseBookingListParams(searchParams);
   const names = await orNotFound(queries.getBookingNames.execute({ websiteId }));
   const listed = await queries.listBookings.execute({ ...filters, websiteId });
-  const page = listed.isOk()
-    ? listed.value
-    : await orNotFound(
-        queries.listBookings.execute({ ...filters, websiteId, from: undefined, to: undefined }),
-      );
-  const selected =
+  const page =
+    listed.isErr() && listed.error.kind === 'validation'
+      ? await orNotFound(
+          queries.listBookings.execute({ ...filters, websiteId, from: undefined, to: undefined }),
+        )
+      : orNotFound(listed);
+  const found =
     filters.bookingId === undefined
       ? null
       : await queries.getBooking.execute({ websiteId, bookingId: filters.bookingId });
-  return { filters, names, page, selected };
+  // Only a refusal reads "not found" in the panel; storage that failed is the page's own error.
+  const isRefused = found?.isErr() === true && isRefusalKind(found.error.kind);
+  const selected = found === null || isRefused ? null : orNotFound(found);
+  return { filters, names, page, selected, isSelectedMissing: isRefused };
 }
 
 /** Reads what the calendar shows: the names, and every booking of the period the address asks for. */

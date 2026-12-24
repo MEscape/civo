@@ -4,24 +4,24 @@ import { useState, useTransition } from 'react';
 
 import { useRouter } from '@i18n';
 
-import { useTranslations } from '@i18n/client';
-
 import type { SerializedActionError } from '@lib/result';
 
 import { previewResourceChangeAction } from '../actions/preview-resource-change-action';
 import { updateBookableResourceAction } from '../actions/update-bookable-resource-action';
 import { toResourceFormValues, toResourceInput } from '../forms/resource-form-values';
 import { resourceListNavigation } from '../forms/resource-list-navigation';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../messages/message-keys';
 import { bookingRoutes } from '../routes';
 
-import type { ResourceDto, ResourceImpactDto } from '../dto/resource-dto';
+import { useFormMessages } from './use-form-messages';
+
+import type { BookingImpactDto } from '../dto/location-dto';
+import type { ResourceDto } from '../dto/resource-dto';
 
 /** What a refused block says, by where it is shown. */
 interface BlockErrors {
-  readonly from?: string;
-  readonly to?: string;
-  readonly form?: string;
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+  readonly form?: string | undefined;
 }
 
 /**
@@ -31,13 +31,13 @@ interface BlockErrors {
  * is shown at its field, anything else (somebody else saved first) under the fields.
  */
 export function useResourceBlock(resource: ResourceDto, listOrigin?: string) {
-  const t = useTranslations('booking');
+  const { errorText } = useFormMessages();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [isOpen, setIsOpen] = useState(false);
   const [period, setPeriod] = useState({ from: '', to: '' });
   const [errors, setErrors] = useState<BlockErrors>({});
-  const [impact, setImpact] = useState<ResourceImpactDto | null>(null);
+  const [impact, setImpact] = useState<BookingImpactDto | null>(null);
 
   const values = toResourceFormValues(resource);
   const index = values.openingHours.exceptions.length;
@@ -48,7 +48,6 @@ export function useResourceBlock(resource: ResourceDto, listOrigin?: string) {
       exceptions: [...values.openingHours.exceptions, { kind: 'closed', ...period }],
     },
   });
-  const textOf = (code: string) => t(messageKeyForCode(code), MESSAGE_PARAMS);
 
   function close() {
     setIsOpen(false);
@@ -62,9 +61,9 @@ export function useResourceBlock(resource: ResourceDto, listOrigin?: string) {
     const from = at('from');
     const to = at('to');
     setErrors({
-      ...(from === undefined ? {} : { from: textOf(from) }),
-      ...(to === undefined ? {} : { to: textOf(to) }),
-      ...(from === undefined && to === undefined ? { form: textOf(error.code) } : {}),
+      from: errorText(from),
+      to: errorText(to),
+      form: from === undefined && to === undefined ? errorText(error.code) : undefined,
     });
     setImpact(null);
   }

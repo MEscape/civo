@@ -21,6 +21,12 @@ export function weekdayId(index: number): WeekdayId {
   return WEEKDAY_IDS[index] ?? 'mon';
 }
 
+/** A day a form may change without touching the one it was read from. */
+export const editableDay = ({ intervals, breaks }: DayDto) => ({
+  intervals: intervals.map((range) => ({ ...range })),
+  breaks: breaks.map((range) => ({ ...range })),
+});
+
 export const CLOSED_DAY: DayDto = { intervals: [], breaks: [] };
 
 const WORKING_DAY: RangeDto = { start: '08:00', end: '17:00' };

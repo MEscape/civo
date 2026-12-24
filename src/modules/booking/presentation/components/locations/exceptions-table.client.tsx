@@ -7,9 +7,10 @@ import { Button } from '@components/ui/button';
 import { useTranslations } from '@i18n/client';
 
 import { holidayOf } from '../../forms/exceptions';
-import { formatRanges } from '../../forms/week/time';
+import { hoursInWords } from '../../forms/week/time';
 import { useZonedFormat } from '../../hooks/use-zoned-format';
 import { EXCEPTION_KIND_MESSAGE_KEYS, HOLIDAY_MESSAGE_KEYS } from '../../messages/message-keys';
+import { periodText } from '../../translation/phrases';
 
 import type { ExceptionInputDto } from '../../dto/location-dto';
 import type { ExceptionRow } from '../../forms/exceptions';
@@ -33,9 +34,8 @@ function useWhen() {
     if (from === '') {
       return t('exceptions.newRow');
     }
-    return from === to || to === ''
-      ? zoned.calendarDate(from)
-      : t('exceptions.range', { from: zoned.calendarDate(from), to: zoned.calendarDate(to) });
+    // While it is typed, the end may still be missing.
+    return periodText(t, zoned, { from, to: to === '' ? from : to });
   };
 }
 
@@ -99,12 +99,7 @@ export function ExceptionsTable({
                 cell: ({ kind, day }: ExceptionInputDto) =>
                   kind === 'closed' || day === undefined || day.intervals.length === 0
                     ? '–'
-                    : [
-                        formatRanges(day.intervals),
-                        ...(day.breaks.length === 0
-                          ? []
-                          : [t('hours.breakWord', { breaks: formatRanges(day.breaks) })]),
-                      ].join(' · '),
+                    : hoursInWords(day, (breaks) => t('hours.breakWord', { breaks })).join(' · '),
               },
             ]
           : []),

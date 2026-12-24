@@ -1,4 +1,4 @@
-import { weekLines } from './team-week';
+import { periodText, weekLines } from '../../translation/phrases';
 
 import type { TeamMemberSummaryDto } from '../../dto/team-dto';
 import type { ZonedFormat } from '../../hooks/use-zoned-format';
@@ -31,14 +31,7 @@ export function TeamRowDetails({ t, zoned, member }: TeamRowDetailsProps) {
         ) : (
           <ul className="space-y-0.5 text-copy">
             {member.absences.map(({ from, to }) => (
-              <li key={`${from}-${to}`}>
-                {from === to
-                  ? zoned.calendarDate(from)
-                  : t('exceptions.range', {
-                      from: zoned.calendarDate(from),
-                      to: zoned.calendarDate(to),
-                    })}
-              </li>
+              <li key={`${from}-${to}`}>{periodText(t, zoned, { from, to })}</li>
             ))}
           </ul>
         )}
@@ -51,13 +44,7 @@ export function TeamRowDetails({ t, zoned, member }: TeamRowDetailsProps) {
               <li key={`${locationName}-${from}-${to}`}>
                 {t('team.coverage.row', {
                   location: locationName,
-                  period:
-                    from === to
-                      ? zoned.calendarDate(from)
-                      : t('exceptions.range', {
-                          from: zoned.calendarDate(from),
-                          to: zoned.calendarDate(to),
-                        }),
+                  period: periodText(t, zoned, { from, to }),
                 })}
               </li>
             ))}

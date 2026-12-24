@@ -1,19 +1,15 @@
 import { deepEqual } from '@lib/utils';
 
-import type { DayDto } from '../dto/location-dto';
+import { editableDay } from './week/draft';
+
 import type { TeamMemberDto } from '../dto/team-dto';
 import type { TeamMemberFormValues } from '../schemas/team-schema';
-
-const copyOf = ({ intervals, breaks }: DayDto) => ({
-  intervals: intervals.map((range) => ({ ...range })),
-  breaks: breaks.map((range) => ({ ...range })),
-});
 
 /** A calendar as its form edits it: the week, the absences as closed day ranges, the qualifications and the cover at other locations. */
 export function toTeamMemberFormValues(member: TeamMemberDto): TeamMemberFormValues {
   return {
     openingHours: {
-      weekly: member.weekly.map(copyOf),
+      weekly: member.weekly.map(editableDay),
       exceptions: member.absences.map(({ from, to }) => ({ kind: 'closed' as const, from, to })),
     },
     qualifications: [...member.qualifications],

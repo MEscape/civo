@@ -4,6 +4,7 @@ import { useTranslations } from '@i18n/client';
 
 import { isDefined } from '@lib/utils';
 
+import { reservesNothing } from '../../forms/service-form-values';
 import { SERVICE_PARTS } from '../../forms/service-steps';
 import { ReviewNotes } from '../shared/review-notes.client';
 
@@ -31,15 +32,13 @@ export function ServiceReview({ getValues, resources, onEdit, isExisting }: Serv
   const t = useTranslations('booking');
   // Read here, when the review is mounted: see `ResourceReview`.
   const values = getValues();
-  const needsNothing =
-    values.employee === 'none' && !values.resources.some((link) => link.isRequired);
   const hints = [
     values.isOnlineBookable && values.isActive && !isExisting
       ? t('services.review.immediate')
       : null,
     !values.isOnlineBookable ? t('services.review.notOnline') : null,
     !values.isActive ? t('services.review.inactive') : null,
-    needsNothing ? t('services.review.nothingReserved') : null,
+    reservesNothing(values) ? t('services.review.nothingReserved') : null,
   ].filter(isDefined);
 
   return (

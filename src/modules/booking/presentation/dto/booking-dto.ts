@@ -14,6 +14,7 @@ export type {
   BookingPageView as BookingPageDto,
   EmployeeBookingView as EmployeeBookingDto,
   OpenBookingView as OpenBookingDto,
+  OpenBookingsView as OpenBookingsDto,
   OwnChangeView as OwnChangeDto,
   PublicBookingView as PublicBookingDto,
 } from '../../application/contracts/booking-views';

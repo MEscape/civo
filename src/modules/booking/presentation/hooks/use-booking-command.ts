@@ -9,6 +9,7 @@ import { useTranslations } from '@i18n/client';
 import type { ActionResult } from '@lib/result';
 
 import { BOOKING_ERROR_CODES as CODES } from '../../application/contracts/booking-constraints';
+import { isTimeTaken } from '../forms/time-taken';
 import { MESSAGE_PARAMS, messageKeyForCode } from '../messages/message-keys';
 
 /** Somebody else changed the booking first: what is on screen is old, so it is read again. */
@@ -27,8 +28,8 @@ export interface CommandOutcome<T> {
 
 /**
  * Runs one booking action of a manager and says what came of it: success refreshes the screen; a lost
- * race (stale, taken, already assigned) refreshes it too and says the booking changed meanwhile; any
- * other refusal is told by its code, never by its message.
+ * race (stale, taken, already assigned) refreshes it too and says the booking changed meanwhile; a
+ * time that is no longer free refreshes it and says so; any other refusal is told by its code.
  */
 export function useBookingCommand() {
   const t = useTranslations('booking');
@@ -45,13 +46,15 @@ export function useBookingCommand() {
         router.refresh();
         return;
       }
-      if (RACE_CODES.has(result.error.code)) {
-        setMessage(t('bookings.actions.refreshed'));
+      const { code } = result.error;
+      const isChanged = RACE_CODES.has(code);
+      setMessage(
+        isChanged ? t('bookings.actions.refreshed') : t(messageKeyForCode(code), MESSAGE_PARAMS),
+      );
+      if (isChanged || isTimeTaken(code)) {
         outcome.onRace?.();
         router.refresh();
-        return;
       }
-      setMessage(t(messageKeyForCode(result.error.code), MESSAGE_PARAMS));
     });
   }
 

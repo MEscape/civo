@@ -7,8 +7,8 @@ import { Card } from '@components/ui/card';
 
 import { useTranslations } from '@i18n/client';
 
+import { useFormMessages } from '../../hooks/use-form-messages';
 import { usePreferencesForm } from '../../hooks/use-preferences-form';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../../messages/message-keys';
 import { FormStatus } from '../shared/form-status.client';
 
 import { PreferencesWindowPanel } from './preferences-window-panel.client';
@@ -30,8 +30,7 @@ export function PreferencesForm({ view }: PreferencesFormProps) {
   const t = useTranslations('booking');
   const prefs = usePreferencesForm(view);
   const { errors, isDirty } = prefs.form.formState;
-  const textOf = (code: string | undefined) =>
-    code === undefined ? undefined : t(messageKeyForCode(code), MESSAGE_PARAMS);
+  const { errorText } = useFormMessages();
   const { window } = prefs.values;
 
   return (
@@ -49,14 +48,17 @@ export function PreferencesForm({ view }: PreferencesFormProps) {
               disabled={prefs.isPending}
               onToggle={prefs.toggleService}
             />
-            <FieldMessage id="pref-services-error" message={textOf(errors.serviceIds?.message)} />
+            <FieldMessage
+              id="pref-services-error"
+              message={errorText(errors.serviceIds?.message)}
+            />
           </DataPanelBody>
         </DataPanel>
 
         <PreferencesWindowPanel
           window={window}
-          startError={textOf(errors.window?.startMinute?.message)}
-          endError={textOf(errors.window?.endMinute?.message ?? errors.window?.message)}
+          startError={errorText(errors.window?.startMinute?.message)}
+          endError={errorText(errors.window?.endMinute?.message ?? errors.window?.message)}
           disabled={prefs.isPending}
           onChange={prefs.setWindow}
           onAdd={prefs.addWindow}

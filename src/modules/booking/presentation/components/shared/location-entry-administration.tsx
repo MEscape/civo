@@ -16,6 +16,7 @@ import { AddAtLocation } from './add-at-location';
 import { AreaLocationPicker } from './area-location-picker';
 import { BookingAdminPage } from './booking-admin-page';
 import { BookingEmptyState } from './booking-empty-state';
+import { AREA_LIST_ROUTES } from './location-scope';
 import { SetupGuide } from './setup-guide';
 
 import type { LocationArea } from './area-location-picker';
@@ -36,14 +37,12 @@ const AREA_PERMISSION = {
   team: 'booking.configure',
 } as const satisfies Record<LocationArea, 'booking.read' | 'booking.configure'>;
 
-const AREA_ROUTES = {
-  services: { ofLocation: bookingRoutes.locationServices, create: bookingRoutes.serviceNew },
-  resources: { ofLocation: bookingRoutes.locationResources, create: bookingRoutes.resourceNew },
-  team: { ofLocation: bookingRoutes.locationTeam, create: undefined },
+/** What is made at a location right from here; the team is set up from the location's own team page. */
+const CREATE = {
+  services: { hrefAt: bookingRoutes.serviceNew, label: 'services.create' },
+  resources: { hrefAt: bookingRoutes.resourceNew, label: 'resources.create' },
+  team: null,
 } as const;
-
-/** The areas whose things are made at a location right from here; the team is set up from the location's own team page. */
-const CREATE_LABEL = { services: 'services.create', resources: 'resources.create' } as const;
 
 /**
  * Where services, resources and the team start: they belong to a location, so the area first says
@@ -65,12 +64,12 @@ export async function LocationEntryAdministration({
     getTranslations({ locale, namespace: 'booking' }),
     loadLocationEntry({ websiteId, searchParams, queries: getBookingQueries() }),
   ]);
-  const routes = AREA_ROUTES[area];
   if (onlyLocationId !== undefined) {
     // One location: its services, resources or team are the only thing the area could be about.
-    return redirect({ href: routes.ofLocation(websiteId, onlyLocationId), locale });
+    return redirect({ href: AREA_LIST_ROUTES[area](websiteId, onlyLocationId), locale });
   }
   const mayConfigure = may('booking.configure');
+  const create = CREATE[area];
 
   return (
     <BookingAdminPage
@@ -79,12 +78,12 @@ export async function LocationEntryAdministration({
       title={t(`${area}.title`)}
       description={t(`${area}.picker.description`)}
       actions={
-        mayConfigure && routes.create !== undefined && area !== 'team' ? (
+        mayConfigure && create !== null ? (
           <AddAtLocation
             websiteId={websiteId}
             locations={setup.locationChoices}
-            hrefAt={(locationId) => routes.create(websiteId, locationId)}
-            label={t(CREATE_LABEL[area])}
+            hrefAt={(locationId) => create.hrefAt(websiteId, locationId)}
+            label={t(create.label)}
             labelAt={(location) => t('setup.addAt', { location })}
             labelWithoutLocation={t('setup.locationFirst')}
           />

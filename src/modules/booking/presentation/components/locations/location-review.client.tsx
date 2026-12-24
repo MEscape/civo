@@ -3,7 +3,7 @@
 import { useTranslations } from '@i18n/client';
 
 import { countsOf } from '../../forms/exceptions';
-import { useWeekSummary } from '../../hooks/use-week-summary';
+import { weekLines } from '../../translation/phrases';
 import { ReviewNotes } from '../shared/review-notes.client';
 import { SectionOverview } from '../shared/section-overview';
 
@@ -27,8 +27,7 @@ export function LocationReview({ getValues, onEdit, offeredCount = null }: Locat
   // Read here, when the review is mounted: see `ResourceReview`.
   const values = getValues();
   const counts = countsOf(values.openingHours.exceptions);
-  const summarize = useWeekSummary();
-  const hours = summarize(values.openingHours.weekly);
+  const hours = weekLines(t, values.openingHours.weekly);
   const hints = [
     ...(values.openingHours.weekly.every((day) => day.intervals.length === 0)
       ? [t('review.hoursNone')]

@@ -30,15 +30,6 @@ export interface BookingWorkspaceNavProps {
   readonly may: BookingMay;
 }
 
-/** What a read answered, or `fallback` when it was not made or failed: a bar never fails for a number it cannot show. */
-function okOr<T, F>(
-  result: { isOk: () => boolean; value?: T } | null,
-  read: (value: T) => F,
-  fallback: F,
-): F {
-  return result?.isOk() === true ? read(result.value as T) : fallback;
-}
-
 /** What the bar offers this person: the translator, the tabs and where the name leads. */
 async function readBar({ locale, websiteId, may }: BookingWorkspaceNavProps) {
   const [mayManage, mayServe, mayClaim] = [
@@ -66,8 +57,9 @@ async function readBar({ locale, websiteId, may }: BookingWorkspaceNavProps) {
     // Unknown (no right to look, or the read failed) counts as "has none": a manager's own work shows only once it is known.
     hasCalendar: own !== null,
     hasLocation: setup === null || setup.locations > 0,
-    openCount: okOr(open, (offers) => offers.length, 0),
-    unreadCount: okOr(unread, (count) => count, 0),
+    // A bar never fails for a number it cannot show.
+    openCount: open?.isOk() === true ? open.value.items.length : 0,
+    unreadCount: unread?.unwrapOr(0) ?? 0,
   });
   return { t, links };
 }

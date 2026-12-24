@@ -6,13 +6,10 @@ import { useForm } from 'react-hook-form';
 
 import { useReportUnsavedChanges } from '@hooks/use-unsaved-changes';
 
-import { useTranslations } from '@i18n/client';
-
-import { messagesByPath } from '../forms/field-errors';
 import { toTeamMemberFormValues } from '../forms/team-form-values';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../messages/message-keys';
 import { teamMemberFormSchema } from '../schemas/team-schema';
 
+import { useFormMessages } from './use-form-messages';
 import { useTeamMemberSubmit } from './use-team-member-submit';
 
 import type { TeamFormMode } from './use-team-member-submit';
@@ -25,7 +22,7 @@ import type { TeamMemberFormValues } from '../schemas/team-schema';
  * the current language, and the submission. Reports unsaved work to the surrounding guard.
  */
 export function useTeamMemberForm(mode: TeamFormMode, member: TeamMemberDto, savedHref: string) {
-  const t = useTranslations('booking');
+  const { translateErrors } = useFormMessages();
   const [initial] = useState(() => toTeamMemberFormValues(member));
   const form = useForm<TeamMemberFormValues>({
     resolver: zodResolver(teamMemberFormSchema),
@@ -40,14 +37,6 @@ export function useTeamMemberForm(mode: TeamFormMode, member: TeamMemberDto, sav
     setError: form.setError,
   });
 
-  /** The messages under a part of the form's errors, by path inside it, already translated. */
-  const translateErrors = (subtree: unknown): Record<string, string> =>
-    Object.fromEntries(
-      Object.entries(messagesByPath(subtree)).map(([path, code]) => [
-        path,
-        t(messageKeyForCode(code), MESSAGE_PARAMS),
-      ]),
-    );
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     void form.handleSubmit(submission.submit)(event);
   };

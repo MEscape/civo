@@ -1,6 +1,6 @@
 import { MS_PER_MINUTE } from '@lib/utils';
 
-import { staffNamesOf } from './booking-names';
+import { displayStateOf, staffNamesOf } from './booking-names';
 
 import type { NameBook } from './booking-names';
 import type { BookingDto } from '../dto/booking-dto';
@@ -11,6 +11,6 @@ export function calendarEntryFacts(booking: BookingDto, book: NameBook) {
     service: book.service(booking.serviceId),
     place: [book.location(booking.locationId), ...staffNamesOf(booking, book)].join(' · '),
     minutes: (Date.parse(booking.end) - Date.parse(booking.start)) / MS_PER_MINUTE,
-    state: booking.status === 'confirmed' ? booking.assignment : booking.status,
+    state: displayStateOf(booking),
   };
 }

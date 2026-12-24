@@ -45,7 +45,6 @@ export async function BookingBlock({
         <BookingSection
           websiteId={context.websiteId}
           renderMode={context.isPreview === true ? 'preview' : context.mode}
-          heading={heading}
           serviceId={trimToNull(props.serviceId) ?? undefined}
           category={trimToNull(props.category) ?? undefined}
         />

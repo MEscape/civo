@@ -43,7 +43,7 @@ export function LifecycleActions({ booking }: LifecycleActionsProps) {
   const isConfirmed = booking.status === 'confirmed';
   const mayCancel = isConfirmed || booking.status === 'held';
 
-  if (!isConfirmed && !mayCancel) {
+  if (!mayCancel) {
     return null;
   }
 

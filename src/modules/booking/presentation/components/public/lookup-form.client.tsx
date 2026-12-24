@@ -9,7 +9,7 @@ import { Button } from '@components/ui/button';
 import { useTranslations } from '@i18n/client';
 
 import { useBookingLookup } from '../../hooks/use-booking-lookup';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../../messages/message-keys';
+import { useFormMessages } from '../../hooks/use-form-messages';
 
 import type { FoundBooking } from '../../hooks/use-booking-lookup';
 
@@ -34,8 +34,7 @@ export function LookupForm({
     initialReference,
     onFound,
   );
-  const textOf = (code: string | undefined) =>
-    code === undefined ? undefined : t(messageKeyForCode(code), MESSAGE_PARAMS);
+  const { errorText } = useFormMessages();
   const { setFocus } = form;
 
   useEffect(() => {
@@ -53,7 +52,7 @@ export function LookupForm({
         autoComplete="off"
         spellCheck={false}
         className="h-11 font-mono text-base uppercase"
-        error={textOf(form.formState.errors.reference?.message)}
+        error={errorText(form.formState.errors.reference?.message)}
         {...form.register('reference')}
       />
       <TextField
@@ -62,12 +61,12 @@ export function LookupForm({
         autoComplete="email"
         label={t('public.manage.email')}
         className="h-11 text-base"
-        error={textOf(form.formState.errors.email?.message)}
+        error={errorText(form.formState.errors.email?.message)}
         {...form.register('email')}
       />
       {formCode !== null && (
         <Alert variant="danger" role="alert">
-          <AlertDescription>{textOf(formCode)}</AlertDescription>
+          <AlertDescription>{errorText(formCode)}</AlertDescription>
         </Alert>
       )}
       <Button type="submit" size="lg" className="min-h-11" disabled={isPending}>

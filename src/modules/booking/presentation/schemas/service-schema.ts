@@ -3,20 +3,16 @@ import { z } from 'zod';
 import {
   BOOKING_ID_MAX_LENGTH,
   BOOKING_VALIDATION_CODES as CODES,
-  LOCATION_LIMITS,
+  MAX_IMPACT_BOOKINGS,
   SERVICE_LIMITS as LIMITS,
-  parseServiceInput,
 } from '../../application/contracts/booking-constraints';
+import { parseServiceInput } from '../../application/contracts/form-constraints';
 
 import { idSchema } from './booking-fields-schema';
-
-import type { ServiceInput } from '../../application/contracts/service-inputs';
+import { ruleIssues, tooBig, versionSchema } from './rule-issues-schema';
 
 /** The longest word of a closed vocabulary a request may name (`block-new`, `qualified`). */
 const SHORT_CODE_MAX = 16;
-
-/** A size limit that stops the check: text that is too long is not read by the rules as well. */
-const tooBig = (code: string) => ({ message: code, abort: true }) as const;
 
 /** A whole number the form sends; anything else is refused at the field with that field's own code. */
 const numberOf = (code: string) => z.number({ message: code });
@@ -59,31 +55,12 @@ const serviceShapeSchema = z.object({
   qualification: z.string().max(LIMITS.qualificationMax, tooBig(CODES.qualificationInvalid)),
 });
 
-/** A dotted path from the rules, as the path array the resolver wants: `resources.0.resourceId` is `['resources', 0, 'resourceId']`. */
-const pathOf = (dotted: string) =>
-  dotted.split('.').map((part) => (/^\d+$/.test(part) ? Number(part) : part));
-
-/** The refusals of the rules as issues at their fields. */
-function addRuleIssues(value: ServiceInput, context: z.RefinementCtx): void {
-  const result = parseServiceInput(value);
-  if (result.isErr()) {
-    for (const [path, codes] of Object.entries(result.error.fieldErrors)) {
-      for (const code of codes) {
-        context.addIssue({ code: 'custom', path: pathOf(path), message: code });
-      }
-    }
-  }
-}
+const addRuleIssues = ruleIssues(parseServiceInput);
 
 export const serviceInputSchema = serviceShapeSchema.superRefine(addRuleIssues);
 
 /** The values of the service form: what the schema reads, which is what the use case is sent. */
 export type ServiceFormValues = z.infer<typeof serviceInputSchema>;
-
-const versionSchema = z
-  .string()
-  .min(1, { message: CODES.idInvalid })
-  .max(LOCATION_LIMITS.versionMax, { message: CODES.idInvalid });
 
 export const createServiceSchema = serviceShapeSchema
   .extend({ websiteId: idSchema, locationId: idSchema })
@@ -115,9 +92,6 @@ export const previewServiceDeactivationSchema = z.object({
   scope: z.string().max(SHORT_CODE_MAX, { message: CODES.idInvalid }),
 });
 
-/** The most bookings one closing can carry a decision for (`MAX_IMPACT_BOOKINGS`). */
-const MAX_RESOLUTIONS = 500;
-
 export const deactivateServiceSchema = previewServiceDeactivationSchema.extend({
   mode: z.string().max(SHORT_CODE_MAX, { message: CODES.idInvalid }),
   resolutions: z
@@ -127,7 +101,7 @@ export const deactivateServiceSchema = previewServiceDeactivationSchema.extend({
         kind: z.string().max(SHORT_CODE_MAX, { message: CODES.idInvalid }),
       }),
     )
-    .max(MAX_RESOLUTIONS, { message: CODES.tooMany }),
+    .max(MAX_IMPACT_BOOKINGS, { message: CODES.tooMany }),
   expectedVersion: versionSchema,
   expectedSettingVersion: versionSchema,
 });

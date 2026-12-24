@@ -89,6 +89,7 @@ export const MESSAGE_KEY_BY_CODE = {
   [VALIDATION.requirementCountInvalid]: fieldPath('validation', 'requirementCountInvalid'),
   [VALIDATION.tooMany]: fieldPath('validation', 'tooMany'),
   [VALIDATION.fieldRequired]: fieldPath('validation', 'fieldRequired'),
+  [VALIDATION.textTooLong]: fieldPath('validation', 'textTooLong'),
   [VALIDATION.idInvalid]: fieldPath('validation', 'idInvalid'),
   [VALIDATION.referenceInvalid]: fieldPath('validation', 'referenceInvalid'),
   [VALIDATION.startInvalid]: fieldPath('validation', 'startInvalid'),

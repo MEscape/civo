@@ -67,6 +67,7 @@
       "requirementCountInvalid": "The number of required resources is not valid.",
       "tooMany": "There are too many entries.",
       "fieldRequired": "This field is required.",
+      "textTooLong": "The text is too long.",
       "idInvalid": "The selection is not valid.",
       "referenceInvalid": "Please enter a valid booking number.",
       "startInvalid": "The start time is not valid.",
@@ -271,13 +272,11 @@
       "group": "{days} {hours}",
       "withBreak": "{hours} (break {breaks})",
       "range": "{from}–{to}",
-      "closed": "closed",
       "total": "{hours} h {minutes} min per week"
     },
     "form": {
       "createTitle": "New location",
       "editTitle": "Edit location",
-      "sectionTitle": "{location}: {section}",
       "steps": {
         "basics": "Basics",
         "hours": "Opening hours",
@@ -358,16 +357,9 @@
       "breakEnd": "{day}, break {n}: end",
       "removeInterval": "Remove {day}, period {n}",
       "removeBreak": "Remove {day}, break {n}",
-      "copy": "Copy",
       "copyTitle": "Copy to other days",
       "copyApply": "Apply",
       "total": "Total: {hours} h {minutes} min per week",
-      "legend": {
-        "open": "Open",
-        "pause": "Break",
-        "closed": "Closed"
-      },
-      "timeHint": "Times as hours:minutes.",
       "legendBreak": "Break",
       "openDay": "Open",
       "editTimes": "Exact times",
@@ -412,8 +404,6 @@
       "removeBody": "The exception is removed from the list. It is only saved when you save the location.",
       "removeConfirm": "Remove",
       "removeCancel": "Cancel",
-      "showMore": "Show more",
-      "shown": "{shown} of {total} shown",
       "import": {
         "title": "Import holidays",
         "region": "State",
@@ -436,10 +426,7 @@
         "actions": "Actions"
       },
       "pager": {
-        "label": "Pages of exceptions",
-        "previous": "Previous",
-        "next": "Next",
-        "page": "Page {page} of {count}"
+        "label": "Pages of exceptions"
       }
     },
     "review": {
@@ -617,7 +604,8 @@
         "createTitle": "New service",
         "editTitle": "Edit service",
         "saveService": "Save service",
-        "unsavedBody": "Your changes to the service are not saved yet and are lost if you leave the page."
+        "unsavedBody": "Your changes to the service are not saved yet and are lost if you leave the page.",
+        "optionsTruncated": "This location has more resources, categories or qualifications than are offered here."
       },
       "steps": {
         "general": "General",
@@ -876,7 +864,6 @@
           "status": "Status"
         },
         "usedByCount": "{count, plural, =0 {No service} one {# service} other {# services}}",
-        "details": "Details of {name}",
         "open": "Open",
         "openNamed": "Open: {name}"
       },
@@ -894,7 +881,8 @@
         "inUse": "In use {hours}",
         "legendFree": "Free",
         "legendInUse": "In use",
-        "legendFull": "Fully booked"
+        "legendFull": "Fully booked",
+        "truncated": "The location has more bookings today than can be read here; the resource may be busier."
       },
       "usedBy": {
         "title": "Used by",
@@ -939,8 +927,6 @@
           "title": "Blocked periods",
           "description": "The resource cannot be booked on these days, e.g. for maintenance.",
           "add": "Add blocked period",
-          "remove": "Remove",
-          "removeNamed": "Remove blocked period {from} to {to}",
           "from": "From",
           "to": "To",
           "none": "No blocked periods",
@@ -1023,9 +1009,7 @@
         "count": "{count, plural, one {# person} other {# people}}",
         "emptyTitle": "Nobody has a calendar here yet",
         "emptyDescription": "Only a member with the role “Employee” can take appointments. Give someone that role under Users, then set up their calendar here.",
-        "qualifications": "Qualifications: {list}",
         "noQualifications": "none",
-        "absences": "{count, plural, =0 {no absences} one {# absence} other {# absences}}",
         "edit": "Edit",
         "editNamed": "Edit {name}",
         "emptyWithCandidates": "{count, plural, one {# member has} other {# members have}} the role “Employee” but no calendar here. Use “Add employee” to choose who.",
@@ -1078,8 +1062,6 @@
         "title": "Absences",
         "description": "On these days the person does not work, for example on holiday or training.",
         "add": "Add absence",
-        "remove": "Remove",
-        "removeNamed": "Remove absence {from} to {to}",
         "from": "From",
         "to": "To",
         "none": "No absences",
@@ -1106,7 +1088,6 @@
       "profile": {
         "title": "My profile",
         "description": "Your location, your qualifications, your working hours and absences.",
-        "formTitle": "My working hours and absences",
         "factsTitle": "Assignment",
         "factsHint": "Managers set your location and qualifications.",
         "location": "Location",
@@ -1157,7 +1138,6 @@
         },
         "edit": "Change",
         "editNamed": "Change the cover at {location}",
-        "remove": "Remove",
         "removeNamed": "Remove the cover at {location}",
         "noPlaces": "There is no other location to send the person to.",
         "row": "{location}, {period}"
@@ -1267,7 +1247,6 @@
         "where": "Where",
         "reference": "Booking number",
         "status": "Status",
-        "details": "Your details",
         "zone": "local time, {zone}",
         "copyReference": "Copy booking number",
         "copied": "Booking number copied"
@@ -1309,7 +1288,6 @@
     },
     "employee": {
       "nav": {
-        "label": "Employee area",
         "start": "Start",
         "open": "Open bookings ({count})",
         "plan": "My day plan",
@@ -1355,8 +1333,6 @@
         "today": "Today · {count, plural, =0 {no appointments} one {# appointment} other {# appointments}}",
         "emptyToday": "You have no appointments today.",
         "actions": "What would you like to do?",
-        "toOpen": "See open bookings ({count} matching)",
-        "toPlan": "See my day plan",
         "toPreferences": "Adjust my preferences",
         "fresh": "New for you",
         "nothingNew": "No new messages.",
@@ -1437,6 +1413,7 @@
       "open": {
         "title": "Open bookings",
         "description": "Every appointment you are qualified and free for.",
+        "truncated": "There are more open bookings than can be checked here. Choose a day or a location to see later ones.",
         "hint": "How it works: the list is sorted by your preferences (services, time of day). You can still take any appointment – preferences are only a recommendation.",
         "filters": {
           "label": "Filter open bookings",
@@ -1565,8 +1542,7 @@
         "complete": "Mark completed",
         "completeNamed": "Mark completed: {name}",
         "noShow": "Nobody came",
-        "noShowNamed": "Nobody came to: {name}",
-        "hint": "Record what became of this appointment. Moving or cancelling it is up to a manager."
+        "noShowNamed": "Nobody came to: {name}"
       },
       "cover": {
         "titleNow": "Today you work at {location}",
@@ -1586,6 +1562,7 @@
         "body": "Create a location first. Its bookings will then appear here."
       },
       "filters": {
+        "truncated": "There are more locations, services or employees than are offered here.",
         "label": "Filter bookings",
         "from": "From",
         "to": "To",
@@ -1644,7 +1621,6 @@
         "notFound": "This booking no longer exists, or it does not belong to this website."
       },
       "actions": {
-        "label": "Booking actions",
         "assign": "Assign employee",
         "replace": "Replace {name}",
         "unassign": "Remove {name}",
@@ -1749,8 +1725,7 @@
         "label": "Change period",
         "previous": "Previous",
         "today": "Today",
-        "next": "Next",
-        "range": "{from} to {to}"
+        "next": "Next"
       },
       "states": {
         "label": "Show one status only"
@@ -1808,28 +1783,14 @@
       "title": "Booking workspace",
       "overview": "Overview",
       "description": "Plan appointments and manage the locations, services and resources behind them.",
-      "contextHint": "Services, resources and team belong to a location. Choose where you want to work.",
-      "chooseLocation": "Choose a location",
-      "location": "Location: {name}",
-      "allLocations": "All locations",
       "locked": "Add a location first to unlock services, resources, team and appointments.",
       "more": "More",
-      "quickActions": "Quick actions",
-      "locationTitle": "Work at a location",
-      "locationDescription": "Open a location or go straight to its services and resources. The location stays selected as you navigate.",
-      "openLocation": "Open",
       "openNamed": "Open {name}",
       "lowerBound": "At least this many; the list is partial.",
       "openCalendar": "Open calendar for {field}",
       "dateHint": "YYYY-MM-DD",
       "timeHint": "HH:mm",
       "hoursHint": "Press on a bar to open a time, drag a bar to move it, drag its edges to resize. Arrow keys adjust by 15 minutes; Shift adjusts by one hour.",
-      "facts": {
-        "locations": "Where appointments take place",
-        "services": "What visitors can book",
-        "resources": "Rooms, desks and devices",
-        "team": "People with a working calendar"
-      },
       "hubTitle": "Bookings",
       "hubDescription": "Choose the workspace whose appointments you want to manage.",
       "hubEmpty": "No booking workspace available",

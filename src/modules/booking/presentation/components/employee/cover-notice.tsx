@@ -7,6 +7,7 @@ import { getTranslations } from '@i18n/server';
 
 import { comingSpells } from '../../forms/cover-spells';
 import { createZonedFormat } from '../../hooks/use-zoned-format';
+import { periodText } from '../../translation/phrases';
 
 import type { CoverageDto } from '../../dto/team-dto';
 
@@ -49,13 +50,7 @@ export async function CoverNotice({ locale, coverage, today }: CoverNoticeProps)
             <li key={`${locationName}-${from}`}>
               {t('employee.cover.line', {
                 location: locationName,
-                period:
-                  from === to
-                    ? zoned.calendarDate(from)
-                    : t('exceptions.range', {
-                        from: zoned.calendarDate(from),
-                        to: zoned.calendarDate(to),
-                      }),
+                period: periodText(t, zoned, { from, to }),
               })}
             </li>
           ))}

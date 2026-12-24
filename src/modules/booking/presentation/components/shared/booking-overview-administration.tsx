@@ -42,15 +42,17 @@ export async function BookingOverviewAdministration({
     loadBookingOverview({ websiteId, queries: getBookingQueries() }),
   ]);
   const mayConfigure = may('booking.configure');
-  const isReady = setup.locations > 0;
+  const createLocation = mayConfigure ? (
+    <Link href={bookingRoutes.locationNew(websiteId)} className={buttonVariants()}>
+      <MapPin aria-hidden="true" />
+      {t('locations.create')}
+    </Link>
+  ) : undefined;
   const action =
-    isReady && may('booking.manage') ? (
+    setup.locations > 0 && may('booking.manage') ? (
       <CreateBookingButton names={names} listHref={bookingRoutes.bookingList(websiteId)} />
     ) : (
-      <Link href={bookingRoutes.locationNew(websiteId)} className={buttonVariants()}>
-        <MapPin aria-hidden="true" />
-        {t('locations.create')}
-      </Link>
+      createLocation
     );
 
   return (
@@ -59,7 +61,7 @@ export async function BookingOverviewAdministration({
       websiteId={websiteId}
       title={t('workspace.overview')}
       description={t('workspace.description')}
-      actions={isReady || mayConfigure ? action : undefined}
+      actions={action}
     >
       {mayConfigure && <SetupGuide locale={locale} websiteId={websiteId} setup={setup} />}
       <BookingOverviewTiles locale={locale} websiteId={websiteId} today={today} setup={setup} />

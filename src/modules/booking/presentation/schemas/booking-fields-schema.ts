@@ -54,7 +54,7 @@ export const requirementIndexSchema = z
   .max(LIMITS.requirementIndexMax, { message: CODES.idInvalid });
 
 const optionalText = (max: number) =>
-  z.string().trim().max(max, { message: CODES.fieldRequired }).optional();
+  z.string().trim().max(max, { message: CODES.textTooLong }).optional();
 
 /**
  * What the booking form carries. A field left empty is the same as a field not sent, so the rules

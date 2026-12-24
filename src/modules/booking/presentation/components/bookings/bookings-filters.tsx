@@ -6,8 +6,7 @@ import type { Locale } from '@i18n';
 
 import { getTranslations } from '@i18n/server';
 
-import { dayOf } from '../../forms/month-calendar';
-import { ANY_FILTER } from '../../schemas/parse-service-list-input';
+import { ANY_FILTER } from '../../schemas/list-params-schema';
 
 import { PeriodFilter } from './period-filter.client';
 
@@ -30,12 +29,17 @@ export interface BookingsFiltersProps {
  */
 export async function BookingsFilters({ locale, base, view, names, states }: BookingsFiltersProps) {
   const t = await getTranslations({ locale, namespace: 'booking' });
-  // The request's own data was read before this, so the day is per request, not baked into a prerender.
-  const today = dayOf(new Date().toISOString());
+  // Today where the bookings are, not on the server's clock. The list is only drawn with a location.
+  const today = names.locations[0]?.today ?? '';
 
   return (
     <div className="divide-y divide-border border-b border-border">
       <div className="px-4 py-3">{states}</div>
+      {names.isTruncated && (
+        <p role="status" className="px-4 py-3 text-sm text-copy-muted">
+          {t('bookings.filters.truncated')}
+        </p>
+      )}
       <FilterBar
         key={JSON.stringify(view)}
         action={base}

@@ -10,7 +10,7 @@ import { useTranslations } from '@i18n/client';
 import { cn } from '@lib/utils';
 
 import { addBreak, addInterval } from '../../forms/week/draft';
-import { formatRanges } from '../../forms/week/time';
+import { hoursInWords } from '../../forms/week/time';
 
 import { CopyDay } from './copy-day.client';
 import { DayHoursBar } from './day-hours-bar';
@@ -63,12 +63,7 @@ export function WeekDayRow({
   const isClosed = day.intervals.length === 0;
   const summary = isClosed
     ? t('hours.closed')
-    : [
-        formatRanges(day.intervals),
-        ...(day.breaks.length === 0
-          ? []
-          : [t('hours.breakWord', { breaks: formatRanges(day.breaks) })]),
-      ].join(' · ');
+    : hoursInWords(day, (breaks) => t('hours.breakWord', { breaks })).join(' · ');
 
   return (
     <fieldset

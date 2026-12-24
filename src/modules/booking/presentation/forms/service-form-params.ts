@@ -1,13 +1,13 @@
 import { SERVICE_SECTIONS } from '../routes';
+import { firstOf } from '../schemas/list-params-schema';
 
 import { SERVICE_STEPS } from './service-steps';
 
 import type { ServiceSection } from '../routes';
 import type { ServiceStepKey } from './service-steps';
+import type { RawParams } from '../schemas/list-params-schema';
 
-type RawParam = string | string[] | undefined;
-
-const firstOf = (raw: RawParam) => (Array.isArray(raw) ? raw[0] : raw);
+type RawParam = RawParams[string];
 
 /** The wizard step the address names; anything else is the first step, never an error page. */
 export function parseServiceStep(raw: RawParam): ServiceStepKey {

@@ -59,7 +59,6 @@ const entryOf = (booking: BookingDto, book: NameBook): AdapterEntry => ({
   title: book.service(booking.serviceId),
   start: wallClockOf(booking.start),
   end: wallClockOf(booking.end),
-  isOpen: displayStateOf(booking) === 'open',
   isFaded: booking.status === 'cancelled' || booking.status === 'expired',
   tone: toneOf(booking),
 });
@@ -80,7 +79,15 @@ export interface CalendarBoardProps {
  * state as icon and word, and a dialog with its details and "Mitarbeiter zuweisen", which opens the
  * same assignment dialog as the list.
  */
-export function CalendarBoard({ items, names, mayManage, listHref, ...shown }: CalendarBoardProps) {
+export function CalendarBoard({
+  items,
+  names,
+  view,
+  date,
+  locale,
+  mayManage,
+  listHref,
+}: CalendarBoardProps) {
   const t = useTranslations('booking');
   const book = nameBookOf(names, t('bookings.list.unknown'));
   const selection = useCalendarSelection(items);
@@ -88,24 +95,20 @@ export function CalendarBoard({ items, names, mayManage, listHref, ...shown }: C
 
   return (
     <>
-      {shown.view === 'list' ? (
+      {view === 'list' ? (
         <CalendarList items={items} book={book} onSelect={selection.select} />
       ) : (
         <CalendarAdapter
-          {...shown}
-          noEventsLabel={t('calendar.noEvents')}
+          view={view}
+          date={date}
+          locale={locale}
           moreLabel={(count) => t('calendar.more', { count })}
           onSelect={selection.select}
           entries={items.map((booking) => entryOf(booking, book))}
           renderEntry={(id, timeText) => {
             const booking = items.find((one) => one.id === id);
             return booking === undefined ? null : (
-              <CalendarEntryContent
-                booking={booking}
-                book={book}
-                timeText={timeText}
-                view={shown.view}
-              />
+              <CalendarEntryContent booking={booking} book={book} timeText={timeText} view={view} />
             );
           }}
         />

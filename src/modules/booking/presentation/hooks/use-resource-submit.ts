@@ -1,9 +1,5 @@
-import { useState, useTransition } from 'react';
-
 import { useRouter } from '@i18n';
 
-import { applyActionError } from '@lib/actions';
-import type { SerializedActionError } from '@lib/result';
 import { deepEqual } from '@lib/utils';
 
 import { BOOKING_ERROR_CODES as ERRORS } from '../../application/contracts/booking-constraints';
@@ -14,15 +10,11 @@ import { toResourceInput } from '../forms/resource-form-values';
 import { resourceListNavigation } from '../forms/resource-list-navigation';
 import { bookingRoutes } from '../routes';
 
-import type { ResourceDto, ResourceImpactDto } from '../dto/resource-dto';
+import { useImpactSave } from './use-impact-save';
+
+import type { ResourceDto } from '../dto/resource-dto';
 import type { ResourceFormValues } from '../schemas/resource-schema';
 import type { UseFormSetError } from 'react-hook-form';
-
-/** A change that waits for the manager to have seen which bookings it reaches. */
-export interface PendingResourceImpact {
-  readonly values: ResourceFormValues;
-  readonly data: ResourceImpactDto;
-}
 
 export interface ResourceSubmitOptions {
   readonly websiteId: string;
@@ -33,7 +25,7 @@ export interface ResourceSubmitOptions {
   readonly initial: ResourceFormValues;
   readonly setError: UseFormSetError<ResourceFormValues>;
   /** Called with the field paths a refused save named. */
-  readonly onFieldErrors: (paths: Iterable<string>) => void;
+  readonly onFieldErrors: (paths: readonly string[]) => void;
   readonly listOrigin?: string | undefined;
 }
 
@@ -47,11 +39,8 @@ function canAffectBookings(values: ResourceFormValues, initial: ResourceFormValu
 }
 
 /**
- * Saving a resource. A new one is created. A change names the version it was made from; one that
- * gives the resource less time or fewer places first asks which existing bookings it would leave
- * without it, and is saved only after the manager has seen them. Success is shown only after the
- * server confirmed it, by arriving at the saved resource; a refusal is put on its field, shown as
- * the form's message, or (when somebody else saved first) as a notice that keeps the input.
+ * Saving a resource. A new one is created; a change that gives it less time or fewer places first
+ * shows the bookings it would leave without it. Arrives at the saved resource.
  */
 export function useResourceSubmit({
   websiteId,
@@ -63,84 +52,35 @@ export function useResourceSubmit({
   listOrigin,
 }: ResourceSubmitOptions) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-  const [formCode, setFormCode] = useState<string | null>(null);
-  const [isStale, setIsStale] = useState(false);
-  const [impact, setImpact] = useState<PendingResourceImpact | null>(null);
-
-  function failedWith(error: SerializedActionError) {
-    if (error.code === ERRORS.resourceStale) {
-      setIsStale(true);
-      return;
-    }
-    setFormCode(applyActionError(error, setError));
-    onFieldErrors(Object.keys(error.fieldErrors ?? {}));
-  }
-
-  function save(values: ResourceFormValues, acknowledgeImpact: boolean) {
-    startTransition(async () => {
-      const result =
-        resource === null
-          ? await createBookableResourceAction({ ...values, websiteId, locationId })
-          : await updateBookableResourceAction({
-              ...toResourceInput(values),
-              websiteId,
-              resourceId: resource.id,
-              expectedVersion: resource.version,
-              acknowledgeImpact,
-            });
-      setImpact(null);
-      if (result.ok) {
-        router.push(
-          resourceListNavigation.withOrigin(
-            `${bookingRoutes.resource(websiteId, locationId, result.data.id)}?saved=1`,
-            listOrigin,
-          ),
-        );
-        return;
-      }
-      failedWith(result.error);
-    });
-  }
-
-  function submit(values: ResourceFormValues) {
-    setFormCode(null);
-    setIsStale(false);
-    if (resource === null || !canAffectBookings(values, initial)) {
-      save(values, false);
-      return;
-    }
-    startTransition(async () => {
-      const preview = await previewResourceChangeAction({
-        websiteId,
-        resourceId: resource.id,
-        resource: toResourceInput(values),
-      });
-      if (!preview.ok) {
-        failedWith(preview.error);
-        return;
-      }
-      if (preview.data.affected.length > 0 || preview.data.isTruncated) {
-        setImpact({ values, data: preview.data });
-        return;
-      }
-      save(values, false);
-    });
-  }
-
-  return {
-    isPending,
-    formCode,
-    isStale,
-    impact,
-    submit,
-    confirmImpact: () => {
-      if (impact !== null) {
-        save(impact.values, true);
-      }
+  return useImpactSave<ResourceFormValues, ResourceDto>({
+    staleCode: ERRORS.resourceStale,
+    setError,
+    onFieldErrors,
+    preview: (values) =>
+      resource === null || !canAffectBookings(values, initial)
+        ? null
+        : previewResourceChangeAction({
+            websiteId,
+            resourceId: resource.id,
+            resource: toResourceInput(values),
+          }),
+    save: (values, acknowledgeImpact) =>
+      resource === null
+        ? createBookableResourceAction({ ...values, websiteId, locationId })
+        : updateBookableResourceAction({
+            ...toResourceInput(values),
+            websiteId,
+            resourceId: resource.id,
+            expectedVersion: resource.version,
+            acknowledgeImpact,
+          }),
+    onSaved: (saved) => {
+      router.push(
+        resourceListNavigation.withOrigin(
+          `${bookingRoutes.resource(websiteId, locationId, saved.id)}?saved=1`,
+          listOrigin,
+        ),
+      );
     },
-    dismissImpact: () => {
-      setImpact(null);
-    },
-  };
+  });
 }

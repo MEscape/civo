@@ -2,6 +2,7 @@
 
 import { DataPanel, DataPanelBody, DataPanelFooter } from '@components/shared/data-panel';
 import { Wizard, WizardActions } from '@components/shared/wizard';
+import { Alert, AlertDescription } from '@components/ui/alert';
 import { Button, buttonVariants } from '@components/ui/button';
 
 import { Link } from '@i18n';
@@ -92,6 +93,11 @@ export function ServiceForm({
           body={t('services.stale.body')}
           reloadLabel={t('form.stale.reload')}
         />
+      )}
+      {options.isTruncated && (
+        <Alert variant="warning" role="status">
+          <AlertDescription>{t('services.form.optionsTruncated')}</AlertDescription>
+        </Alert>
       )}
       {part === 'wizard' ? (
         <Wizard

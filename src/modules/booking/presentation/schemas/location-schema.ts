@@ -4,15 +4,11 @@ import {
   BOOKING_VALIDATION_CODES as CODES,
   EXCEPTION_KINDS,
   LOCATION_LIMITS as LIMITS,
-  parseLocationInput,
 } from '../../application/contracts/booking-constraints';
+import { parseLocationInput } from '../../application/contracts/form-constraints';
 
 import { idSchema } from './booking-fields-schema';
-
-import type { LocationInput } from '../../application/contracts/location-inputs';
-
-/** A size limit that stops the check: text that is too long is not read by the rules as well. */
-const tooBig = (code: string) => ({ message: code, abort: true }) as const;
+import { ruleIssues, tooBig, versionSchema } from './rule-issues-schema';
 
 /**
  * What the location actions accept. The shape and the size of untrusted text are checked here; what
@@ -42,10 +38,6 @@ export const openingHoursSchema = z.object({
   exceptions: z.array(exceptionSchema).max(LIMITS.exceptionsMax, tooBig(CODES.tooMany)),
 });
 
-/** A dotted path from the rules, as the path array the resolver wants: `weekly.0.end` is `['weekly', 0, 'end']`. */
-export const pathOf = (dotted: string) =>
-  dotted.split('.').map((part) => (/^\d+$/.test(part) ? Number(part) : part));
-
 const locationShapeSchema = z.object({
   name: z.string().max(LIMITS.nameMax, tooBig(CODES.nameInvalid)),
   address: z.string().max(LIMITS.addressMax, tooBig(CODES.addressInvalid)),
@@ -54,17 +46,7 @@ const locationShapeSchema = z.object({
   openingHours: openingHoursSchema,
 });
 
-/** The refusals of the rules as issues at their fields. */
-function addRuleIssues(value: LocationInput, context: z.RefinementCtx): void {
-  const result = parseLocationInput(value);
-  if (result.isErr()) {
-    for (const [path, codes] of Object.entries(result.error.fieldErrors)) {
-      for (const code of codes) {
-        context.addIssue({ code: 'custom', path: pathOf(path), message: code });
-      }
-    }
-  }
-}
+const addRuleIssues = ruleIssues(parseLocationInput);
 
 export const locationInputSchema = locationShapeSchema.superRefine(addRuleIssues);
 
@@ -80,10 +62,7 @@ export const updateLocationSchema = locationShapeSchema
   .extend({
     websiteId: idSchema,
     locationId: idSchema,
-    expectedVersion: z
-      .string()
-      .min(1, { message: CODES.idInvalid })
-      .max(LIMITS.versionMax, { message: CODES.idInvalid }),
+    expectedVersion: versionSchema,
     acknowledgeImpact: z.boolean({ message: CODES.limitInvalid }),
   })
   .superRefine(addRuleIssues);

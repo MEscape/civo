@@ -4,6 +4,8 @@ import type { Locale } from '@i18n';
 
 import { getTranslations } from '@i18n/server';
 
+import { reservesNothing } from '../../forms/service-form-values';
+
 import type { ServiceDto } from '../../dto/service-dto';
 
 export interface ServiceNoticesProps {
@@ -20,7 +22,6 @@ export interface ServiceNoticesProps {
 export async function ServiceNotices({ locale, service }: ServiceNoticesProps) {
   const t = await getTranslations({ locale, namespace: 'booking' });
   const isShared = service.sharedWith.length > 0;
-  const reservesNothing = service.resources.length === 0 && service.employee === 'none';
 
   return (
     <>
@@ -51,7 +52,7 @@ export async function ServiceNotices({ locale, service }: ServiceNoticesProps) {
           <AlertDescription>{t('services.overview.serviceOff')}</AlertDescription>
         </Alert>
       )}
-      {reservesNothing && (
+      {reservesNothing(service) && (
         <Alert variant="warning">
           <AlertDescription>{t('services.overview.nothingReserved')}</AlertDescription>
         </Alert>

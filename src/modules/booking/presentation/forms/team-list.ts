@@ -2,9 +2,10 @@ import { clampToLastPage, offsetOf, resolvePageRequest, toPage } from '@lib/pagi
 import type { Page } from '@lib/pagination';
 import { buildQueryString, isBlank, unique } from '@lib/utils';
 
-import { ANY_FILTER } from '../schemas/parse-service-list-input';
+import { ANY_FILTER, firstOf } from '../schemas/list-params-schema';
 
 import type { TeamMemberSummaryDto } from '../dto/team-dto';
+import type { RawParams } from '../schemas/list-params-schema';
 
 /** Fewer rows than the other lists by default: a person's row is tall. */
 export const TEAM_PAGE_LIMITS = { defaultPageSize: 10, maxPageSize: 50 } as const;
@@ -16,9 +17,6 @@ export interface TeamListView {
   readonly pageSize: number;
 }
 
-type RawParams = Readonly<Record<string, string | string[] | undefined>>;
-
-const firstOf = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 const clean = (value: string | undefined) =>
   value === undefined || isBlank(value) || value === ANY_FILTER ? undefined : value.trim();
 const SEARCH_MAX = 80;

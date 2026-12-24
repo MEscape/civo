@@ -92,45 +92,22 @@ function managerLinks(input: WorkspaceLinksInput): WorkspaceLink[] {
   ];
 }
 
-function employeeLinks(input: WorkspaceLinksInput, group: string | undefined): WorkspaceLink[] {
-  const { t, websiteId, mayClaim, mayProfile, openCount, unreadCount } = input;
-  const grouped = group === undefined ? {} : { group };
-  return [
+function employeeLinks(input: WorkspaceLinksInput, group?: string): WorkspaceLink[] {
+  const { t, websiteId, openCount, unreadCount } = input;
+  const links: WorkspaceLink[] = [
+    { area: 'start', label: t('employee.nav.start'), href: bookingRoutes.me(websiteId) },
     {
-      area: 'start',
-      label: t('employee.nav.start'),
-      href: bookingRoutes.me(websiteId),
-      ...grouped,
+      area: 'open',
+      label:
+        openCount > 0 ? t('employee.nav.open', { count: openCount }) : t('employee.nav.openPlain'),
+      href: bookingRoutes.meOpen(websiteId),
     },
-    ...(mayClaim
-      ? [
-          {
-            area: 'open' as const,
-            label:
-              openCount > 0
-                ? t('employee.nav.open', { count: openCount })
-                : t('employee.nav.openPlain'),
-            href: bookingRoutes.meOpen(websiteId),
-            ...grouped,
-          },
-        ]
-      : []),
+    { area: 'plan', label: t('employee.nav.plan'), href: bookingRoutes.mePlan(websiteId) },
     {
-      area: 'plan',
-      label: t('employee.nav.plan'),
-      href: bookingRoutes.mePlan(websiteId),
-      ...grouped,
+      area: 'preferences',
+      label: t('employee.nav.preferences'),
+      href: bookingRoutes.mePreferences(websiteId),
     },
-    ...(mayClaim
-      ? [
-          {
-            area: 'preferences' as const,
-            label: t('employee.nav.preferences'),
-            href: bookingRoutes.mePreferences(websiteId),
-            ...grouped,
-          },
-        ]
-      : []),
     {
       area: 'messages',
       label:
@@ -138,19 +115,14 @@ function employeeLinks(input: WorkspaceLinksInput, group: string | undefined): W
           ? t('employee.nav.messages', { count: unreadCount })
           : t('employee.nav.messagesPlain'),
       href: bookingRoutes.meMessages(websiteId),
-      ...grouped,
     },
-    ...(mayProfile
-      ? [
-          {
-            area: 'profile' as const,
-            label: t('employee.nav.profile'),
-            href: bookingRoutes.ownProfile(websiteId),
-            ...grouped,
-          },
-        ]
-      : []),
+    {
+      area: 'profile',
+      label: t('employee.nav.profile'),
+      href: bookingRoutes.ownProfile(websiteId),
+    },
   ];
+  return group === undefined ? links : links.map((link) => ({ ...link, group }));
 }
 
 /**
@@ -163,7 +135,7 @@ export function workspaceLinks(input: WorkspaceLinksInput): WorkspaceLink[] {
   // bookings and keep a profile): all six or none. A role that only reads, an administrator, has none.
   const isEmployee = input.mayServe && input.mayClaim && input.mayProfile;
   if (!input.mayManage) {
-    return isEmployee ? employeeLinks(input, undefined) : [];
+    return isEmployee ? employeeLinks(input) : [];
   }
   return [
     ...managerLinks(input),

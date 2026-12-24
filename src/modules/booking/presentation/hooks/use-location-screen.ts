@@ -4,16 +4,16 @@ import type { SyntheticEvent } from 'react';
 
 import { useTranslations } from '@i18n/client';
 
-import { messagesByPath, sectionsOfPaths } from '../forms/field-errors';
+import { messagesByPath, sectionOfPath } from '../forms/field-errors';
 import { locationListNavigation } from '../forms/location-list-navigation';
 import { nextStepLabel } from '../forms/next-step-label';
-import { wizardStepsFor } from '../forms/wizard-steps';
+import { FIELDS_OF_LOCATION_STEP, wizardStepsFor } from '../forms/wizard-steps';
 import { bookingRoutes } from '../routes';
 
+import { useFormSteps } from './use-form-steps';
 import { useLocationForm } from './use-location-form';
 import { useLocationOffer } from './use-location-offer';
 import { useLocationSubmit } from './use-location-submit';
-import { useWizardSteps } from './use-wizard-steps';
 
 import type { LocationDto } from '../dto/location-dto';
 import type { AdoptableServiceDto } from '../dto/service-dto';
@@ -55,13 +55,21 @@ export function useLocationScreen({
   const steps = wizardStepsFor(offerable.length > 0);
   // An address may name a step this wizard does not have: it starts at the first.
   const step = steps.includes(requestedStep) ? requestedStep : (steps[0] ?? 'basics');
-  const wizard = useWizardSteps({
-    websiteId,
-    location,
+  const isWizard = section === 'wizard';
+  const wizard = useFormSteps({
     steps,
     step,
+    isWizard,
+    fieldsOf: FIELDS_OF_LOCATION_STEP,
+    stepOf: sectionOfPath,
+    hrefOf: (key) =>
+      locationListNavigation.withOrigin(
+        location === null
+          ? `${bookingRoutes.locationNew(websiteId)}?step=${key}`
+          : `${bookingRoutes.locationEdit(websiteId, location.id, 'all')}&step=${key}`,
+        listOrigin,
+      ),
     trigger: form.trigger,
-    listOrigin,
   });
   const submission = useLocationSubmit({
     websiteId,
@@ -72,11 +80,10 @@ export function useLocationScreen({
     listOrigin,
     ...(offerable.length > 0 ? { offer: { choice: offer, services: offerable } } : {}),
   });
-  const isWizard = section === 'wizard';
 
   // A field that fails the form's own check may be on a step that is not shown: go to it.
   const onInvalid = (errors: FieldErrors<LocationFormValues>) => {
-    wizard.showFirstStepWith(sectionsOfPaths(Object.keys(messagesByPath(errors))));
+    wizard.showFirstStepWith(Object.keys(messagesByPath(errors)));
   };
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();

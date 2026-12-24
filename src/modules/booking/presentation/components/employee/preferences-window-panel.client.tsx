@@ -40,6 +40,8 @@ export function PreferencesWindowPanel({
 }: PreferencesWindowPanelProps) {
   const t = useTranslations('booking');
   const websiteId = useBookingWebsite();
+  // A time that could not be read is kept as `NaN` until it is one: its field is empty.
+  const textOf = (minute: number) => (Number.isNaN(minute) ? '' : timeOf(minute));
 
   return (
     <DataPanel
@@ -58,7 +60,7 @@ export function PreferencesWindowPanel({
           <>
             <TimeRangeRow
               id="pref-window"
-              range={{ start: timeOf(window.startMinute), end: timeOf(window.endMinute) }}
+              range={{ start: textOf(window.startMinute), end: textOf(window.endMinute) }}
               startLabel={t('employee.preferences.window.start')}
               endLabel={t('employee.preferences.window.end')}
               removeLabel={t('employee.preferences.window.remove')}

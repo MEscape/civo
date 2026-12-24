@@ -28,18 +28,6 @@ export function sectionOfPath(path: string): 'basics' | 'hours' | 'exceptions' {
   return path.startsWith('openingHours') ? 'hours' : 'basics';
 }
 
-/** The sections that hold any of these field paths, for taking a wizard to the first step with an error. */
-export function sectionsOfPaths(paths: Iterable<string>): ReadonlySet<string> {
-  return new Set(Array.from(paths, sectionOfPath));
-}
-
-/** The sections a refused save named fields in. */
-export function sectionsOfFailure(error: {
-  readonly fieldErrors?: Readonly<Record<string, unknown>>;
-}): ReadonlySet<string> {
-  return sectionsOfPaths(Object.keys(error.fieldErrors ?? {}));
-}
-
 /** The messages whose path starts with `prefix.` (a day, an exception), with that part of the path taken off. */
 export function errorsUnder(
   errors: Readonly<Record<string, string>>,

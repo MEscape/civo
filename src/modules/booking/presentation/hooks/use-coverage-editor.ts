@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { removeAt, replaceAt } from '@lib/utils';
 
-import { parseCoverage } from '../../application/contracts/booking-constraints';
+import { parseCoverage } from '../../application/contracts/form-constraints';
 import { errorsUnder } from '../forms/field-errors';
 
 import type { CoverageInputDto } from '../dto/team-dto';

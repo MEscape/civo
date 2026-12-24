@@ -5,6 +5,7 @@ import type { Locale } from '@i18n';
 import { getTranslations } from '@i18n/server';
 
 import { createZonedFormat } from '../../hooks/use-zoned-format';
+import { periodText } from '../../translation/phrases';
 import { DetailFact } from '../shared/detail-fact';
 
 import type { TeamMemberDto } from '../../dto/team-dto';
@@ -35,13 +36,7 @@ export async function OwnProfileFacts({ locale, member }: OwnProfileFactsProps) 
                 .map(({ locationName, from, to }) =>
                   t('team.profile.coverageValue', {
                     location: locationName,
-                    period:
-                      from === to
-                        ? zoned.calendarDate(from)
-                        : t('exceptions.range', {
-                            from: zoned.calendarDate(from),
-                            to: zoned.calendarDate(to),
-                          }),
+                    period: periodText(t, zoned, { from, to }),
                   }),
                 )
                 .join('; ')}

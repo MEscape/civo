@@ -1,3 +1,6 @@
+import type { LocationFormValues } from '../schemas/location-schema';
+import type { FieldPath } from 'react-hook-form';
+
 /** The steps of the location wizard, in order; the last one reviews and saves. */
 export const WIZARD_STEPS = ['basics', 'hours', 'exceptions', 'services', 'review'] as const;
 export type WizardStepKey = (typeof WIZARD_STEPS)[number];
@@ -10,7 +13,12 @@ export function wizardStepsFor(hasServicesToOffer: boolean): readonly WizardStep
   return hasServicesToOffer ? WIZARD_STEPS : WIZARD_STEPS.filter((step) => step !== 'services');
 }
 
-/** The first step, in order, that holds one of `sections`; the review has no fields of its own. */
-export function firstStepWith(sections: ReadonlySet<string>): WizardStepKey | undefined {
-  return WIZARD_STEPS.find((key) => key !== 'review' && sections.has(key));
-}
+/** The fields a step shows, which are checked before the wizard moves on. */
+export const FIELDS_OF_LOCATION_STEP: Readonly<
+  Record<Exclude<WizardStepKey, 'review'>, ReadonlyArray<FieldPath<LocationFormValues>>>
+> = {
+  basics: ['name', 'address', 'timeZone', 'isActive'],
+  hours: ['openingHours.weekly'],
+  exceptions: ['openingHours.exceptions'],
+  services: [],
+};

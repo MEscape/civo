@@ -67,6 +67,7 @@
       "requirementCountInvalid": "Die Anzahl der benötigten Ressourcen ist ungültig.",
       "tooMany": "Das sind zu viele Einträge.",
       "fieldRequired": "Dieses Feld ist erforderlich.",
+      "textTooLong": "Der Text ist zu lang.",
       "idInvalid": "Die Auswahl ist ungültig.",
       "referenceInvalid": "Bitte geben Sie eine gültige Buchungsnummer ein.",
       "startInvalid": "Die Startzeit ist ungültig.",
@@ -271,13 +272,11 @@
       "group": "{days} {hours}",
       "withBreak": "{hours} (Pause {breaks})",
       "range": "{from}–{to}",
-      "closed": "geschlossen",
       "total": "{hours} Std. {minutes} Min. pro Woche"
     },
     "form": {
       "createTitle": "Neuer Standort",
       "editTitle": "Standort bearbeiten",
-      "sectionTitle": "{location}: {section}",
       "steps": {
         "basics": "Grunddaten",
         "hours": "Öffnungszeiten",
@@ -358,16 +357,9 @@
       "breakEnd": "{day}, Pause {n}: Ende",
       "removeInterval": "{day}, Zeitraum {n} entfernen",
       "removeBreak": "{day}, Pause {n} entfernen",
-      "copy": "Kopieren",
       "copyTitle": "Auf andere Tage kopieren",
       "copyApply": "Übernehmen",
       "total": "Gesamt: {hours} Std. {minutes} Min. pro Woche",
-      "legend": {
-        "open": "Geöffnet",
-        "pause": "Pause",
-        "closed": "Geschlossen"
-      },
-      "timeHint": "Zeiten im Format Stunden:Minuten.",
       "legendBreak": "Pause",
       "openDay": "Öffnen",
       "editTimes": "Genaue Zeiten",
@@ -412,8 +404,6 @@
       "removeBody": "Die Ausnahme wird aus der Liste entfernt. Gespeichert wird erst, wenn Sie den Standort speichern.",
       "removeConfirm": "Entfernen",
       "removeCancel": "Abbrechen",
-      "showMore": "Weitere anzeigen",
-      "shown": "{shown} von {total} angezeigt",
       "import": {
         "title": "Feiertage übernehmen",
         "region": "Bundesland",
@@ -436,10 +426,7 @@
         "actions": "Aktionen"
       },
       "pager": {
-        "label": "Seiten der Ausnahmen",
-        "previous": "Zurück",
-        "next": "Weiter",
-        "page": "Seite {page} von {count}"
+        "label": "Seiten der Ausnahmen"
       }
     },
     "review": {
@@ -617,7 +604,8 @@
         "createTitle": "Neuer Service",
         "editTitle": "Service bearbeiten",
         "saveService": "Service speichern",
-        "unsavedBody": "Ihre Änderungen am Service sind noch nicht gespeichert und gehen verloren, wenn Sie die Seite verlassen."
+        "unsavedBody": "Ihre Änderungen am Service sind noch nicht gespeichert und gehen verloren, wenn Sie die Seite verlassen.",
+        "optionsTruncated": "Dieser Standort hat mehr Ressourcen, Kategorien oder Qualifikationen, als hier angeboten werden."
       },
       "steps": {
         "general": "Allgemein",
@@ -876,7 +864,6 @@
           "status": "Status"
         },
         "usedByCount": "{count, plural, =0 {Kein Service} one {# Service} other {# Services}}",
-        "details": "Details zu {name}",
         "open": "Öffnen",
         "openNamed": "Öffnen: {name}"
       },
@@ -894,7 +881,8 @@
         "inUse": "Belegt {hours}",
         "legendFree": "Frei",
         "legendInUse": "Belegt",
-        "legendFull": "Voll belegt"
+        "legendFull": "Voll belegt",
+        "truncated": "Der Standort hat heute mehr Buchungen, als hier gelesen werden; die Ressource kann stärker belegt sein."
       },
       "usedBy": {
         "title": "Genutzt von",
@@ -939,8 +927,6 @@
           "title": "Sperrzeiten",
           "description": "An diesen Tagen ist die Ressource nicht buchbar, z. B. wegen Wartung.",
           "add": "Sperrzeit hinzufügen",
-          "remove": "Entfernen",
-          "removeNamed": "Sperrzeit {from} bis {to} entfernen",
           "from": "Von",
           "to": "Bis",
           "none": "Keine Sperrzeiten",
@@ -1023,9 +1009,7 @@
         "count": "{count, plural, one {# Person} other {# Personen}}",
         "emptyTitle": "Hier hat noch niemand einen Kalender",
         "emptyDescription": "Termine übernehmen können nur Mitglieder mit der Rolle „Mitarbeitende“. Geben Sie jemandem diese Rolle unter Benutzer, und richten Sie hier danach den Kalender ein.",
-        "qualifications": "Qualifikationen: {list}",
         "noQualifications": "keine",
-        "absences": "{count, plural, =0 {keine Abwesenheiten} one {# Abwesenheit} other {# Abwesenheiten}}",
         "edit": "Bearbeiten",
         "editNamed": "{name} bearbeiten",
         "emptyWithCandidates": "{count, plural, one {# Mitglied hat} other {# Mitglieder haben}} die Rolle „Mitarbeitende“, aber hier noch keinen Kalender. Wählen Sie mit „Mitarbeiter/in hinzufügen“ aus, wer.",
@@ -1078,8 +1062,6 @@
         "title": "Abwesenheiten",
         "description": "An diesen Tagen arbeitet die Person nicht, z. B. wegen Urlaub oder Fortbildung.",
         "add": "Abwesenheit hinzufügen",
-        "remove": "Entfernen",
-        "removeNamed": "Abwesenheit {from} bis {to} entfernen",
         "from": "Von",
         "to": "Bis",
         "none": "Keine Abwesenheiten",
@@ -1106,7 +1088,6 @@
       "profile": {
         "title": "Mein Profil",
         "description": "Ihr Standort, Ihre Qualifikationen, Ihre Arbeitszeiten und Abwesenheiten.",
-        "formTitle": "Meine Arbeitszeiten und Abwesenheiten",
         "factsTitle": "Einsatz",
         "factsHint": "Standort und Qualifikationen legt die Leitung fest.",
         "location": "Standort",
@@ -1157,7 +1138,6 @@
         },
         "edit": "Ändern",
         "editNamed": "Einsatz bei {location} ändern",
-        "remove": "Entfernen",
         "removeNamed": "Einsatz bei {location} entfernen",
         "noPlaces": "Es gibt keinen anderen Standort, an den die Person entsandt werden kann.",
         "row": "{location}, {period}"
@@ -1267,7 +1247,6 @@
         "where": "Wo",
         "reference": "Buchungsnummer",
         "status": "Status",
-        "details": "Ihre Angaben",
         "zone": "Ortszeit {zone}",
         "copyReference": "Buchungsnummer kopieren",
         "copied": "Buchungsnummer kopiert"
@@ -1309,7 +1288,6 @@
     },
     "employee": {
       "nav": {
-        "label": "Mitarbeiter-Bereich",
         "start": "Start",
         "open": "Offene Buchungen ({count})",
         "plan": "Mein Tagesplan",
@@ -1355,8 +1333,6 @@
         "today": "Heute · {count, plural, =0 {keine Termine} one {# Termin} other {# Termine}}",
         "emptyToday": "Heute stehen keine Termine für Sie an.",
         "actions": "Was möchten Sie tun?",
-        "toOpen": "Offene Buchungen ansehen ({count} passend)",
-        "toPlan": "Meinen Tagesplan ansehen",
         "toPreferences": "Meine Präferenzen anpassen",
         "fresh": "Neu für Sie",
         "nothingNew": "Keine neuen Nachrichten.",
@@ -1437,6 +1413,7 @@
       "open": {
         "title": "Offene Buchungen",
         "description": "Alle Termine, für die Sie qualifiziert und zeitlich frei sind.",
+        "truncated": "Es gibt mehr offene Buchungen, als hier geprüft werden können. Wählen Sie einen Tag oder einen Standort, um spätere zu sehen.",
         "hint": "So funktioniert es: Die Liste ist nach Ihren Präferenzen sortiert. Sie können trotzdem jeden Termin übernehmen – Präferenzen sind nur eine Empfehlung.",
         "filters": {
           "label": "Offene Buchungen filtern",
@@ -1565,8 +1542,7 @@
         "complete": "Als erledigt markieren",
         "completeNamed": "Als erledigt markieren: {name}",
         "noShow": "Nicht erschienen",
-        "noShowNamed": "Nicht erschienen zu: {name}",
-        "hint": "Halten Sie fest, was aus diesem Termin geworden ist. Verschieben oder Stornieren ist Sache der Leitung."
+        "noShowNamed": "Nicht erschienen zu: {name}"
       },
       "cover": {
         "titleNow": "Heute arbeiten Sie in {location}",
@@ -1586,6 +1562,7 @@
         "body": "Legen Sie zuerst einen Standort an. Danach erscheinen hier seine Buchungen."
       },
       "filters": {
+        "truncated": "Es gibt mehr Standorte, Services oder Mitarbeitende, als hier zur Auswahl stehen.",
         "label": "Buchungen filtern",
         "from": "Von",
         "to": "Bis",
@@ -1644,7 +1621,6 @@
         "notFound": "Diese Buchung gibt es nicht mehr, oder sie gehört nicht zu dieser Website."
       },
       "actions": {
-        "label": "Aktionen zur Buchung",
         "assign": "Mitarbeiter zuweisen",
         "replace": "{name} ersetzen",
         "unassign": "{name} entfernen",
@@ -1749,8 +1725,7 @@
         "label": "Zeitraum wechseln",
         "previous": "Zurück",
         "today": "Heute",
-        "next": "Weiter",
-        "range": "{from} bis {to}"
+        "next": "Weiter"
       },
       "states": {
         "label": "Nur einen Status zeigen"
@@ -1808,28 +1783,14 @@
       "title": "Buchungsbereich",
       "overview": "Übersicht",
       "description": "Termine planen und die zugehörigen Standorte, Services und Ressourcen verwalten.",
-      "contextHint": "Services, Ressourcen und Team gehören zu einem Standort. Wählen Sie, wo Sie arbeiten möchten.",
-      "chooseLocation": "Standort wählen",
-      "location": "Standort: {name}",
-      "allLocations": "Alle Standorte",
       "locked": "Legen Sie zuerst einen Standort an, um Services, Ressourcen, Team und Termine freizuschalten.",
       "more": "Mehr",
-      "quickActions": "Schnellaktionen",
-      "locationTitle": "An einem Standort arbeiten",
-      "locationDescription": "Öffnen Sie einen Standort oder direkt seine Services und Ressourcen. Der Standort bleibt beim Navigieren ausgewählt.",
-      "openLocation": "Öffnen",
       "openNamed": "{name} öffnen",
       "lowerBound": "Mindestens diese Anzahl; die Liste ist unvollständig.",
       "openCalendar": "Kalender für {field} öffnen",
       "dateHint": "JJJJ-MM-TT",
       "timeHint": "HH:MM",
       "hoursHint": "Klicken Sie auf einen Balken, um eine Zeit zu öffnen, ziehen Sie ihn zum Verschieben, die Ränder zum Anpassen. Pfeiltasten ändern um 15 Minuten, mit Umschalt um eine Stunde.",
-      "facts": {
-        "locations": "Wo Termine stattfinden",
-        "services": "Was Besucher buchen können",
-        "resources": "Räume, Arbeitsplätze und Geräte",
-        "team": "Personen mit Arbeitskalender"
-      },
       "hubTitle": "Buchungen",
       "hubDescription": "Wählen Sie den Bereich, dessen Termine Sie verwalten möchten.",
       "hubEmpty": "Kein Buchungsbereich verfügbar",

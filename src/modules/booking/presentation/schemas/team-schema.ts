@@ -5,35 +5,18 @@ import {
   LOCATION_LIMITS,
   SERVICE_LIMITS,
   MAX_COVERAGE_SPELLS,
-  parseEmployeeCalendar,
 } from '../../application/contracts/booking-constraints';
+import { parseEmployeeCalendar } from '../../application/contracts/form-constraints';
 
 import { idSchema } from './booking-fields-schema';
-import { openingHoursSchema, pathOf } from './location-schema';
-
-import type { EmployeeCalendarInput } from '../../application/contracts/team-inputs';
+import { openingHoursSchema } from './location-schema';
+import { ruleIssues, versionSchema } from './rule-issues-schema';
 
 /** The most qualifications a request may carry; the rules hold the real limit. */
 const QUALIFICATIONS_MAX = 50;
-/** `YYYY-MM-DD`, with room for what a person may type before the rules read it. */
-const DATE_MAX = 32;
 
-/** The refusals of the rules as issues at their fields: the message the server would refuse with. */
-function addRuleIssues(value: EmployeeCalendarInput, context: z.RefinementCtx): void {
-  const result = parseEmployeeCalendar(value);
-  if (result.isErr()) {
-    for (const [path, codes] of Object.entries(result.error.fieldErrors)) {
-      for (const code of codes) {
-        context.addIssue({ code: 'custom', path: pathOf(path), message: code });
-      }
-    }
-  }
-}
+const addRuleIssues = ruleIssues(parseEmployeeCalendar);
 
-const versionSchema = z
-  .string()
-  .min(1, { message: CODES.idInvalid })
-  .max(LOCATION_LIMITS.versionMax, { message: CODES.idInvalid });
 const acknowledgeSchema = z.boolean({ message: CODES.limitInvalid });
 const qualificationsSchema = z
   .array(z.string().max(SERVICE_LIMITS.qualificationMax, { message: CODES.qualificationInvalid }))
@@ -46,8 +29,8 @@ const coverageSchema = z
   .array(
     z.object({
       locationId: idSchema,
-      from: z.string().max(DATE_MAX),
-      to: z.string().max(DATE_MAX),
+      from: z.string().max(LOCATION_LIMITS.dayMax),
+      to: z.string().max(LOCATION_LIMITS.dayMax),
     }),
   )
   .max(MAX_COVERAGE_SPELLS, { message: CODES.tooMany });

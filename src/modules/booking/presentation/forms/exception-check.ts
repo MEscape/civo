@@ -1,4 +1,4 @@
-import { parseLocationInput } from '../../application/contracts/booking-constraints';
+import { parseLocationInput } from '../../application/contracts/form-constraints';
 
 import type { ExceptionInputDto } from '../dto/location-dto';
 

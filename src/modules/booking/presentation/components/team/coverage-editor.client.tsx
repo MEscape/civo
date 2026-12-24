@@ -2,18 +2,17 @@
 
 import { useId } from 'react';
 
-import { Trash2 } from '@components/icons/icons';
 import { ConfirmDialog, DialogNotice } from '@components/shared/dialog';
-import { ResponsiveTable } from '@components/shared/responsive-table';
 import { SelectField } from '@components/shared/select-field';
 import { Button } from '@components/ui/button';
 
 import { useTranslations } from '@i18n/client';
 
 import { useCoverageEditor } from '../../hooks/use-coverage-editor';
-import { useZonedFormat } from '../../hooks/use-zoned-format';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../../messages/message-keys';
+import { useFormMessages } from '../../hooks/use-form-messages';
 import { DateField } from '../shared/date-field.client';
+
+import { CoverageTable } from './coverage-table.client';
 
 import type { LocationNameDto } from '../../dto/service-dto';
 import type { CoverageInputDto } from '../../dto/team-dto';
@@ -25,6 +24,8 @@ export interface CoverageEditorProps {
   readonly home: string;
   /** The other locations a manager can send them to. */
   readonly choices: readonly LocationNameDto[];
+  /** The messages of a refused save by path inside the list (`0.from`), already translated. */
+  readonly errors: Readonly<Record<string, string>>;
   readonly disabled?: boolean | undefined;
 }
 
@@ -38,24 +39,17 @@ export function CoverageEditor({
   onChange,
   home,
   choices,
+  errors,
   disabled = false,
 }: CoverageEditorProps) {
   const t = useTranslations('booking');
-  const zoned = useZonedFormat();
+  const { errorText } = useFormMessages();
   const idPrefix = useId();
   const editor = useCoverageEditor(value, onChange, {
     home,
     locationIds: choices.map(({ id }) => id),
   });
-  const nameOf = (id: string) => choices.find((choice) => choice.id === id)?.name ?? id;
-  const periodOf = ({ from, to }: CoverageInputDto) =>
-    from === to
-      ? zoned.calendarDate(from)
-      : t('exceptions.range', { from: zoned.calendarDate(from), to: zoned.calendarDate(to) });
-  const problem = (field: string) => {
-    const code = editor.problems[field];
-    return code === undefined ? undefined : t(messageKeyForCode(code), MESSAGE_PARAMS);
-  };
+  const problem = (field: string) => errorText(editor.problems[field]);
   const hasProblems = Object.keys(editor.problems).length > 0;
 
   return (
@@ -73,76 +67,14 @@ export function CoverageEditor({
       {choices.length === 0 && (
         <p className="text-sm text-copy-muted">{t('team.coverage.noPlaces')}</p>
       )}
-      <div className="overflow-hidden rounded-token border border-border bg-surface">
-        <ResponsiveTable
-          label={t('team.coverage.title')}
-          rows={value}
-          rowKey={(spell) => `${spell.locationId}-${spell.from}-${spell.to}`}
-          density="standard"
-          state={{
-            kind: 'ready',
-            empty: (
-              <p className="p-6 text-center text-sm text-copy-muted">{t('team.coverage.none')}</p>
-            ),
-          }}
-          columns={[
-            {
-              id: 'location',
-              label: t('team.coverage.columns.location'),
-              isTitle: true,
-              width: '@3xl:w-1/3',
-              cell: (spell) => (
-                <span className="font-medium text-copy">{nameOf(spell.locationId)}</span>
-              ),
-            },
-            {
-              id: 'period',
-              label: t('team.coverage.columns.period'),
-              cell: periodOf,
-            },
-            {
-              id: 'actions',
-              label: t('exceptions.columns.actions'),
-              isAction: true,
-              cell: (spell) => {
-                const index = value.indexOf(spell);
-                return (
-                  <div className="flex justify-end gap-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={disabled}
-                      aria-label={t('team.coverage.editNamed', {
-                        location: nameOf(spell.locationId),
-                      })}
-                      onClick={() => {
-                        editor.startEdit(index);
-                      }}
-                    >
-                      {t('team.coverage.edit')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive-ghost"
-                      size="icon-sm"
-                      disabled={disabled}
-                      aria-label={t('team.coverage.removeNamed', {
-                        location: nameOf(spell.locationId),
-                      })}
-                      onClick={() => {
-                        editor.askToRemove(index);
-                      }}
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </Button>
-                  </div>
-                );
-              },
-            },
-          ]}
-        />
-      </div>
+      <CoverageTable
+        value={value}
+        nameOf={(id) => choices.find((choice) => choice.id === id)?.name ?? id}
+        errors={errors}
+        disabled={disabled}
+        onEdit={editor.startEdit}
+        onRemove={editor.askToRemove}
+      />
       <ConfirmDialog
         open={editor.spell !== null}
         title={editor.isNew ? t('team.coverage.addTitle') : t('team.coverage.editTitle')}

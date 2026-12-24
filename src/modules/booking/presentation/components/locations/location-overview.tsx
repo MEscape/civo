@@ -10,9 +10,8 @@ import { getTranslations } from '@i18n/server';
 
 import { countsOf } from '../../forms/exceptions';
 import { locationListNavigation } from '../../forms/location-list-navigation';
-import { weekdayId } from '../../forms/week/draft';
-import { summarizeWeek } from '../../forms/week/summary';
 import { bookingRoutes } from '../../routes';
+import { weekLines } from '../../translation/phrases';
 import { SectionOverview } from '../shared/section-overview';
 import { StatusChip } from '../shared/status-chip';
 
@@ -62,14 +61,7 @@ export async function LocationOverview({
         }
       : undefined;
 
-  const hours = summarizeWeek(location.weekly, {
-    none: t('overview.hoursNone'),
-    day: (index) => t(`weekdays.short.${weekdayId(index)}`),
-    range: (from, to) => t('week.range', { from, to }),
-    group: (days, hoursText) => t('week.group', { days, hours: hoursText }),
-    withBreak: (hoursText, breaks) => t('week.withBreak', { hours: hoursText, breaks }),
-    total: (hoursCount, minutes) => t('week.total', { hours: hoursCount, minutes }),
-  });
+  const hours = weekLines(t, location.weekly);
 
   return (
     <div className="space-y-6">

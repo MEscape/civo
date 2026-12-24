@@ -36,7 +36,7 @@ export async function BookingsAdministration({
   searchParams,
   may,
 }: BookingsAdministrationProps) {
-  const [t, { filters, names, page, selected }] = await Promise.all([
+  const [t, { filters, names, page, selected, isSelectedMissing }] = await Promise.all([
     getTranslations({ locale, namespace: 'booking' }),
     loadBookingsAdministration({ websiteId, searchParams, queries: getBookingQueries() }),
   ]);
@@ -44,19 +44,19 @@ export async function BookingsAdministration({
   const base = bookingRoutes.bookingList(websiteId);
   const view = { ...filters, ...page.days, page: page.page, pageSize: page.pageSize };
   const panel =
-    selected?.isOk() === true ? (
-      <BookingPanel
-        booking={selected.value}
-        names={names}
-        mayManage={mayManage}
-        closeHref={bookingListHref(base, view, { bookingId: null })}
-      />
-    ) : (
-      selected !== null && (
+    selected === null ? (
+      isSelectedMissing && (
         <Alert variant="warning" role="status">
           <AlertDescription>{t('bookings.panel.notFound')}</AlertDescription>
         </Alert>
       )
+    ) : (
+      <BookingPanel
+        booking={selected}
+        names={names}
+        mayManage={mayManage}
+        closeHref={bookingListHref(base, view, { bookingId: null })}
+      />
     );
 
   return (

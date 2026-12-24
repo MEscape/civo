@@ -5,12 +5,10 @@ import { useForm } from 'react-hook-form';
 
 import { useReportUnsavedChanges } from '@hooks/use-unsaved-changes';
 
-import { useTranslations } from '@i18n/client';
-
-import { messagesByPath } from '../forms/field-errors';
 import { newResourceValues, toResourceFormValues } from '../forms/resource-form-values';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../messages/message-keys';
 import { resourceFormSchema } from '../schemas/resource-schema';
+
+import { useFormMessages } from './use-form-messages';
 
 import type { DayDto } from '../dto/location-dto';
 import type { ResourceDto } from '../dto/resource-dto';
@@ -22,7 +20,7 @@ import type { ResourceFormValues } from '../schemas/resource-schema';
  * of the current language. Reports unsaved work to the surrounding guard.
  */
 export function useResourceForm(resource: ResourceDto | null, locationWeekly: readonly DayDto[]) {
-  const t = useTranslations('booking');
+  const messages = useFormMessages();
   const [initial] = useState(() =>
     resource === null ? newResourceValues(locationWeekly) : toResourceFormValues(resource),
   );
@@ -32,17 +30,5 @@ export function useResourceForm(resource: ResourceDto | null, locationWeekly: re
   });
   useReportUnsavedChanges(form.formState.isDirty);
 
-  const errorText = (code: string | undefined) =>
-    code === undefined ? undefined : t(messageKeyForCode(code), MESSAGE_PARAMS);
-
-  /** The messages under a part of the form's errors, by path inside it, already translated. */
-  const translateErrors = (subtree: unknown): Record<string, string> =>
-    Object.fromEntries(
-      Object.entries(messagesByPath(subtree)).map(([path, code]) => [
-        path,
-        t(messageKeyForCode(code), MESSAGE_PARAMS),
-      ]),
-    );
-
-  return { form, initial, errorText, translateErrors };
+  return { form, initial, ...messages };
 }

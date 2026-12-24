@@ -9,7 +9,7 @@ import { previewTeamMemberRemovalAction } from '../actions/preview-team-member-r
 import { removeTeamMemberAction } from '../actions/remove-team-member-action';
 import { bookingRoutes } from '../routes';
 
-import type { ResourceImpactDto } from '../dto/resource-dto';
+import type { BookingImpactDto } from '../dto/location-dto';
 
 /** Whose membership it is: what the use cases need to name, which a row of the team and a calendar's page both have. */
 export interface MembershipSubject {
@@ -35,7 +35,7 @@ export function useTeamMembership(member: MembershipSubject) {
   const [isPending, startTransition] = useTransition();
   const [action, setAction] = useState<MembershipAction | null>(null);
   const [locationId, setLocationId] = useState('');
-  const [impact, setImpact] = useState<ResourceImpactDto | null>(null);
+  const [impact, setImpact] = useState<BookingImpactDto | null>(null);
   const [failure, setFailure] = useState<SerializedActionError | null>(null);
 
   const request = (acknowledgeImpact: boolean) => ({

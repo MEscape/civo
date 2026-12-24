@@ -6,9 +6,9 @@ import { calendarEntryFacts } from '../../forms/calendar-entry-facts';
 import { STATUS_MESSAGE_KEYS } from '../../messages/message-keys';
 import { BookingStatusChip } from '../shared/booking-status-chip';
 
+import type { CalendarGridView } from './calendar-adapter.client';
 import type { BookingDto } from '../../dto/booking-dto';
 import type { NameBook } from '../../forms/booking-names';
-import type { CalendarView } from '../../schemas/parse-booking-list-input';
 
 /** Below these lengths an entry is too short to hold more than a line, or than two. */
 const ONE_LINE_BELOW_MINUTES = 45;
@@ -19,12 +19,12 @@ export interface CalendarEntryContentProps {
   readonly book: NameBook;
   /** The time as the calendar writes it for this view. */
   readonly timeText: string;
-  readonly view: CalendarView;
+  readonly view: CalendarGridView;
 }
 
 /**
  * What one booking says inside its box on the calendar, by how much room the box has: a month cell
- * (a line), the list (a row with room to spare) and the time grid, where the room is the length of
+ * (a line) and the time grid, where the room is the length of
  * the appointment (one, two or three lines) and the width of its column (the state shrinks to its
  * icon in a narrow one). Whatever is left out is in the tooltip and in the entry's dialog; the state is
  * never left to colour: it is an icon with its word for assistive technology, or the word itself.
@@ -41,19 +41,6 @@ export function CalendarEntryContent({ booking, book, timeText, view }: Calendar
     />
   );
 
-  if (view === 'list') {
-    return (
-      <span
-        title={tooltip}
-        className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-0.5 text-copy"
-      >
-        <span className="font-semibold tabular-nums">{timeText}</span>
-        <span className="font-semibold">{service}</span>
-        <span className="text-copy-muted">{place}</span>
-        {chip(false)}
-      </span>
-    );
-  }
   if (view === 'month') {
     return (
       <span

@@ -13,17 +13,21 @@ import type { Page } from '@lib/pagination';
 import { teamListHref } from '../../forms/team-list';
 import { createZonedFormat } from '../../hooks/use-zoned-format';
 import { bookingRoutes } from '../../routes';
+import { weekLines } from '../../translation/phrases';
 import { NameTile } from '../shared/name-tile';
 
 import { TeamEmpty } from './team-empty';
 import { TeamFilters } from './team-filters';
 import { TeamRowActions } from './team-row-actions.client';
 import { TeamRowDetails } from './team-row-details';
-import { weekLines, weekSummary } from './team-week';
 
 import type { LocationNameDto } from '../../dto/service-dto';
 import type { TeamMemberSummaryDto } from '../../dto/team-dto';
 import type { TeamListView } from '../../forms/team-list';
+
+/** The first stretch of the week and the total ("Mon–Fri 08:00–16:00 · 40 h per week"): the rest is in the row's details. */
+const weekSummary = (lines: readonly string[]) =>
+  (lines.length > 2 ? [lines[0], lines.at(-1)] : lines).join(' · ');
 
 export interface TeamListProps {
   readonly locale: Locale;

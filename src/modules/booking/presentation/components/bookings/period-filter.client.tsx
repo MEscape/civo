@@ -13,6 +13,8 @@ import {
 
 import { useTranslations } from '@i18n/client';
 
+import { literalGuard } from '@lib/utils';
+
 import { dayAfter } from '../../forms/month-calendar';
 import { DateField } from '../shared/date-field.client';
 
@@ -22,6 +24,7 @@ const MONTH_ENDS_AFTER = 29;
 
 const PERIODS = ['any', 'today', 'week', 'month', 'custom'] as const;
 type Period = (typeof PERIODS)[number];
+const isPeriod = literalGuard(PERIODS);
 
 /** The days a quick period covers, from today on; `any` and `custom` have none of their own. */
 function daysOf(period: Period, today: string): { from: string; to: string } | null {
@@ -75,7 +78,9 @@ export function PeriodFilter({ today, from, to }: PeriodFilterProps) {
         <Select
           value={period}
           onValueChange={(value) => {
-            setPeriod(value as Period);
+            if (isPeriod(value)) {
+              setPeriod(value);
+            }
           }}
         >
           <SelectTrigger id="bookings-period" className="w-auto min-w-36 max-w-full gap-2">

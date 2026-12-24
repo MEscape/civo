@@ -11,7 +11,7 @@ import { Link } from '@i18n';
 import { useTranslations } from '@i18n/client';
 
 import { useTeamMemberForm } from '../../hooks/use-team-member-form';
-import { useWeekSummary } from '../../hooks/use-week-summary';
+import { weekLines } from '../../translation/phrases';
 import { ResourceImpactDialog } from '../resources/resource-impact-dialog.client';
 import { FormStatus } from '../shared/form-status.client';
 import { PeriodsEditor } from '../shared/periods-editor.client';
@@ -56,7 +56,6 @@ function TeamMemberFields({
   preferencesHref,
 }: TeamMemberFormProps) {
   const t = useTranslations('booking');
-  const summarize = useWeekSummary();
   const { form, submission, translateErrors, onSubmit } = useTeamMemberForm(
     mode,
     member,
@@ -92,7 +91,7 @@ function TeamMemberFields({
       <DataPanel
         title={t('team.form.hours')}
         description={t('team.form.hoursHint', {
-          hours: summarize(member.locationWeekly).join(' · '),
+          hours: weekLines(t, member.locationWeekly).join(' · '),
         })}
       >
         <DataPanelBody className="space-y-4 sm:p-4">
@@ -164,6 +163,7 @@ function TeamMemberFields({
                   }}
                   home={member.location.id}
                   choices={member.coverageChoices}
+                  errors={translateErrors(errors.coverage)}
                   disabled={submission.isPending}
                 />
               )}
@@ -193,7 +193,7 @@ function TeamMemberFields({
 
       <ResourceImpactDialog
         words="team.impact"
-        impact={submission.impact}
+        impact={submission.impact?.data ?? null}
         confirmLabel={t('impact.confirm')}
         isPending={submission.isPending}
         onConfirm={submission.confirmImpact}

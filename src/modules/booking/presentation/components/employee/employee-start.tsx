@@ -18,7 +18,7 @@ import { MessageLine } from './message-line';
 import { NextAppointment } from './next-appointment';
 import { PhaseChip } from './phase-chip';
 
-import type { OpenBookingDto } from '../../dto/booking-dto';
+import type { OpenBookingsDto } from '../../dto/booking-dto';
 import type { DayPlanDto, MessageDto } from '../../dto/employee-dto';
 
 export interface EmployeeStartProps {
@@ -26,7 +26,7 @@ export interface EmployeeStartProps {
   readonly websiteId: string;
   readonly plan: DayPlanDto;
   /** The open bookings on offer; `null` when the person may not take any. */
-  readonly open: readonly OpenBookingDto[] | null;
+  readonly open: OpenBookingsDto | null;
   readonly unread: number;
   /** The newest unread messages. */
   readonly fresh: readonly MessageDto[];
@@ -127,7 +127,7 @@ export async function EmployeeStart({
           <EmployeeStartActions
             locale={locale}
             websiteId={websiteId}
-            matching={open === null ? null : matchingCount(open)}
+            matching={open === null ? null : matchingCount(open.items)}
           />
 
           <OverviewPanel

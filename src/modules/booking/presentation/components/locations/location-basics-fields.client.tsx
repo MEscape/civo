@@ -15,8 +15,8 @@ import { useLocale, useTranslations } from '@i18n/client';
 import { isBlank } from '@lib/utils';
 
 import { timeZoneOptions } from '../../forms/time-zone-options';
+import { useFormMessages } from '../../hooks/use-form-messages';
 import { createZonedFormat, MISSING_VALUE } from '../../hooks/use-zoned-format';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../../messages/message-keys';
 import { FormSection } from '../shared/form-section';
 import { SwitchField } from '../shared/switch-field.client';
 
@@ -54,8 +54,7 @@ export function LocationBasicsFields({
     control: form.control,
     name: ['name', 'address', 'timeZone'],
   });
-  const errorText = (code: string | undefined) =>
-    code === undefined ? undefined : t(messageKeyForCode(code), MESSAGE_PARAMS);
+  const { errorText } = useFormMessages();
 
   const { hits, isSearching } = useAddressSearch({
     query: address,

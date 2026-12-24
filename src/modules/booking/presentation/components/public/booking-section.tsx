@@ -16,7 +16,6 @@ export interface BookingSectionProps {
   readonly websiteId: string;
   /** `preview` is the editor's preview of the published page: the journey works, nothing is saved. */
   readonly renderMode: 'published' | 'draft' | 'preview';
-  readonly heading: string;
   readonly serviceId?: string | undefined;
   readonly category?: string | undefined;
 }

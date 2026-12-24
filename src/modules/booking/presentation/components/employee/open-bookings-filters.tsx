@@ -7,7 +7,7 @@ import type { Locale } from '@i18n';
 import { getTranslations } from '@i18n/server';
 
 import { PARTS_OF_DAY } from '../../../application/contracts/employee-inputs';
-import { ANY_FILTER } from '../../schemas/parse-service-list-input';
+import { ANY_FILTER } from '../../schemas/list-params-schema';
 import { DateField } from '../shared/date-field.client';
 
 import type { OpenListView } from '../../forms/open-bookings';

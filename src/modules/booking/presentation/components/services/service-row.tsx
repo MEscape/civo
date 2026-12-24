@@ -14,7 +14,6 @@ import { ServiceOriginChip } from './service-origin-chip';
 import type { ServiceSummaryDto } from '../../dto/service-dto';
 import type { BookingTranslator } from '../../translation/translator';
 
-/** The columns of a service row and of the header above the rows, so they line up. */
 interface ServiceColumnsInput {
   readonly t: BookingTranslator;
   readonly websiteId: string;
@@ -25,7 +24,7 @@ interface ServiceColumnsInput {
 /**
  * One service of a category: its name (the way to its overview), how long it takes, where it came
  * from and whether it runs. A row of a grid on a wide screen and a small card on a narrow one, so
- * nothing scrolls sideways.
+ * nothing scrolls sideways. The header above the rows has the same columns, so they line up.
  */
 export function serviceColumns({
   t,

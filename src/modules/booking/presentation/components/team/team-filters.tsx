@@ -4,7 +4,7 @@ import type { Locale } from '@i18n';
 
 import { getTranslations } from '@i18n/server';
 
-import { ANY_FILTER } from '../../schemas/parse-service-list-input';
+import { ANY_FILTER } from '../../schemas/list-params-schema';
 
 import type { TeamListView } from '../../forms/team-list';
 

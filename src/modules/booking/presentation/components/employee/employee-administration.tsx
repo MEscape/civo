@@ -105,13 +105,18 @@ export async function OpenBookingsAdministration({
             )}
           </AlertDescription>
         </Alert>
+        {(all.isTruncated || filtered.isTruncated) && (
+          <Alert variant="info" role="status">
+            <AlertDescription>{t('employee.open.truncated')}</AlertDescription>
+          </Alert>
+        )}
         <OpenBookingsList
           locale={locale}
           websiteId={websiteId}
-          items={filtered}
+          items={filtered.items}
           view={view}
           page={view.page}
-          locations={locationsOf(all)}
+          locations={locationsOf(all.items)}
         />
       </div>
     </BookingAdminPage>

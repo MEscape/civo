@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/react/daygrid';
-import listPlugin from '@fullcalendar/react/list';
 import deLocale from '@fullcalendar/react/locales/de';
 import themePlugin from '@fullcalendar/react/themes/classic';
 import timeGridPlugin from '@fullcalendar/react/timegrid';
@@ -18,7 +17,7 @@ import { cn } from '@lib/utils';
 import type { CalendarView } from '../../schemas/parse-booking-list-input';
 
 /**
- * THE ONLY FILE THAT KNOWS FULLCALENDAR (the MIT `@fullcalendar/react` package and its day grid, time grid and list views;
+ * THE ONLY FILE THAT KNOWS FULLCALENDAR (the MIT `@fullcalendar/react` package and its day grid and time grid;
  * `calendar-isolation.test.ts` keeps it that way). The rest of the module speaks the neutral props
  * below, so the library can be replaced by changing this file alone.
  *
@@ -35,21 +34,21 @@ export interface CalendarEntry {
   /** Wall-clock text of the location, without an offset. */
   readonly start: string;
   readonly end: string;
-  /** Still waits for an employee: drawn with a dashed edge, besides what its label says. */
-  readonly isOpen: boolean;
   /** Over without taking place (cancelled, expired): drawn faded, besides what its label says. */
   readonly isFaded: boolean;
   /** How the box is tinted: an entry that needs an employee, one that did not take place as agreed, or a plain one. */
   readonly tone: 'plain' | 'open' | 'danger';
 }
 
+/** The views drawn as a grid; the list is the module's own. */
+export type CalendarGridView = Exclude<CalendarView, 'list'>;
+
 export interface CalendarAdapterProps {
   readonly entries: readonly CalendarEntry[];
-  readonly view: CalendarView;
+  readonly view: CalendarGridView;
   /** A day of the period shown, `YYYY-MM-DD`. */
   readonly date: string;
   readonly locale: string;
-  readonly noEventsLabel: string;
   /** The link that opens the entries a cell or a column could not hold: "+3 more". */
   readonly moreLabel: (count: number) => string;
   /** The inside of an entry: its time, what it is, and its state as icon and word. */
@@ -61,16 +60,15 @@ const VIEW_BY_NAME = {
   day: 'timeGridDay',
   week: 'timeGridWeek',
   month: 'dayGridMonth',
-  list: 'listWeek',
-} as const satisfies Record<CalendarView, string>;
+} as const satisfies Record<CalendarGridView, string>;
 
 /** Hours as the 24-hour clock in every language: the day is read as "07:00", never "7am", as the rest of the module writes times. */
 const CLOCK_24 = { hour: '2-digit', minute: '2-digit', hour12: false } as const;
 
-/** How many entries of the same time share a column of the time grid before the rest fold into "+ more": a day's column is wide, a week's is not. */
 /** Pixels a half hour of the time grid is at least tall, and an entry is at least: a quarter of an hour still shows as a box one can press. */
 const SLOT_MIN_HEIGHT = 36;
 const EVENT_MIN_HEIGHT = 22;
+/** How many entries of the same time share a column of the time grid before the rest fold into "+ more": a day's column is wide, a week's is not. */
 const DAY_SIDE_BY_SIDE = 6;
 const WEEK_SIDE_BY_SIDE = 2;
 
@@ -81,15 +79,16 @@ const TONES = {
   danger: '!border-danger-border !bg-danger-subtle hover:!bg-danger-subtle/70',
 } as const;
 
-/** The class of a box: its tone's tint (a plain row of the list stays unfilled), faded when it did not take place. */
-const eventClassFor =
-  (view: CalendarView) =>
-  (info: { readonly event: { readonly extendedProps: Record<string, unknown> } }): string => {
-    const { tone, isFaded } = info.event.extendedProps;
-    const toneKey = tone === 'open' || tone === 'danger' ? tone : 'plain';
-    const isPlainRow = view === 'list' && toneKey === 'plain';
-    return cn(!isPlainRow && TONES[toneKey], isFaded === true && 'opacity-60');
-  };
+/** The class of a box: its tone's tint, faded when it did not take place. */
+function eventClassOf(info: {
+  readonly event: { readonly extendedProps: Record<string, unknown> };
+}): string {
+  const { tone, isFaded } = info.event.extendedProps;
+  return cn(
+    TONES[tone === 'open' || tone === 'danger' ? tone : 'plain'],
+    isFaded === true && 'opacity-60',
+  );
+}
 
 const DEFAULT_FIRST_HOUR = 7;
 const DEFAULT_LAST_HOUR = 19;
@@ -120,7 +119,6 @@ export function CalendarAdapter({
   view,
   date,
   locale,
-  noEventsLabel,
   moreLabel,
   renderEntry,
   onSelect,
@@ -144,7 +142,7 @@ export function CalendarAdapter({
       >
         <FullCalendar
           key={`${view}-${date}`}
-          plugins={[themePlugin, dayGridPlugin, timeGridPlugin, listPlugin]}
+          plugins={[themePlugin, dayGridPlugin, timeGridPlugin]}
           initialView={VIEW_BY_NAME[view]}
           initialDate={date}
           headerToolbar={false}
@@ -161,13 +159,12 @@ export function CalendarAdapter({
           dayMaxEvents={3}
           eventMaxStack={view === 'day' ? DAY_SIDE_BY_SIDE : WEEK_SIDE_BY_SIDE}
           slotEventOverlap={false}
-          eventClass={eventClassFor(view)}
+          eventClass={eventClassOf}
           eventDisplay={view === 'month' ? 'block' : 'auto'}
           slotMinHeight={SLOT_MIN_HEIGHT}
           eventMinHeight={EVENT_MIN_HEIGHT}
           moreLinkText={moreLabel}
           eventInteractive
-          noEventsContent={noEventsLabel}
           events={entries.map((entry) => ({
             id: entry.id,
             title: entry.title,

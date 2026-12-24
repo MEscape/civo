@@ -28,8 +28,7 @@ export async function EmployeeSetupGuide({
   preferences,
 }: EmployeeSetupGuideProps) {
   const t = await getTranslations({ locale, namespace: 'booking' });
-  const isPreferenceSet = preferences.serviceIds.length > 0;
-  if (isPreferenceSet) {
+  if (preferences.serviceIds.length > 0) {
     return null;
   }
   const steps = [
@@ -43,7 +42,7 @@ export async function EmployeeSetupGuide({
       id: 'preferences',
       title: t('employee.setup.preferences.title'),
       description: t('employee.setup.preferences.description'),
-      isDone: isPreferenceSet,
+      isDone: false,
       action: (
         <Link
           href={bookingRoutes.mePreferences(websiteId)}

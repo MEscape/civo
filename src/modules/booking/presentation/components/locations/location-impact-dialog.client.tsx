@@ -4,15 +4,15 @@ import { useTranslations } from '@i18n/client';
 
 import { useImpactSentences } from '../../hooks/use-impact-sentences';
 import { useZonedFormat } from '../../hooks/use-zoned-format';
-import { IMPACT_REASON_MESSAGE_KEYS } from '../../messages/message-keys';
+import { impactItems } from '../../translation/phrases';
 import { ImpactReviewDialog } from '../shared/impact-review-dialog.client';
 
-import type { PendingImpact } from '../../hooks/use-location-submit';
+import type { PendingImpact } from '../../hooks/use-impact-save';
 import type { LocationFormValues } from '../../schemas/location-schema';
 
 export interface LocationImpactDialogProps {
   /** The change that waits to be saved, or `null` when nothing does. */
-  readonly impact: PendingImpact | null;
+  readonly impact: PendingImpact<LocationFormValues> | null;
   /** What the form started from, to say what the change is. */
   readonly initial: LocationFormValues;
   readonly isPending: boolean;
@@ -38,11 +38,7 @@ export function LocationImpactDialog({
       total={impact?.data.affected.length ?? 0}
       isTruncated={impact?.data.isTruncated ?? false}
       changes={impact === null ? [] : sentencesOf(initial, impact.values)}
-      items={(impact?.data.affected ?? []).map((booking) => ({
-        id: booking.bookingId,
-        label: `${zoned.longDate(booking.start, booking.timeZone)}, ${zoned.timeRange(booking.start, booking.end, booking.timeZone)}`,
-        detail: t(IMPACT_REASON_MESSAGE_KEYS[booking.reason]),
-      }))}
+      items={impactItems(t, zoned, impact?.data.affected ?? [])}
       note={t('impact.note')}
       confirmLabel={t('impact.confirm')}
       isPending={isPending}

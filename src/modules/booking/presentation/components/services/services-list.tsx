@@ -48,51 +48,47 @@ export async function ServicesList({
     view.status !== 'active';
 
   return (
-    <div className="space-y-6">
-      <DataPanel
-        title={t('services.list.panelTitle')}
-        meta={t('services.list.summary', {
-          categories: page.total,
-          services: page.serviceCount,
-        })}
-        footer={
-          <ListFooter
-            legend={{ title: t('services.legend.title'), body: t('services.legend.body') }}
-          >
-            {page.pageCount > 1 && (
-              <Pagination
-                locale={locale}
-                slice={{ ...page, items: page.groups }}
-                hrefFor={(target) => serviceListHref(base, view, { page: target })}
-                label={t('services.list.pagination')}
-              />
-            )}
-          </ListFooter>
-        }
-      >
-        <ServicesFilters locale={locale} base={base} categories={page.categories} {...view} />
-        {page.isTruncated && (
-          <p role="status" className="border-b border-border px-4 py-2 text-xs text-copy-muted">
-            {t('services.list.truncated')}
-          </p>
-        )}
-        {page.groups.length > 0 ? (
-          <ServiceGroups
-            websiteId={websiteId}
-            locationId={locationId}
-            groups={page.groups}
-            listOrigin={serviceListNavigation.originOf({ ...view, page: page.page })}
-          />
-        ) : (
-          <ServicesEmpty
-            locale={locale}
-            websiteId={websiteId}
-            locationId={locationId}
-            isFiltered={isFiltered}
-            mayConfigure={mayConfigure}
-          />
-        )}
-      </DataPanel>
-    </div>
+    <DataPanel
+      title={t('services.list.panelTitle')}
+      meta={t('services.list.summary', {
+        categories: page.total,
+        services: page.serviceCount,
+      })}
+      footer={
+        <ListFooter legend={{ title: t('services.legend.title'), body: t('services.legend.body') }}>
+          {page.pageCount > 1 && (
+            <Pagination
+              locale={locale}
+              slice={{ ...page, items: page.groups }}
+              hrefFor={(target) => serviceListHref(base, view, { page: target })}
+              label={t('services.list.pagination')}
+            />
+          )}
+        </ListFooter>
+      }
+    >
+      <ServicesFilters locale={locale} base={base} categories={page.categories} {...view} />
+      {page.isTruncated && (
+        <p role="status" className="border-b border-border px-4 py-2 text-xs text-copy-muted">
+          {t('services.list.truncated')}
+        </p>
+      )}
+      {page.groups.length > 0 ? (
+        <ServiceGroups
+          websiteId={websiteId}
+          locationId={locationId}
+          groups={page.groups}
+          listOrigin={serviceListNavigation.originOf({ ...view, page: page.page })}
+        />
+      ) : (
+        <ServicesEmpty
+          locale={locale}
+          websiteId={websiteId}
+          locationId={locationId}
+          isFiltered={isFiltered}
+          mayConfigure={mayConfigure}
+        />
+      )}
+    </DataPanel>
   );
 }

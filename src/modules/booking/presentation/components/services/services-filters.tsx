@@ -11,7 +11,8 @@ import { getTranslations } from '@i18n/server';
 
 import { SERVICE_ORIGINS } from '../../../application/contracts/booking-constraints';
 import { serviceListHref } from '../../forms/service-list-href';
-import { ANY_FILTER, SERVICE_STATUS_FILTERS } from '../../schemas/parse-service-list-input';
+import { ANY_FILTER } from '../../schemas/list-params-schema';
+import { SERVICE_STATUS_FILTERS } from '../../schemas/parse-service-list-input';
 
 import type { ServiceListView } from '../../forms/service-list-href';
 

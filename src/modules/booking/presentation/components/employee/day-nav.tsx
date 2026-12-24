@@ -8,7 +8,7 @@ import { getTranslations } from '@i18n/server';
 
 import { cn } from '@lib/utils';
 
-import { shiftDay } from '../../forms/day-plan';
+import { dayAfter } from '../../forms/month-calendar';
 import { bookingRoutes } from '../../routes';
 import { DateField } from '../shared/date-field.client';
 
@@ -29,7 +29,7 @@ export async function DayNav({ locale, websiteId, date, today }: DayNavProps) {
   return (
     <nav aria-label={t('employee.plan.nav.label')} className="flex items-center gap-1">
       <Link
-        href={to(shiftDay(date, -1))}
+        href={to(dayAfter(date, -1))}
         className={cn(link, 'px-2')}
         aria-label={t('employee.plan.nav.previous')}
       >
@@ -43,7 +43,7 @@ export async function DayNav({ locale, websiteId, date, today }: DayNavProps) {
         {t('employee.plan.nav.today')}
       </Link>
       <Link
-        href={to(shiftDay(date, 1))}
+        href={to(dayAfter(date, 1))}
         className={cn(link, 'px-2')}
         aria-label={t('employee.plan.nav.next')}
       >

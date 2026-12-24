@@ -1,14 +1,11 @@
+import { editableDay } from './week/draft';
+
 import type { DayDto } from '../dto/location-dto';
 import type { ResourceDto } from '../dto/resource-dto';
 import type { ResourceFormValues } from '../schemas/resource-schema';
 
 /** The kind a new resource starts with: the mockups' most common one. */
 export const DEFAULT_RESOURCE_KIND = 'room';
-
-const copyOf = ({ intervals, breaks }: DayDto) => ({
-  intervals: intervals.map((range) => ({ ...range })),
-  breaks: breaks.map((range) => ({ ...range })),
-});
 
 const closures = (blocks: ResourceDto['blocks']) =>
   blocks.map(({ from, to }) => ({ kind: 'closed' as const, from, to }));
@@ -26,7 +23,7 @@ export function newResourceValues(locationWeekly: readonly DayDto[]): ResourceFo
     teardownMinutes: 0,
     internalNote: '',
     followsLocation: true,
-    openingHours: { weekly: locationWeekly.map(copyOf), exceptions: [] },
+    openingHours: { weekly: locationWeekly.map(editableDay), exceptions: [] },
   };
 }
 
@@ -40,7 +37,10 @@ export function toResourceFormValues(resource: ResourceDto): ResourceFormValues 
     teardownMinutes: resource.teardownMinutes,
     internalNote: resource.internalNote,
     followsLocation: resource.followsLocation,
-    openingHours: { weekly: resource.weekly.map(copyOf), exceptions: closures(resource.blocks) },
+    openingHours: {
+      weekly: resource.weekly.map(editableDay),
+      exceptions: closures(resource.blocks),
+    },
   };
 }
 

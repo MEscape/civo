@@ -6,10 +6,15 @@ import { useTranslations } from '@i18n/client';
 
 import { messagesByPath } from '../forms/field-errors';
 import { resourceListNavigation } from '../forms/resource-list-navigation';
+import {
+  FIELDS_OF_RESOURCE_STEP,
+  RESOURCE_STEPS,
+  resourcePartOfPath,
+} from '../forms/resource-steps';
 import { bookingRoutes } from '../routes';
 
+import { useFormSteps } from './use-form-steps';
 import { useResourceForm } from './use-resource-form';
-import { useResourceSteps } from './use-resource-steps';
 import { useResourceSubmit } from './use-resource-submit';
 
 import type { DayDto } from '../dto/location-dto';
@@ -49,13 +54,21 @@ export function useResourceScreen({
 }: ResourceScreenTarget) {
   const t = useTranslations('booking');
   const { form, initial, errorText, translateErrors } = useResourceForm(resource, location.weekly);
-  const wizard = useResourceSteps({
-    websiteId,
-    locationId: location.id,
-    resource,
+  const isWizard = section === 'wizard';
+  const wizard = useFormSteps({
+    steps: RESOURCE_STEPS,
     step,
+    isWizard,
+    fieldsOf: FIELDS_OF_RESOURCE_STEP,
+    stepOf: resourcePartOfPath,
+    hrefOf: (key) =>
+      resourceListNavigation.withOrigin(
+        resource === null
+          ? `${bookingRoutes.resourceNew(websiteId, location.id)}?step=${key}`
+          : `${bookingRoutes.resourceEdit(websiteId, { locationId: location.id, resourceId: resource.id }, 'all')}&step=${key}`,
+        listOrigin,
+      ),
     trigger: form.trigger,
-    listOrigin,
   });
   const submission = useResourceSubmit({
     websiteId,
@@ -66,7 +79,6 @@ export function useResourceScreen({
     onFieldErrors: wizard.showFirstStepWith,
     listOrigin,
   });
-  const isWizard = section === 'wizard';
 
   // A field that fails the form's own check may be on a step that is not shown: go to it.
   const onInvalid = (errors: FieldErrors<ResourceFormValues>) => {

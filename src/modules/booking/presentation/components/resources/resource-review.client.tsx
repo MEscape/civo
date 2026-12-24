@@ -2,9 +2,9 @@
 
 import { useTranslations } from '@i18n/client';
 
-import { useWeekSummary } from '../../hooks/use-week-summary';
 import { RESOURCE_TYPE_MESSAGE_KEYS } from '../../messages/message-keys';
 import { RESOURCE_KIND_FILTERS } from '../../schemas/parse-resource-list-input';
+import { weekLines } from '../../translation/phrases';
 import { ReviewNotes } from '../shared/review-notes.client';
 import { SectionOverview } from '../shared/section-overview';
 
@@ -29,7 +29,6 @@ export function ResourceReview({ getValues, usedBy, onEdit }: ResourceReviewProp
   // is reached, so it reads what was typed since. A call made by the form on every render is remembered by
   // the compiler for as long as `form` is the same object, i.e. as the empty form it started as.
   const values = getValues();
-  const summarize = useWeekSummary();
   const kind = RESOURCE_KIND_FILTERS.find((key) => key === values.type);
   const action = (part: ResourcePartKey) => ({
     label: t('resources.overview.edit'),
@@ -62,7 +61,7 @@ export function ResourceReview({ getValues, usedBy, onEdit }: ResourceReviewProp
             summary: [
               values.followsLocation
                 ? t('resources.overview.followsLocation')
-                : `${t('resources.overview.ownHours')}: ${summarize(values.openingHours.weekly).join(', ')}`,
+                : `${t('resources.overview.ownHours')}: ${weekLines(t, values.openingHours.weekly).join(', ')}`,
               blocks === 0
                 ? t('resources.overview.blocksNone')
                 : t('resources.overview.blocksCount', { count: blocks }),

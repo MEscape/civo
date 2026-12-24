@@ -5,12 +5,10 @@ import { useForm } from 'react-hook-form';
 
 import { useReportUnsavedChanges } from '@hooks/use-unsaved-changes';
 
-import { useTranslations } from '@i18n/client';
-
-import { messagesByPath } from '../forms/field-errors';
 import { newServiceValues, toServiceFormValues } from '../forms/service-form-values';
-import { MESSAGE_PARAMS, messageKeyForCode } from '../messages/message-keys';
 import { serviceInputSchema } from '../schemas/service-schema';
+
+import { useFormMessages } from './use-form-messages';
 
 import type { ServiceDto } from '../dto/service-dto';
 import type { ServiceFormValues } from '../schemas/service-schema';
@@ -21,7 +19,7 @@ import type { ServiceFormValues } from '../schemas/service-schema';
  * error codes into the words of the current language. Reports unsaved work to the surrounding guard.
  */
 export function useServiceForm(service: ServiceDto | null) {
-  const t = useTranslations('booking');
+  const messages = useFormMessages();
   const [initial] = useState(() =>
     service === null ? newServiceValues() : toServiceFormValues(service),
   );
@@ -31,18 +29,5 @@ export function useServiceForm(service: ServiceDto | null) {
   });
   useReportUnsavedChanges(form.formState.isDirty);
 
-  /** The message of one code, in the current language, for a field. */
-  const errorText = (code: string | undefined) =>
-    code === undefined ? undefined : t(messageKeyForCode(code), MESSAGE_PARAMS);
-
-  /** The messages under a part of the form's errors, by path inside it, already translated. */
-  const translateErrors = (subtree: unknown): Record<string, string> =>
-    Object.fromEntries(
-      Object.entries(messagesByPath(subtree)).map(([path, code]) => [
-        path,
-        errorText(code) ?? code,
-      ]),
-    );
-
-  return { form, initial, errorText, translateErrors };
+  return { form, initial, ...messages };
 }

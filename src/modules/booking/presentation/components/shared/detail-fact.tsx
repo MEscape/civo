@@ -15,7 +15,7 @@ export interface DetailFactProps {
   readonly size?: keyof typeof SIZES;
 }
 
-/** One labelled fact of a `DetailPanel`, or of a visitor's booking. */
+/** One labelled fact of a booking or a service, inside a `<dl>`. */
 export function DetailFact({ label, children, size = 'compact' }: DetailFactProps) {
   const sizes = SIZES[size];
 

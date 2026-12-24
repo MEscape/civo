@@ -28,8 +28,7 @@ export interface AdoptServiceScreenProps {
 /**
  * Taking a service over from another location, in its two steps side by side, each in the panel
  * every list and form of the module has: pick the service, then say how it is taken (an independent
- * copy or a link). The second step needs the first: until a service is picked from this very list
- * the form is not drawn. With nothing to take over at all there are no steps, only the way on.
+ * copy or a link). The second step needs the first: until a service is picked the form is not drawn. With nothing to take over at all there are no steps, only the way on.
  */
 export async function AdoptServiceScreen({
   locale,

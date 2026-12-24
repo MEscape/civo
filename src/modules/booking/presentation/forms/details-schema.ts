@@ -19,7 +19,7 @@ const MAX_LENGTH: Readonly<Record<InformationField, number>> = {
 };
 
 function fieldSchema(field: InformationField, isRequired: boolean) {
-  const text = z.string().trim().max(MAX_LENGTH[field], { message: CODES.fieldRequired });
+  const text = z.string().trim().max(MAX_LENGTH[field], { message: CODES.textTooLong });
   const checked =
     field === 'email'
       ? text.refine((value) => value === '' || z.email().safeParse(value).success, {
@@ -44,8 +44,9 @@ export function detailsSchemaOf(service: CatalogServiceDto) {
 }
 
 /** The fields the service asks for, as the visitor typed them (empty when not yet): the form's values and the customer sent. */
-export function detailsValuesOf(service: CatalogServiceDto, details: JourneyDetails) {
-  return Object.fromEntries(
-    service.information.map(({ field }) => [field, details[field] ?? '']),
-  ) as Record<string, string>;
+export function detailsValuesOf(
+  service: CatalogServiceDto,
+  details: JourneyDetails,
+): Record<string, string> {
+  return Object.fromEntries(service.information.map(({ field }) => [field, details[field] ?? '']));
 }

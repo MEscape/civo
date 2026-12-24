@@ -7,8 +7,9 @@ import { Link } from '@i18n';
 
 import { getTranslations } from '@i18n/server';
 
-import { bookingRoutes } from '../../routes';
 import { LocationCard } from '../locations/location-card';
+
+import { AREA_ENTRY_ROUTES, AREA_LIST_ROUTES } from './location-scope';
 
 import type { LocationPageDto } from '../../dto/location-dto';
 
@@ -22,12 +23,6 @@ export interface AreaLocationPickerProps {
   readonly page: LocationPageDto;
 }
 
-const ROUTES = {
-  services: { entry: bookingRoutes.services, ofLocation: bookingRoutes.locationServices },
-  resources: { entry: bookingRoutes.resources, ofLocation: bookingRoutes.locationResources },
-  team: { entry: bookingRoutes.team, ofLocation: bookingRoutes.locationTeam },
-} as const;
-
 /**
  * Services, resources and the team are looked after one location at a time, so their area starts by naming
  * the location: each one is a way to its services or resources. The location is part of the
@@ -40,7 +35,6 @@ export async function AreaLocationPicker({
   page,
 }: AreaLocationPickerProps) {
   const t = await getTranslations({ locale, namespace: 'booking' });
-  const routes = ROUTES[area];
 
   return (
     <DataPanel
@@ -51,7 +45,7 @@ export async function AreaLocationPicker({
           <Pagination
             locale={locale}
             slice={page}
-            hrefFor={(target) => `${routes.entry(websiteId)}?page=${target}`}
+            hrefFor={(target) => `${AREA_ENTRY_ROUTES[area](websiteId)}?page=${target}`}
             label={t('locations.pagination')}
           />
         ) : undefined
@@ -64,7 +58,7 @@ export async function AreaLocationPicker({
               <LocationCard locale={locale} websiteId={websiteId} location={location} />
             </div>
             <Link
-              href={routes.ofLocation(websiteId, location.id)}
+              href={AREA_LIST_ROUTES[area](websiteId, location.id)}
               aria-label={t(`${area}.picker.openNamed`, { name: location.name })}
               className={buttonVariants({ variant: 'default', size: 'sm' })}
             >

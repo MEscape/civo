@@ -11,10 +11,11 @@ import { offsetOf } from '@lib/pagination';
 
 import { locationListHref } from '../../forms/location-list-href';
 import { locationListNavigation } from '../../forms/location-list-navigation';
+import { locationRowId } from '../../forms/location-row';
 import { bookingRoutes } from '../../routes';
 import { ListFooter } from '../shared/list-footer';
 
-import { locationColumns, locationRowId } from './location-columns';
+import { locationColumns } from './location-columns';
 import { LocationsEmpty } from './locations-empty';
 import { LocationsFilters } from './locations-filters';
 import { LocationFocusProvider, LocationFocusScope } from './locations-focus.client';

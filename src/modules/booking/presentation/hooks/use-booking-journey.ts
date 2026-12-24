@@ -12,6 +12,7 @@ import { releaseHoldAction } from '../actions/release-hold-action';
 import { detailsValuesOf } from '../forms/details-schema';
 import { initialJourney, journeyReducer, previousOf, stepsOf } from '../forms/journey-state';
 import { monthOf } from '../forms/month-calendar';
+import { isTimeTaken } from '../forms/time-taken';
 
 import { useSlotSearch } from './use-slot-search';
 
@@ -33,13 +34,6 @@ export interface JourneyInput {
   /** The editor's preview: the journey can be walked through, but nothing is reserved or booked. */
   readonly isPreview?: boolean | undefined;
 }
-
-/** The answers that mean "somebody else has this time now": choose another one. */
-const TAKEN: ReadonlySet<string> = new Set([
-  CODES.slotUnavailable,
-  CODES.resourceTaken,
-  CODES.capacityExceeded,
-]);
 
 const startOf = ({ catalog, initialMonth }: JourneyInput): JourneyState => ({
   ...initialJourney(catalog),
@@ -98,9 +92,17 @@ export function useBookingJourney(input: JourneyInput) {
     });
   }
 
+  /** Gives the reserved time back at once instead of when it runs out; the answer changes nothing here. */
+  async function giveBackHold() {
+    if (state.hold !== null && input.isPreview !== true) {
+      await releaseHoldAction({ websiteId, bookingId: state.hold.id });
+    }
+  }
+
   function chooseService(serviceId: string) {
     const chosen = catalog.services.find((candidate) => candidate.id === serviceId);
     const only = chosen?.locationIds.length === 1 ? (chosen.locationIds[0] ?? null) : null;
+    run(giveBackHold);
     dispatch({ type: 'service', serviceId, locationId: only });
     if (only !== null) {
       showMonth({ serviceId, locationId: only }, monthOf(todayAt(only)));
@@ -108,6 +110,7 @@ export function useBookingJourney(input: JourneyInput) {
   }
 
   function chooseLocation(locationId: string) {
+    run(giveBackHold);
     dispatch({ type: 'location', locationId });
     showMonth({ serviceId: state.serviceId ?? '', locationId }, monthOf(todayAt(locationId)));
   }
@@ -157,16 +160,12 @@ export function useBookingJourney(input: JourneyInput) {
       }
       return;
     }
-    const previous = state.hold;
     run(async () => {
-      if (previous !== null) {
-        // Gives the earlier time back at once instead of when it runs out; its answer changes nothing here.
-        await releaseHoldAction({ websiteId, bookingId: previous.id });
-      }
+      await giveBackHold();
       const result = await holdSlotAction({ websiteId, ...targetOf(), start: slot.start, locale });
       if (result.ok) {
         dispatch({ type: 'held', hold: result.data });
-      } else if (TAKEN.has(result.error.code)) {
+      } else if (isTimeTaken(result.error.code)) {
         lose('slot-taken');
       } else {
         setErrorCode(result.error.code);
@@ -193,7 +192,7 @@ export function useBookingJourney(input: JourneyInput) {
         dispatch({ type: 'confirmed', booking: result.data });
       } else if (result.error.code === CODES.bookingExpired) {
         lose('hold-expired');
-      } else if (TAKEN.has(result.error.code)) {
+      } else if (isTimeTaken(result.error.code)) {
         lose('slot-taken');
       } else {
         setErrorCode(result.error.code);

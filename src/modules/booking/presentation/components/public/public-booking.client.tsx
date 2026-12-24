@@ -8,6 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@components/ui/tabs';
 
 import { useTranslations } from '@i18n/client';
 
+import { literalGuard } from '@lib/utils';
+
 import { useLinkedReference } from '../../hooks/use-linked-reference';
 
 import { BookingJourney } from './booking-journey.client';
@@ -18,9 +20,7 @@ import type { JourneyInput } from '../../hooks/use-booking-journey';
 const VIEWS = ['book', 'manage'] as const;
 type View = (typeof VIEWS)[number];
 
-function isView(value: string): value is View {
-  return (VIEWS as readonly string[]).includes(value);
-}
+const isView = literalGuard(VIEWS);
 
 /**
  * What the `booking` component shows a visitor: booking an appointment, or "my booking" to see,

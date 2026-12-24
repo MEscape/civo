@@ -7,7 +7,7 @@ import { getBookingQueries } from '../../composition';
 import { parseBookingInput } from '../schemas/parse-booking-input';
 import { previewOwnProfileChangeSchema } from '../schemas/team-schema';
 
-import type { ResourceImpactDto } from '../dto/resource-dto';
+import type { BookingImpactDto } from '../dto/location-dto';
 
 /**
  * Which of their bookings an employee's change of their own calendar would leave without them. A read, so nothing is invalidated. A thin adapter: it validates the request, hands it to the use case, which authorizes and
@@ -15,7 +15,7 @@ import type { ResourceImpactDto } from '../dto/resource-dto';
  */
 export async function previewOwnProfileChangeAction(
   input: unknown,
-): Promise<ActionResult<ResourceImpactDto>> {
+): Promise<ActionResult<BookingImpactDto>> {
   const result = await parseBookingInput(previewOwnProfileChangeSchema, input).asyncAndThen(
     (command) => getBookingQueries().previewOwnProfileChange.execute(command),
   );

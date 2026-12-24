@@ -9,7 +9,6 @@ import { getTranslations } from '@i18n/server';
 import { toServiceFormValues } from '../../forms/service-form-values';
 import { originMessage } from '../../forms/service-labels';
 import { serviceListNavigation } from '../../forms/service-list-navigation';
-import { SERVICE_PARTS } from '../../forms/service-steps';
 import { bookingRoutes } from '../../routes';
 import { StatusChip } from '../shared/status-chip';
 
@@ -47,19 +46,15 @@ export async function ServiceOverview({
 }: ServiceOverviewProps) {
   const t = await getTranslations({ locale, namespace: 'booking' });
   const origin = originMessage(service.origin);
-  const hrefs = Object.fromEntries(
-    SERVICE_PARTS.map((part) => [
-      part,
-      serviceListNavigation.withOrigin(
-        bookingRoutes.serviceEdit(
-          websiteId,
-          { locationId: service.location.id, serviceId: service.id },
-          part,
-        ),
-        listOrigin,
+  const hrefOf = (part: ServicePartKey) =>
+    serviceListNavigation.withOrigin(
+      bookingRoutes.serviceEdit(
+        websiteId,
+        { locationId: service.location.id, serviceId: service.id },
+        part,
       ),
-    ]),
-  ) as Record<ServicePartKey, string>;
+      listOrigin,
+    );
 
   return (
     <div className="space-y-6">
@@ -103,7 +98,18 @@ export async function ServiceOverview({
         label={t('services.overview.sectionsLabel')}
         values={toServiceFormValues(service)}
         resources={service.resources}
-        action={mayConfigure ? { hrefs } : undefined}
+        action={
+          mayConfigure
+            ? {
+                hrefs: {
+                  general: hrefOf('general'),
+                  timing: hrefOf('timing'),
+                  resources: hrefOf('resources'),
+                  rules: hrefOf('rules'),
+                },
+              }
+            : undefined
+        }
         isNumbered
       />
     </div>

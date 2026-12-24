@@ -2,11 +2,11 @@
 
 import { useState, useTransition } from 'react';
 
-import { BOOKING_ERROR_CODES as CODES } from '../../application/contracts/booking-constraints';
 import { cancelOwnBookingAction } from '../actions/cancel-own-booking-action';
 import { getOwnBookingSlotsAction } from '../actions/get-own-booking-slots-action';
 import { rescheduleOwnBookingAction } from '../actions/reschedule-own-booking-action';
 import { monthOf } from '../forms/month-calendar';
+import { isTimeTaken } from '../forms/time-taken';
 
 import { useSlotSearch } from './use-slot-search';
 
@@ -23,8 +23,6 @@ interface MovePicker {
   readonly day: string | null;
   readonly times: readonly SlotDto[] | null;
 }
-
-const TAKEN: ReadonlySet<string> = new Set([CODES.slotUnavailable, CODES.resourceTaken]);
 
 /**
  * "My booking" once found: cancel it, or move it to a free time of the same service at the same
@@ -99,7 +97,7 @@ export function useOwnBooking(websiteId: string, initial: FoundBooking, today: s
         setOutcome('moved');
         return;
       }
-      if (TAKEN.has(result.error.code) && picker !== null && picker.day !== null) {
+      if (isTimeTaken(result.error.code) && picker !== null && picker.day !== null) {
         showDay(picker.day);
       }
       setErrorCode(result.error.code);

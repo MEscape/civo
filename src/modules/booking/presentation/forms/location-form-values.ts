@@ -1,6 +1,7 @@
+import { editableDay } from './week/draft';
 import { WEEK_TEMPLATES } from './week/templates';
 
-import type { DayDto, LocationDto } from '../dto/location-dto';
+import type { LocationDto } from '../dto/location-dto';
 import type { LocationFormValues } from '../schemas/location-schema';
 
 /**
@@ -16,14 +17,9 @@ export function newLocationValues(): LocationFormValues {
     address: '',
     timeZone: DEFAULT_TIME_ZONE,
     isActive: true,
-    openingHours: { weekly: WEEK_TEMPLATES.standardOffice.map(copyOf), exceptions: [] },
+    openingHours: { weekly: WEEK_TEMPLATES.standardOffice.map(editableDay), exceptions: [] },
   };
 }
-
-const copyOf = ({ intervals, breaks }: DayDto) => ({
-  intervals: intervals.map((range) => ({ ...range })),
-  breaks: breaks.map((range) => ({ ...range })),
-});
 
 /** A location as the form edits it. */
 export function toFormValues(location: LocationDto): LocationFormValues {
@@ -33,12 +29,12 @@ export function toFormValues(location: LocationDto): LocationFormValues {
     timeZone: location.timeZone,
     isActive: location.isActive,
     openingHours: {
-      weekly: location.weekly.map(copyOf),
+      weekly: location.weekly.map(editableDay),
       exceptions: location.exceptions.map(({ kind, from, to, day }) => ({
         kind,
         from,
         to,
-        ...(day === null ? {} : { day: copyOf(day) }),
+        ...(day === null ? {} : { day: editableDay(day) }),
       })),
     },
   };
