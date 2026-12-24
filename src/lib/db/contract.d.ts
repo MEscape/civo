@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'87d6dd35397f8c822619d1b301053c5a934d465d603684255a8799ab22278fc5'>;
+  StorageHashBase<'c82016627f586e844051efd96803a9f577128e3efd0506ba7076f6d1c17cf3d9'>;
 export type ExecutionHash =
   ExecutionHashBase<'b6bccba6931272b5b6b7986392c205c9f61c6babd648490edd1d9754c365c0d8'>;
 export type ProfileHash =
@@ -734,7 +734,6 @@ export namespace Models {
     resourceType: FieldOutputTypes['public']['BookingAssignment']['resourceType'];
     sessionKey: FieldOutputTypes['public']['BookingAssignment']['sessionKey'];
     unitIndex: FieldOutputTypes['public']['BookingAssignment']['unitIndex'];
-    usesPlace: FieldOutputTypes['public']['BookingAssignment']['usesPlace'];
     websiteId: FieldOutputTypes['public']['BookingAssignment']['websiteId'];
     booking: public_Booking;
     resource: public_BookableResource | null;
@@ -2103,16 +2102,6 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly usesPlace: {
-                  readonly dataType: 'pg/bool';
-                  readonly codecId: 'pg/bool@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
-                  };
                   readonly many: false;
                 };
                 readonly websiteId: {
@@ -4830,10 +4819,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
-              readonly usesPlace: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
-              };
               readonly websiteId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -4878,7 +4863,6 @@ type ContractBase = Omit<
                 readonly resourceType: { readonly column: 'resourceType' };
                 readonly sessionKey: { readonly column: 'sessionKey' };
                 readonly unitIndex: { readonly column: 'unitIndex' };
-                readonly usesPlace: { readonly column: 'usesPlace' };
                 readonly websiteId: { readonly column: 'websiteId' };
               };
             };

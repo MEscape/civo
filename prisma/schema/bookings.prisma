@@ -87,9 +87,6 @@ model BookingAssignment {
   occupiedEnd      DateTime
   sessionKey       String
   isActive         Boolean
-  /// The resource takes several bookings at once and this unit is one of its places. Such units
-  /// are counted under the resource lock, like single-place and employee units.
-  usesPlace        Boolean      @default(false)
 
   booking          Booking           @relation(fields: [bookingId, websiteId], references: [id, websiteId], onDelete: Cascade)
   // NO ACTION refuses a resource still referenced by an assignment. This key is immediate,

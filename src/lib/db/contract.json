@@ -1895,13 +1895,6 @@
                   "kind": "scalar"
                 }
               },
-              "usesPlace": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/bool@1",
-                  "kind": "scalar"
-                }
-              },
               "websiteId": {
                 "nullable": false,
                 "type": {
@@ -1978,9 +1971,6 @@
                 },
                 "unitIndex": {
                   "column": "unitIndex"
-                },
-                "usesPlace": {
-                  "column": "usesPlace"
                 },
                 "websiteId": {
                   "column": "websiteId"
@@ -6091,15 +6081,6 @@
                   "dataType": "pg/int4",
                   "nullable": false
                 },
-                "usesPlace": {
-                  "codecId": "pg/bool@1",
-                  "dataType": "pg/bool",
-                  "default": {
-                    "kind": "literal",
-                    "value": false
-                  },
-                  "nullable": false
-                },
                 "websiteId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -8504,7 +8485,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "87d6dd35397f8c822619d1b301053c5a934d465d603684255a8799ab22278fc5"
+    "storageHash": "c82016627f586e844051efd96803a9f577128e3efd0506ba7076f6d1c17cf3d9"
   },
   "execution": {
     "executionHash": "b6bccba6931272b5b6b7986392c205c9f61c6babd648490edd1d9754c365c0d8",

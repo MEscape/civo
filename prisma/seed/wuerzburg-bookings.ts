@@ -253,7 +253,6 @@ async function seedBookings({ tx, websiteId, epoch }: SeedScope): Promise<void> 
       occupiedEnd: end,
       sessionKey,
       isActive: isHeld || status === 'CONFIRMED',
-      usesPlace: false,
     });
   }
 }

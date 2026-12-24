@@ -80,16 +80,12 @@ function compareNullsLast(a: string | null, b: string | null): number {
 
 /**
  * One row per unit of the booking. A row holds the span its resource is held for, repeats the
- * booking's session and says whether it still occupies the resource (only a live booking does; the row of a cancelled booking
- * stays as the record of who served it). Rows that name a resource come first, in id order, so two
- * transactions that want the same resources ask for them in the same order.
+ * booking's session and says whether it still occupies the resource (only a live booking does; the
+ * row of a cancelled booking stays as the record of who served it). Rows that name a resource come
+ * first, in id order, so two transactions that want the same resources ask for them in the same
+ * order.
  */
-/** `pooled`: the resources with several places, whose units take a place, not the whole resource. */
-export function toAssignmentRows(
-  stored: NewBooking,
-  websiteId: string,
-  pooled: ReadonlySet<string>,
-) {
+export function toAssignmentRows(stored: NewBooking, websiteId: string) {
   const { booking, placement } = stored;
   const nextUnit = new Map<number, number>();
   const rows = booking.assignments.map((unit) => {
@@ -106,7 +102,6 @@ export function toAssignmentRows(
       occupiedEnd: toRecordInstant(unit.occupied.end),
       sessionKey: placement.sessionKey,
       isActive: isLiveStatus(booking.status),
-      usesPlace: unit.resourceId !== null && pooled.has(unit.resourceId),
     };
   });
   return rows.sort((a, b) => compareNullsLast(a.resourceId, b.resourceId));
