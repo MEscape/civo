@@ -15,14 +15,15 @@ import {
   resourceImpactUnacknowledged,
   resourceStale,
 } from '../../domain/errors/booking-errors';
-import { toBookingId } from '../../domain/models/ids';
 import { resourcePlan } from '../../domain/models/resource-availability';
 
+import { NO_IMPACT, needsAcknowledgement } from './booking-impact';
 import { impactAcrossPlaces } from './calendar-impact';
 import { checkInsideLocation } from './parse-employee-calendar';
+import { recordWithdrawn } from './record-withdrawn';
 import { absencesOf, weekOf } from './team-views';
 
-import type { CalendarReads } from './calendar-impact';
+import type { CalendarImpact, CalendarReads } from './calendar-impact';
 import type { ParsedCalendar } from './parse-employee-calendar';
 import type { ManagerChangePart } from '../../domain/models/employee-calendar';
 import type { CoverageSpell } from '../../domain/models/employee-coverage';
@@ -34,7 +35,6 @@ import type {
 import type { StoredEmployee } from '../../domain/ports/team.repository';
 import type { Instant } from '../../domain/time/instant';
 import type { TeamDependencies } from '../booking-dependencies';
-import type { ResourceImpactView } from '../contracts/resource-views';
 
 export type CalendarChangeError =
   ValidationAppError | NotFoundAppError | ConflictAppError | InfrastructureAppError;
@@ -81,7 +81,7 @@ export function previewCalendar(
     readonly next: CalendarNext;
     readonly now: Instant;
   },
-): AppResultAsync<ResourceImpactView, ValidationAppError | InfrastructureAppError> {
+): AppResultAsync<CalendarImpact, ValidationAppError | InfrastructureAppError> {
   const { scope, employee, location, next, now } = request;
   return checkInsideLocation(next.weekly, location.openingHours.weekly).asyncAndThen(() =>
     impactAcrossPlaces(deps, {
@@ -130,10 +130,10 @@ export function changeCalendar(
     parts.includes('hours') || parts.includes('absences') || parts.includes('coverage');
   const impact = isTimeChanged
     ? previewCalendar(deps, { scope, employee, location, next, now })
-    : okAsync<ResourceImpactView>({ affected: [], isTruncated: false });
+    : okAsync<CalendarImpact>(NO_IMPACT);
 
   return impact.andThen((found) => {
-    if ((found.affected.length > 0 || found.isTruncated) && !request.acknowledgeImpact) {
+    if (needsAcknowledgement(found) && !request.acknowledgeImpact) {
       return errAsync(resourceImpactUnacknowledged());
     }
     const stored: StoredEmployee = {
@@ -150,23 +150,14 @@ export function changeCalendar(
         now,
         notice,
         withdraw: {
-          bookingIds: found.affected.map(({ bookingId }) => toBookingId(bookingId)),
+          bookingIds: found.affected.map(({ booking }) => booking.id),
           actorId,
         },
+        ...(found.reviewed === undefined ? {} : { reviewed: found.reviewed }),
       })
-      .map(({ saved, withdrawnBookingIds }) => {
-        for (const withdrawn of withdrawnBookingIds) {
-          deps.audit.record({
-            type: 'booking.unassigned',
-            tenantId: scope.tenantId,
-            websiteId: scope.websiteId,
-            actorId,
-            bookingId: withdrawn.bookingId,
-            serviceId: withdrawn.serviceId,
-            resourceId: employee.id,
-          });
-        }
-        return { saved, parts, leftOpen: withdrawnBookingIds.length };
+      .map(({ saved, withdrawn }) => {
+        recordWithdrawn(deps.audit, { scope, actorId, resourceId: saved.id }, withdrawn);
+        return { saved, parts, leftOpen: withdrawn.length };
       });
   });
 }

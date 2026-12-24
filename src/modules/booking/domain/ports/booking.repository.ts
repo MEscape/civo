@@ -56,10 +56,9 @@ export interface BookingListQuery {
   readonly offset?: number;
 }
 
-export type BookingCountQuery = Omit<
-  BookingListQuery,
-  'statuses' | 'assignment' | 'limit' | 'offset'
->;
+export type BookingCountQuery = Omit<BookingListQuery, 'limit' | 'offset'>;
+
+export type BookingStateCountQuery = Omit<BookingCountQuery, 'statuses' | 'assignment'>;
 
 export interface BookingStateCounts {
   readonly byStatus: Readonly<Partial<Record<BookingStatus, number>>>;
@@ -69,6 +68,8 @@ export interface BookingStateCounts {
 export interface OpenBookingQuery {
   readonly now: Instant;
   readonly locationId?: BookingLocationId;
+  /** Only bookings that start in it. */
+  readonly startsIn?: TimeInterval;
   readonly limit: number;
 }
 
@@ -120,12 +121,12 @@ export interface BookingRepository {
 
   count(
     scope: BookingScope,
-    query: BookingListQuery,
+    query: BookingCountQuery,
   ): AppResultAsync<number, InfrastructureAppError>;
 
   countByState(
     scope: BookingScope,
-    query: BookingCountQuery,
+    query: BookingStateCountQuery,
   ): AppResultAsync<BookingStateCounts, InfrastructureAppError>;
 
   countLiveByEmail(

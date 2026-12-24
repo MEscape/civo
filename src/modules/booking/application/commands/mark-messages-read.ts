@@ -22,19 +22,16 @@ export class MarkMessagesRead {
 
   execute(input: MarkMessagesReadInput): AppResultAsync<MarkedReadView, MarkMessagesReadError> {
     const now = currentInstant(this.deps.clock);
-    const parsedMessageId =
-      input.messageId === null ? ok(null) : parseActorMessageId(input.messageId);
 
     return this.deps.access
       .authorizeWebsite('booking.read.own', input.websiteId)
-      .andThen((access) =>
-        parsedMessageId.asyncAndThen((messageId) =>
-          withinActorLimit(this.deps, BOOKING_RATE_LIMITS.employeeActor, access.actor).andThen(() =>
-            this.deps.messages
-              .markRead(access.scope, access.actor.id, { messageId, now })
-              .map((marked) => ({ websiteId: access.scope.websiteId, marked })),
-          ),
-        ),
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.employeeActor))
+      .andThen(({ actor, scope }) =>
+        (input.messageId === null ? ok(null) : parseActorMessageId(input.messageId))
+          .asyncAndThen((messageId) =>
+            this.deps.messages.markRead(scope, actor.id, { messageId, now }),
+          )
+          .map((marked) => ({ websiteId: scope.websiteId, marked })),
       );
   }
 }

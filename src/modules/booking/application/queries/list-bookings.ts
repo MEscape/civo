@@ -1,11 +1,11 @@
-import type { InfrastructureAppError, ValidationAppError } from '@lib/errors';
+import type { InfrastructureAppError, NotFoundAppError, ValidationAppError } from '@lib/errors';
 import { loadClampedPage, offsetOf, resolvePageRequest, toPage } from '@lib/pagination';
 import type { PageRequest } from '@lib/pagination';
 import { ResultAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { BOOKING_PAGE_LIMITS, MAX_LIST_RANGE_DAYS } from '../booking-limits';
-import { countsOf, daysView, resolveBookingFilter, viewsOf } from '../services/booking-filter';
+import { countsOf, daysView, loadViews, resolveBookingFilter } from '../services/booking-filter';
 import { currentInstant } from '../services/clock-instant';
 import { mayContactCustomers } from '../services/contact-access';
 
@@ -16,7 +16,8 @@ import type { ListBookingsInput } from '../contracts/booking-inputs';
 import type { BookingPageView } from '../contracts/booking-views';
 import type { BookingFilter } from '../services/booking-filter';
 
-export type ListBookingsError = BookingAccessError | ValidationAppError | InfrastructureAppError;
+export type ListBookingsError =
+  BookingAccessError | ValidationAppError | NotFoundAppError | InfrastructureAppError;
 
 function pageQuery(filter: BookingFilter, request: PageRequest): BookingListQuery {
   return {
@@ -53,18 +54,19 @@ export class ListBookings {
                 ] as const).map(([total, items]) => toPage(items, total, request)),
               ),
               countsOf(this.deps, scope, filter.query),
-            ] as const).map(([page, counts]): BookingPageView => ({
-              items: viewsOf(page.items, filter.locations, {
-                websiteId: scope.websiteId,
-                withCustomer,
-              }),
-              page: page.page,
-              pageSize: page.pageSize,
-              total: page.total,
-              pageCount: page.pageCount,
-              days: daysView(filter.days),
-              counts,
-            })),
+            ] as const).andThen(([page, counts]) =>
+              loadViews(this.deps, scope, { stored: page.items, withCustomer }).map(
+                (items): BookingPageView => ({
+                  items,
+                  page: page.page,
+                  pageSize: page.pageSize,
+                  total: page.total,
+                  pageCount: page.pageCount,
+                  days: daysView(filter.days),
+                  counts,
+                }),
+              ),
+            ),
           ),
         ),
       );

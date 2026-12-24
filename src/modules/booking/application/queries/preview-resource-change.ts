@@ -4,14 +4,15 @@ import type { AppResultAsync } from '@lib/result';
 
 import { resourceNotFound } from '../../domain/errors/booking-errors';
 import { parseBookableResourceId } from '../../domain/models/ids';
+import { toImpactView } from '../services/booking-impact';
 import { currentInstant } from '../services/clock-instant';
 import { parseResourceInput } from '../services/parse-resource-input';
 import { impactOfChange } from '../services/resource-impact';
 
 import type { BookingAccessError } from '../../domain/ports/booking-access.port';
 import type { ResourceAdminDependencies } from '../booking-dependencies';
+import type { BookingImpactView } from '../contracts/location-views';
 import type { PreviewResourceChangeInput } from '../contracts/resource-inputs';
-import type { ResourceImpactView } from '../contracts/resource-views';
 
 export type PreviewResourceChangeError =
   BookingAccessError | ValidationAppError | NotFoundAppError | InfrastructureAppError;
@@ -21,7 +22,7 @@ export class PreviewResourceChange {
 
   execute(
     input: PreviewResourceChangeInput,
-  ): AppResultAsync<ResourceImpactView, PreviewResourceChangeError> {
+  ): AppResultAsync<BookingImpactView, PreviewResourceChangeError> {
     const { access, resources, clock } = this.deps;
     const now = currentInstant(clock);
 
@@ -40,6 +41,7 @@ export class PreviewResourceChange {
                 : impactOfChange(this.deps, { scope, resource, next, now }),
             ),
         ),
-      );
+      )
+      .map(toImpactView);
   }
 }

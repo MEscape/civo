@@ -24,12 +24,18 @@ const formatters = new Map<string, Intl.DateTimeFormat>();
  * Formatters are expensive to build and a scheduling query asks for the offset thousands of times,
  * so one per zone is kept. The cache holds no state that affects results.
  */
-function formatterFor(zone: string): Intl.DateTimeFormat {
+function formatterFor(zone: TimeZone): Intl.DateTimeFormat {
   const cached = formatters.get(zone);
   if (cached !== undefined) {
     return cached;
   }
-  const created = new Intl.DateTimeFormat('en-US', {
+  const created = createFormatter(zone);
+  formatters.set(zone, created);
+  return created;
+}
+
+function createFormatter(zone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat('en-US', {
     timeZone: zone,
     hourCycle: 'h23',
     year: 'numeric',
@@ -39,18 +45,23 @@ function formatterFor(zone: string): Intl.DateTimeFormat {
     minute: 'numeric',
     second: 'numeric',
   });
-  formatters.set(zone, created);
-  return created;
 }
 
 /** Validates an IANA zone name and returns its canonical spelling, or `null`. */
 export function parseTimeZone(raw: string): TimeZone | null {
+  if (formatters.has(raw)) {
+    // Only canonical names are kept, so spellings somebody sends cannot grow the cache.
+    return raw as TimeZone;
+  }
   if (!ZONE_NAME_PATTERN.test(raw)) {
     return null;
   }
   try {
     // Brand constructor: the cast is only permitted here.
-    return formatterFor(raw).resolvedOptions().timeZone as TimeZone;
+    const formatter = createFormatter(raw);
+    const zone = formatter.resolvedOptions().timeZone as TimeZone;
+    formatters.set(zone, formatter);
+    return zone;
   } catch {
     // `Intl` throws a RangeError for a zone it does not know; that is the "invalid" answer.
     return null;

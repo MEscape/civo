@@ -1,14 +1,14 @@
 import type { InfrastructureAppError, ValidationAppError } from '@lib/errors';
 import { err, ok } from '@lib/result';
-import type { AppResult, AppResultAsync } from '@lib/result';
-import { unique } from '@lib/utils';
+import type { AppResultAsync } from '@lib/result';
+import { isDefined, unique } from '@lib/utils';
 
 import {
   BOOKING_VALIDATION_CODES as CODES,
   createBookingErrorBag,
 } from '../../domain/errors/booking-errors';
+import { servesLocation } from '../../domain/models/bookable-resource';
 import { parseBookableResourceId } from '../../domain/models/ids';
-import { MAX_RESOURCES_PER_WEBSITE } from '../booking-limits';
 
 import type { ParsedLocalPart } from './parse-service-input';
 import type { BookableResource } from '../../domain/models/bookable-resource';
@@ -18,15 +18,20 @@ import type { BookingScope } from '../../domain/ports/booking.repository';
 import type { ServiceAdminDependencies } from '../booking-dependencies';
 import type { ResourceOptionView, ServiceResourceView } from '../contracts/service-views';
 
-export function loadResourcesServing(
+/** Those of `ids` that serve the location, read by their ids: a location with many resources loses none of them. */
+export function findServing(
   deps: Pick<ServiceAdminDependencies, 'resources'>,
   scope: BookingScope,
-  locationId: BookingLocationId,
+  wanted: {
+    readonly locationId: BookingLocationId;
+    readonly ids: readonly BookableResourceId[];
+  },
 ): AppResultAsync<readonly BookableResource[], InfrastructureAppError> {
-  return deps.resources.list(scope, {
-    servingLocationId: locationId,
-    limit: MAX_RESOURCES_PER_WEBSITE,
-  });
+  return deps.resources
+    .findByIds(scope, wanted.ids)
+    .map((found) =>
+      [...found.values()].filter((resource) => servesLocation(resource, wanted.locationId)),
+    );
 }
 
 export function qualificationsOf(resources: readonly BookableResource[]): string[] {
@@ -67,21 +72,32 @@ export function toServiceResources(
   });
 }
 
-export function linksFor(
-  wanted: ParsedLocalPart['resources'],
-  serving: readonly BookableResource[],
-): AppResult<ServiceResourceLink[], ValidationAppError> {
-  const byId = new Map(serving.map((resource) => [resource.id, resource]));
-  const bag = createBookingErrorBag();
-  const links: ServiceResourceLink[] = [];
-  wanted.forEach(({ resourceId, isRequired }, index) => {
-    const parsed = parseBookableResourceId(resourceId);
-    const resource = parsed.isOk() ? byId.get(parsed.value) : undefined;
-    const isChoosable = resource !== undefined && resource.type !== 'employee';
-    bag.expect(isChoosable, `resources.${index}.resourceId`, CODES.resourceInvalid);
-    if (isChoosable) {
-      links.push({ resourceId: resource.id, resourceType: resource.type, isRequired });
-    }
+/** The links to the resources a form names; one that is unknown, elsewhere or an employee is refused at its row. */
+export function resolveLinks(
+  deps: Pick<ServiceAdminDependencies, 'resources'>,
+  scope: BookingScope,
+  asked: {
+    readonly locationId: BookingLocationId;
+    readonly resources: ParsedLocalPart['resources'];
+  },
+): AppResultAsync<ServiceResourceLink[], ValidationAppError | InfrastructureAppError> {
+  const wanted = asked.resources.map(({ resourceId, isRequired }) => ({
+    id: parseBookableResourceId(resourceId).unwrapOr(null),
+    isRequired,
+  }));
+  const ids = wanted.map(({ id }) => id).filter(isDefined);
+  return findServing(deps, scope, { locationId: asked.locationId, ids }).andThen((serving) => {
+    const byId = new Map(serving.map((resource) => [resource.id, resource]));
+    const bag = createBookingErrorBag();
+    const links: ServiceResourceLink[] = [];
+    wanted.forEach(({ id, isRequired }, index) => {
+      const resource = id === null ? undefined : byId.get(id);
+      const isChoosable = resource !== undefined && resource.type !== 'employee';
+      bag.expect(isChoosable, `resources.${index}.resourceId`, CODES.resourceInvalid);
+      if (isChoosable) {
+        links.push({ resourceId: resource.id, resourceType: resource.type, isRequired });
+      }
+    });
+    return bag.hasErrors ? err(bag.toError()) : ok(links);
   });
-  return bag.hasErrors ? err(bag.toError()) : ok(links);
 }

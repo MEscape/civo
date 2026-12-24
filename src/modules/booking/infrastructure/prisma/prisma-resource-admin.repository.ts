@@ -14,6 +14,7 @@ import {
 } from '../../domain/errors/booking-errors';
 import { toBookableResourceId, toBookableServiceId } from '../../domain/models/ids';
 import { asInstant, laterOf } from '../../domain/time/instant';
+import { containsPattern } from '../transactions/name-search';
 
 import { toRecordInstant, versionWindow } from './instant-record-mapper';
 import {
@@ -44,8 +45,6 @@ const failures = createPersistenceFailures({
   subject: 'Bookable resource',
 });
 
-const LIKE_SPECIALS = /[\\%_]/g;
-
 function physicalAt(scope: BookingScope, locationId: BookingLocationId) {
   return resourcesOf(scope)
     .where({ locationId })
@@ -57,9 +56,8 @@ function matching(scope: BookingScope, { locationId, search, type }: ResourceAdm
   if (type !== undefined) {
     records = records.where({ type });
   }
-  const text = search?.trim();
-  if (text !== undefined && text !== '') {
-    const pattern = `%${text.replace(LIKE_SPECIALS, '\\$&')}%`;
+  const pattern = containsPattern(search);
+  if (pattern !== null) {
     records = records.where((resource) => resource.name.ilike(pattern));
   }
   return records;

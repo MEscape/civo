@@ -1,5 +1,5 @@
 import type { ConflictAppError, InfrastructureAppError } from '@lib/errors';
-import { errAsync, okAsync } from '@lib/result';
+import { err, errAsync, ok, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 import { MS_PER_MINUTE } from '@lib/utils';
 
@@ -63,6 +63,29 @@ export function loadServingResources(
     );
 }
 
+/** The bookings that hold one of `resourceIds` in `span`; more than the bound is refused as too large. */
+export function readBlocking(
+  deps: Pick<Reads, 'bookings'>,
+  scope: BookingScope,
+  asked: {
+    readonly span: TimeInterval;
+    readonly now: Instant;
+    readonly resourceIds: readonly BookableResourceId[];
+  },
+): AppResultAsync<readonly Booking[], BlockingReadError> {
+  return deps.bookings
+    .listBlocking(scope, { ...asked, limit: MAX_BLOCKING_BOOKINGS_PER_QUERY })
+    .andThen(({ bookings, isComplete }) =>
+      isComplete
+        ? ok(
+            bookings
+              .map(({ booking }) => booking)
+              .filter((booking) => isBlocking(booking, asked.now)),
+          )
+        : err(scheduleTooLarge()),
+    );
+}
+
 /**
  * The bookings that hold one of `resourceIds` around `window`, other than the ones named: what
  * those resources' calendars are made of. Bookings of other resources are not read, so a busy
@@ -81,19 +104,7 @@ export function loadBlocking(
   },
 ): AppResultAsync<readonly Booking[], BlockingReadError> {
   const { scope, location, window, now, resourceIds, except } = around;
-  return deps.bookings
-    .listBlocking(scope, {
-      span: spanAround(window, location),
-      now,
-      resourceIds,
-      limit: MAX_BLOCKING_BOOKINGS_PER_QUERY,
-    })
-    .andThen(({ bookings, isComplete }) =>
-      isComplete ? okAsync(bookings) : errAsync(scheduleTooLarge()),
-    )
-    .map((stored) =>
-      stored
-        .map(({ booking }) => booking)
-        .filter((booking) => !except.includes(booking.id) && isBlocking(booking, now)),
-    );
+  return readBlocking(deps, scope, { span: spanAround(window, location), now, resourceIds }).map(
+    (bookings) => bookings.filter((booking) => !except.includes(booking.id)),
+  );
 }

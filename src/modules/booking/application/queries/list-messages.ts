@@ -10,7 +10,7 @@ import { addLocalDays, formatLocalDate } from '../../domain/time/local-date';
 import { localDateOf } from '../../domain/time/time-zone';
 import { MESSAGE_PAGE_LIMITS } from '../booking-limits';
 import { currentInstant } from '../services/clock-instant';
-import { homeZoneOf, loadLocations } from '../services/employee-labels';
+import { loadPlaces } from '../services/employee-labels';
 
 import type { ActorMessage } from '../../domain/models/actor-message';
 import type { BookableServiceId } from '../../domain/models/ids';
@@ -39,13 +39,17 @@ export class ListMessages {
         ResultAsync.combine([
           messages.list(scope, actor.id, { limit: request.pageSize, offset: offsetOf(request) }),
           resources.findEmployeeOf(scope, actor.id),
-          loadLocations(this.deps, scope),
-        ] as const).andThen(([found, own, locations]) => {
+        ] as const).andThen(([found, own]) => {
           const serviceIds = unique(
             found.items.flatMap((message) => ('serviceId' in message ? [message.serviceId] : [])),
           );
-          return serviceAdmin.findByIds(scope, serviceIds).map((services): MessagePageView => {
-            const zone = homeZoneOf(own, locations);
+          return ResultAsync.combine([
+            serviceAdmin.findByIds(scope, serviceIds),
+            loadPlaces(this.deps, scope, {
+              own,
+              others: found.items.map(({ locationId }) => locationId),
+            }),
+          ] as const).map(([services, { locations, zone }]): MessagePageView => {
             const today = zone === null ? null : localDateOf(now, zone);
             const items = found.items.flatMap((message) =>
               toMessageView(message, { locations, services, zone }),

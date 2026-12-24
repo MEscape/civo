@@ -1,6 +1,6 @@
 import type { ActorId } from '@modules/auth';
 
-import type { InfrastructureAppError, ValidationAppError } from '@lib/errors';
+import type { InfrastructureAppError, NotFoundAppError, ValidationAppError } from '@lib/errors';
 import { ResultAsync, errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
@@ -15,9 +15,10 @@ import { formatLocalDate, parseLocalDate } from '../../domain/time/local-date';
 import { localDateOf } from '../../domain/time/time-zone';
 import { MAX_DAY_PLAN_BOOKINGS } from '../booking-limits';
 import { toEmployeeBookingView } from '../booking-view-mappers';
+import { locationsOfBookings } from '../services/booking-zones';
 import { currentInstant } from '../services/clock-instant';
 import { daySpan, nextOf, phaseOf, workdayOf } from '../services/day-plan';
-import { homeZoneOf, labelsOf, loadBookingFacts, loadLocations } from '../services/employee-labels';
+import { labelsOf, loadBookingFacts, loadPlaces } from '../services/employee-labels';
 import { workingWindowsOf } from '../services/scheduling-context';
 
 import type { BookableResource } from '../../domain/models/bookable-resource';
@@ -29,10 +30,10 @@ import type { TimeZone } from '../../domain/time/time-zone';
 import type { EmployeeAreaDependencies } from '../booking-dependencies';
 import type { GetDayPlanInput } from '../contracts/employee-inputs';
 import type { DayPlanItemView, DayPlanView } from '../contracts/employee-views';
-import type { LocationsById } from '../services/employee-labels';
+import type { EmployeePlaces, LocationsById } from '../services/employee-labels';
 
 export type GetEmployeeDayPlanError =
-  BookingAccessError | ValidationAppError | InfrastructureAppError;
+  BookingAccessError | ValidationAppError | NotFoundAppError | InfrastructureAppError;
 
 export class GetEmployeeDayPlan {
   constructor(private readonly deps: EmployeeAreaDependencies) {}
@@ -44,50 +45,48 @@ export class GetEmployeeDayPlan {
     return access
       .authorizeWebsite('booking.read.own', input.websiteId)
       .andThen(({ actor, scope }) =>
-        ResultAsync.combine([
-          resources.findEmployeeOf(scope, actor.id),
-          loadLocations(this.deps, scope),
-        ] as const).andThen(([own, locations]) => {
-          const resolved = resolveDayContext({ own, locations, rawDate: input.date, now });
-          if (resolved.kind === 'invalid') {
-            return errAsync(fieldValidationFailed('date', CODES.dateRangeInvalid));
-          }
-          if (resolved.kind === 'empty') {
-            return okAsync({
-              date: resolved.date === null ? '' : formatLocalDate(resolved.date),
-              today: resolved.today === null ? '' : formatLocalDate(resolved.today),
-              timeZone: resolved.zone ?? '',
-              items: [],
-              next: null,
-              workday: null,
-              hasCalendar: false,
-            });
-          }
-          const { date, today, activeZone, windows } = resolved;
-          return this.day({
-            scope,
-            actorId: actor.id,
-            own: resolved.own,
-            date,
-            zone: activeZone,
-            now,
-            locations,
-          }).map((items): DayPlanView => ({
-            date: formatLocalDate(date),
-            today: formatLocalDate(today),
-            timeZone: activeZone,
-            items: items.map(({ view }) => view),
-            next:
-              formatLocalDate(date) === formatLocalDate(today)
-                ? nextOf(
-                    items.map(({ stored }) => stored.booking),
-                    now,
-                  )
-                : null,
-            workday: workdayOf(windows, activeZone),
-            hasCalendar: true,
-          }));
-        }),
+        resources.findEmployeeOf(scope, actor.id).andThen((own) =>
+          loadPlaces(this.deps, scope, { own }).andThen((places) => {
+            const resolved = resolveDayContext({ own, places, rawDate: input.date, now });
+            if (resolved.kind === 'invalid') {
+              return errAsync(fieldValidationFailed('date', CODES.dateRangeInvalid));
+            }
+            if (resolved.kind === 'empty') {
+              return okAsync({
+                date: resolved.date === null ? '' : formatLocalDate(resolved.date),
+                today: resolved.today === null ? '' : formatLocalDate(resolved.today),
+                timeZone: resolved.zone ?? '',
+                items: [],
+                next: null,
+                workday: null,
+                hasCalendar: false,
+              });
+            }
+            const { date, today, activeZone, windows } = resolved;
+            return this.day({
+              scope,
+              actorId: actor.id,
+              own: resolved.own,
+              date,
+              zone: activeZone,
+              now,
+            }).map((items): DayPlanView => ({
+              date: formatLocalDate(date),
+              today: formatLocalDate(today),
+              timeZone: activeZone,
+              items: items.map(({ view }) => view),
+              next:
+                formatLocalDate(date) === formatLocalDate(today)
+                  ? nextOf(
+                      items.map(({ stored }) => stored.booking),
+                      now,
+                    )
+                  : null,
+              workday: workdayOf(windows, activeZone),
+              hasCalendar: true,
+            }));
+          }),
+        ),
       );
   }
 
@@ -98,12 +97,11 @@ export class GetEmployeeDayPlan {
     readonly date: LocalDate;
     readonly zone: TimeZone;
     readonly now: Instant;
-    readonly locations: LocationsById;
   }): AppResultAsync<
     ReadonlyArray<{ readonly stored: StoredBooking; readonly view: DayPlanItemView }>,
-    InfrastructureAppError
+    NotFoundAppError | InfrastructureAppError
   > {
-    const { scope, actorId, own: ownResource, date, zone, now, locations } = request;
+    const { scope, actorId, own: ownResource, date, zone, now } = request;
     return this.deps.bookings
       .list(scope, {
         span: daySpan(date, zone),
@@ -112,11 +110,14 @@ export class GetEmployeeDayPlan {
         limit: MAX_DAY_PLAN_BOOKINGS,
       })
       .andThen((own) =>
-        loadBookingFacts(
-          this.deps,
-          scope,
-          own.map(({ booking }) => booking),
-        ).map((facts) =>
+        ResultAsync.combine([
+          loadBookingFacts(
+            this.deps,
+            scope,
+            own.map(({ booking }) => booking),
+          ),
+          locationsOfBookings(this.deps, scope, own),
+        ] as const).map(([facts, locations]) =>
           own.flatMap((stored) => {
             const { booking } = stored;
             const location = locations.get(booking.locationId);
@@ -168,16 +169,15 @@ function resolveActiveWorkday(params: {
 
 function resolveDayContext({
   own,
-  locations,
+  places: { locations, zone },
   rawDate,
   now,
 }: {
   readonly own: BookableResource | null;
-  readonly locations: LocationsById;
+  readonly places: EmployeePlaces;
   readonly rawDate: string | undefined;
   readonly now: Instant;
 }) {
-  const zone = homeZoneOf(own, locations);
   const today = zone === null ? null : localDateOf(now, zone);
   const date = rawDate === undefined ? today : parseLocalDate(rawDate);
   if (date === null && rawDate !== undefined) {

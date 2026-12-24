@@ -6,10 +6,11 @@ import type { AppResultAsync } from '@lib/result';
 import { BOOKING_ERROR_CODES as CODES, bookingConflict } from '../../domain/errors/booking-errors';
 import { heldResourceIds, isLiveStatus } from '../../domain/models/booking';
 
+import { areEmployeesWorking } from './employee-presence';
 import { releaseExpiredHoldsOn } from './expired-holds';
 import { hasOpenPoolCapacity } from './open-pool-capacity';
 import { lockOpenPool, lockResources } from './resource-locks';
-import { checkPlaces } from './resource-places';
+import { isAnyResourceFull } from './resource-places';
 import { checkSession } from './session-capacity';
 
 import type {
@@ -37,29 +38,51 @@ export function conflictOf(thrown: unknown): ConflictAppError {
 
 export type WriteOutcome =
   | { readonly kind: 'stored'; readonly stored: StoredBooking }
-  | { readonly kind: 'refused'; readonly error: ConflictAppError };
+  | { readonly kind: 'refused'; readonly error: BookingWriteError };
+
+type Refusal = Extract<WriteOutcome, { kind: 'refused' }>;
 
 export const refused = (
   code: typeof CODES.capacityExceeded | typeof CODES.resourceTaken | typeof CODES.bookingStale,
   message: string,
-): Extract<WriteOutcome, { kind: 'refused' }> => ({
+): Refusal => ({
   kind: 'refused',
   error: bookingConflict(code, message),
 });
 
-export type Reservation =
-  | Extract<WriteOutcome, { kind: 'refused' }>
-  | { readonly kind: 'reserved'; readonly pooled: ReadonlySet<string> };
+/** Why the employees do not allow the booking: one named is not there, or too few are left for all. */
+async function refuseForEmployees(
+  write: WriteScope,
+  stored: NewBooking,
+  checkOpenPool: boolean,
+): Promise<Refusal | null> {
+  const working = await areEmployeesWorking(write, stored.booking);
+  if (working.isErr()) {
+    return { kind: 'refused', error: working.error };
+  }
+  if (!working.value) {
+    return refused(CODES.resourceTaken, 'An employee is not there at that time any more.');
+  }
+  if (!checkOpenPool) {
+    return null;
+  }
+  const capacity = await hasOpenPoolCapacity(write, stored);
+  if (capacity.isErr()) {
+    return { kind: 'refused', error: capacity.error };
+  }
+  return capacity.value
+    ? null
+    : refused(CODES.resourceTaken, 'Every eligible employee is taken for that time.');
+}
 
-const NOTHING_HELD: Reservation = { kind: 'reserved', pooled: new Set() };
-
+/** Locks what the booking holds and checks that it may; the refusal, or `null` when it may be stored. */
 export async function reserve(
   write: WriteScope,
   stored: NewBooking,
   options: { readonly checkOpenPool: boolean } = { checkOpenPool: true },
-): Promise<Reservation> {
+): Promise<Refusal | null> {
   if (!isLiveStatus(stored.booking.status)) {
-    return NOTHING_HELD;
+    return null;
   }
   const touchesEmployees = stored.booking.assignments.some(
     (unit) => unit.resourceType === 'employee',
@@ -79,14 +102,10 @@ export async function reserve(
   }
   await releaseExpiredHoldsOn(write, resourceIds, stored.booking.occupied);
 
-  const places = await checkPlaces(write, stored);
-  if (places.isFull) {
+  if (await isAnyResourceFull(write, stored)) {
     return refused(CODES.resourceTaken, 'Every place of a resource is taken for that time.');
   }
-  if (options.checkOpenPool && touchesEmployees && !(await hasOpenPoolCapacity(write, stored))) {
-    return refused(CODES.resourceTaken, 'Every eligible employee is taken for that time.');
-  }
-  return { kind: 'reserved', pooled: places.pooled };
+  return touchesEmployees ? refuseForEmployees(write, stored, options.checkOpenPool) : null;
 }
 
 export function settle(outcome: WriteOutcome): AppResultAsync<StoredBooking, BookingWriteError> {

@@ -15,11 +15,11 @@ import type { WriteScope } from '../prisma/tenant-ownership';
 export async function storeUnits(
   write: WriteScope,
   stored: NewBooking,
-  units: Pick<BookingChange, 'notices' | 'actorId'> & { readonly pooled: ReadonlySet<string> },
+  units: Pick<BookingChange, 'notices' | 'actorId'>,
 ): Promise<void> {
   // @owner-scope child Every unit row carries the websiteId of the booking stored just before.
   await write.tx.orm.public.BookingAssignment.createAll(
-    toAssignmentRows(stored, write.scope.websiteId, units.pooled),
+    toAssignmentRows(stored, write.scope.websiteId),
   );
   await writeNotices(write, stored.booking, units);
 }
@@ -31,11 +31,11 @@ export async function writeBookingChange(
   const { stored, expected, now } = change;
   const { tx, scope } = write;
   const stamp = laterOf(now, asInstant(expected.updatedAt + 1));
-  const reservation = await reserve(write, stored, {
+  const refusal = await reserve(write, stored, {
     checkOpenPool: change.reservesNewTime === true,
   });
-  if (reservation.kind === 'refused') {
-    return reservation;
+  if (refusal !== null) {
+    return refusal;
   }
 
   const swapped = await bookingsOf(scope, tx)
@@ -51,8 +51,9 @@ export async function writeBookingChange(
   }
 
   await assignmentsOf(scope, tx).where({ bookingId: stored.booking.id }).deleteAndCount();
-  await storeUnits(write, stored, { ...change, pooled: reservation.pooled });
+  await storeUnits(write, stored, change);
 
+  // The reference never changes, whatever the change says: the stored one is what the caller gets.
   const identity = await bookingsOf(scope, tx)
     .where({ id: stored.booking.id })
     .select('reference')

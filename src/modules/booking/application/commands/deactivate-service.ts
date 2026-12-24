@@ -6,10 +6,11 @@ import type {
   NotFoundAppError,
   ValidationAppError,
 } from '@lib/errors';
-import { errAsync, okAsync } from '@lib/result';
+import { combine, err, errAsync, ok, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
+import { unique } from '@lib/utils';
 
-import { serviceStale } from '../../domain/errors/booking-errors';
+import { bookingDataInvalid, serviceStale } from '../../domain/errors/booking-errors';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
 import { announce } from '../services/announce';
 import { currentInstant } from '../services/clock-instant';
@@ -19,11 +20,11 @@ import { loadServiceAtLocation } from '../services/load-service-at-location';
 import { loadSavedServiceView } from '../services/load-service-view';
 import { parseClosing } from '../services/parse-closing';
 import { withoutSettingVersion } from '../services/service-definition';
-import { findServiceImpact } from '../services/service-impact';
-import { loadLocationsById } from '../services/service-names';
+import { findServiceBookings } from '../services/service-impact';
 
 import type { BookingAccessError } from '../../domain/ports/booking-access.port';
 import type { BookingChange, BookingScope } from '../../domain/ports/booking.repository';
+import type { StoredLocation } from '../../domain/ports/location-admin.repository';
 import type { Instant } from '../../domain/time/instant';
 import type { ServiceAdminDependencies } from '../booking-dependencies';
 import type { DeactivateServiceInput } from '../contracts/service-inputs';
@@ -40,6 +41,11 @@ export type DeactivateServiceError =
   | ConflictAppError
   | InfrastructureAppError;
 
+interface Cancellation {
+  readonly change: BookingChange;
+  readonly place: StoredLocation;
+}
+
 export class DeactivateService {
   constructor(private readonly deps: ServiceAdminDependencies) {}
 
@@ -48,11 +54,7 @@ export class DeactivateService {
 
     return this.deps.access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen((authorized) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
-          () => authorized,
-        ),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor))
       .andThen(({ actor, scope }) =>
         parseClosing(input).asyncAndThen((closing) =>
           loadServiceAtLocation(this.deps, scope, input).andThen((found) =>
@@ -79,7 +81,7 @@ export class DeactivateService {
       return errAsync(serviceStale());
     }
 
-    return this.decide(request).andThen(({ changes, leftOpen }) =>
+    return this.decide(request).andThen(({ cancellations, leftOpen }) =>
       this.deps.services
         .save(scope, {
           service: isAll
@@ -92,7 +94,7 @@ export class DeactivateService {
                 stored: { ...withoutSettingVersion(setting), isActive: false },
                 expected: closing.settingVersion,
               },
-          cancellations: changes,
+          cancellations: cancellations.map(({ change }) => change),
           now,
         })
         .andThen((saved) => {
@@ -104,60 +106,75 @@ export class DeactivateService {
             serviceId: saved.id,
             locationId: location.id,
             scope: closing.scope,
-            cancelled: changes.length,
+            cancelled: cancellations.length,
             leftOpen,
           });
-          const notify =
-            changes.length === 0
-              ? okAsync(undefined)
-              : loadLocationsById(this.deps, scope).map((locations) => {
-                  for (const change of changes) {
-                    const place = locations.get(change.stored.booking.locationId);
-                    if (place !== undefined) {
-                      announce(this.deps, {
-                        kind: 'cancelled',
-                        stored: { ...change.stored, tenantId: scope.tenantId },
-                        location: place,
-                        websiteId: scope.websiteId,
-                      });
-                    }
-                  }
-                });
-          return notify.andThen(() =>
-            loadSavedServiceView(this.deps, { scope, service: saved, location, now }),
-          );
+          for (const { change, place } of cancellations) {
+            announce(this.deps, {
+              kind: 'cancelled',
+              stored: { ...change.stored, tenantId: scope.tenantId },
+              location: place,
+              websiteId: scope.websiteId,
+            });
+          }
+          return loadSavedServiceView(this.deps, { scope, service: saved, location, now });
         }),
     );
   }
 
+  /**
+   * The bookings to cancel, each with the place its visitor is told about. The places are read before
+   * anything is written: once the service is closed, nothing may fail that a visitor has to hear of.
+   */
   private decide(request: {
     readonly scope: BookingScope;
     readonly found: ServiceAtLocation;
     readonly closing: Closing;
     readonly now: Instant;
   }): AppResultAsync<
-    { readonly changes: readonly BookingChange[]; readonly leftOpen: number },
+    { readonly cancellations: readonly Cancellation[]; readonly leftOpen: number },
     DeactivateServiceError
   > {
     const { scope, found, closing, now } = request;
     if (closing.mode === 'block-new') {
-      return okAsync({ changes: [], leftOpen: 0 });
+      return okAsync({ cancellations: [], leftOpen: 0 });
     }
     const { service, location } = found;
-    return findServiceImpact(this.deps, {
+    return findServiceBookings(this.deps, {
       scope,
-      service,
+      serviceId: service.id,
       locationId: location.id,
       closing: closing.scope,
       now,
-    }).andThen(({ stored, isTruncated }) =>
-      cancellationsFor({
-        service,
-        bookings: stored,
-        isTruncated,
-        decided: closing.decided,
-        now,
-      }),
+    })
+      .andThen(({ stored, isTruncated }) =>
+        cancellationsFor({
+          service,
+          bookings: stored,
+          isTruncated,
+          decided: closing.decided,
+          now,
+        }),
+      )
+      .andThen(({ changes, leftOpen }) =>
+        this.withPlaces(scope, changes).map((cancellations) => ({ cancellations, leftOpen })),
+      );
+  }
+
+  private withPlaces(
+    scope: BookingScope,
+    changes: readonly BookingChange[],
+  ): AppResultAsync<Cancellation[], InfrastructureAppError> {
+    const placeOf = (change: BookingChange) => change.stored.booking.locationId;
+    return this.deps.locations.findByIds(scope, unique(changes.map(placeOf))).andThen((places) =>
+      combine(
+        changes.map((change) => {
+          const place = places.get(placeOf(change));
+          return place === undefined
+            ? err(bookingDataInvalid('booking location'))
+            : ok({ change, place });
+        }),
+      ),
     );
   }
 }

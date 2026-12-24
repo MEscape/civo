@@ -8,7 +8,7 @@ import { bookingNotFound } from '../../domain/errors/booking-errors';
 import { heldResourceIds } from '../../domain/models/booking';
 import { parseBookingId } from '../../domain/models/ids';
 
-import { withContext } from './booking-context';
+import { requireBooking, withContext } from './booking-context';
 
 import type { BookableResource } from '../../domain/models/bookable-resource';
 import type { BookingAccessScope } from '../../domain/ports/booking-access.port';
@@ -31,8 +31,7 @@ export function findBooking(
   rawId: string,
 ): AppResultAsync<FoundBooking, FindBookingError> {
   return parseBookingId(rawId)
-    .asyncAndThen((id) => deps.bookings.findById(scope, id))
-    .andThen((found) => (found === null ? err(bookingNotFound()) : ok(found)))
+    .asyncAndThen((id) => requireBooking(deps, scope, id))
     .andThen((stored) => withContext(deps, scope, stored))
     .map((context) => ({ ...context, actor, scope }));
 }

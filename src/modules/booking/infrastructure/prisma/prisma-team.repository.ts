@@ -20,7 +20,7 @@ import { writeEmployeeChange, writeEmployeeMove } from '../transactions/team-wri
 
 import { toRecordInstant } from './instant-record-mapper';
 import { EMPLOYEE_SELECT, toNewEmployeeColumns, toStoredEmployee } from './team-record-mapper';
-import { resourcesOf } from './tenant-ownership';
+import { calendarsOf } from './tenant-ownership';
 
 import type { BookableResourceId, BookingLocationId } from '../../domain/models/ids';
 import type { BookingScope } from '../../domain/ports/booking.repository';
@@ -41,11 +41,6 @@ const failures = createPersistenceFailures({
   code: CODES.persistenceFailed,
   subject: 'Employee calendar',
 });
-
-const calendarsOf = (scope: BookingScope, source?: Parameters<typeof resourcesOf>[1]) =>
-  resourcesOf(scope, source)
-    .where({ type: 'employee', isActive: true })
-    .where((resource) => resource.assignedActorId.isNotNull());
 
 function readOne(
   record: Parameters<typeof toStoredEmployee>[0] | null,

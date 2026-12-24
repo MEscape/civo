@@ -2,6 +2,7 @@ import type { InfrastructureAppError, NotFoundAppError, ValidationAppError } fro
 import { Result, ok } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
+import { toImpactView } from '../services/booking-impact';
 import { currentInstant } from '../services/clock-instant';
 import { previewCalendar } from '../services/employee-calendar-change';
 import { parseCoverage } from '../services/parse-coverage';
@@ -10,7 +11,7 @@ import { coverageRulesOf, loadManagedEmployee } from '../services/team-access';
 
 import type { BookingAccessError } from '../../domain/ports/booking-access.port';
 import type { TeamDependencies } from '../booking-dependencies';
-import type { ResourceImpactView } from '../contracts/resource-views';
+import type { BookingImpactView } from '../contracts/location-views';
 import type { PreviewTeamMemberChangeInput } from '../contracts/team-inputs';
 
 export type PreviewCalendarError =
@@ -21,7 +22,7 @@ export class PreviewTeamMemberChange {
 
   execute(
     input: PreviewTeamMemberChangeInput,
-  ): AppResultAsync<ResourceImpactView, PreviewCalendarError> {
+  ): AppResultAsync<BookingImpactView, PreviewCalendarError> {
     const now = currentInstant(this.deps.clock);
     return this.deps.access
       .authorizeWebsite('booking.configure', input.websiteId)
@@ -39,6 +40,7 @@ export class PreviewTeamMemberChange {
             now,
           }),
         ),
-      );
+      )
+      .map(toImpactView);
   }
 }

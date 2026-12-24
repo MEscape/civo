@@ -101,6 +101,7 @@ export async function readCategories(scope: BookingScope, limit: number) {
   const rows = await servicesOf(scope)
     .where((service) => service.category.isNotNull())
     .select('category')
+    .orderBy([(service) => service.category.asc(), (service) => service.id.asc()])
     .limit(limit + 1)
     .all();
   const names = new Set(
@@ -125,6 +126,7 @@ function resourceIdOf(link: unknown): string | null {
 export async function readResourceUse(scope: BookingScope, limit: number) {
   const rows = await serviceLocationsOf(scope)
     .select('serviceId', 'resources')
+    .orderBy([(row) => row.serviceId.asc(), (row) => row.locationId.asc()])
     .limit(limit + 1)
     .all();
   const services = new Map<BookableResourceId, Set<string>>();

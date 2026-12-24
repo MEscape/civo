@@ -1,3 +1,5 @@
+import { SCHEDULING_LIMITS } from '../../domain/scheduling/prepare-scheduling';
+
 /**
  * The bounds on what a request may carry, and the domain vocabulary the boundary checks it against,
  * defined once: presentation reads them here (it never imports the domain itself), so a number or a
@@ -7,7 +9,12 @@
 export { BOOKING_ERROR_CODES, BOOKING_VALIDATION_CODES } from '../../domain/errors/booking-errors';
 export { INFORMATION_FIELDS } from '../../domain/models/bookable-service';
 export { BOOKING_STATUSES } from '../../domain/models/booking';
-export { LOCATION_PAGE_LIMITS, RESOURCE_PAGE_LIMITS, SERVICE_PAGE_LIMITS } from '../booking-limits';
+export {
+  LOCATION_PAGE_LIMITS,
+  MAX_IMPACT_BOOKINGS,
+  RESOURCE_PAGE_LIMITS,
+  SERVICE_PAGE_LIMITS,
+} from '../booking-limits';
 export { BOOKING_ID_MAX_LENGTH } from '../../domain/models/ids';
 export type { InformationField } from '../../domain/models/bookable-service';
 export type { BookingCustomer } from '../../domain/models/booking';
@@ -22,8 +29,8 @@ export const BOOKING_INPUT_LIMITS = {
   notesMax: 2000,
   /** What a reference may be typed as (spaces and lower case are tolerated and removed). */
   referenceMax: 32,
-  /** Most requirements a service has (`SCHEDULING_LIMITS.maxRequirements`) minus one: the highest index. */
-  requirementIndexMax: 5,
+  /** The highest index a requirement of a service has. */
+  requirementIndexMax: SCHEDULING_LIMITS.maxRequirements - 1,
   /** Longest text of an ISO-8601 instant with its offset and milliseconds. */
   instantMax: 40,
 } as const;
@@ -63,16 +70,7 @@ export const LOCATION_LIMITS = {
   versionMax: 40,
 } as const;
 
-/**
- * The rules a form is checked against in the browser are the ones the server checks: the same
- * function reads the same input, so a message the form shows is the message the use case would
- * have refused with, at the same field. The server stays the boundary.
- */
-export { parseLocationInput } from '../services/parse-location-input';
-export { parseResourceInput } from '../services/parse-resource-input';
 export { MAX_COVERAGE_SPELLS } from '../../domain/models/employee-coverage';
-export { parseCoverage } from '../services/parse-coverage';
-export { parseEmployeeCalendar } from '../services/parse-employee-calendar';
 
 export { CHANGE_ACTORS } from '../../domain/models/bookable-service';
 export { RESOURCE_TYPES } from '../../domain/models/bookable-resource';
@@ -95,8 +93,8 @@ export const SERVICE_LIMITS = {
   searchMax: 100,
   /** One skill key: a qualification. */
   qualificationMax: 64,
-  /** Physical resources one service may name at a location: the engine allows six requirements and one is the employee. */
-  resourcesMax: 5,
+  /** Physical resources one service may name at a location: of the requirements the engine allows, one is the employee. */
+  resourcesMax: SCHEDULING_LIMITS.maxRequirements - 1,
   /** The grid starts are offered on when a service is made here; the form has no field for it. */
   defaultStepMinutes: 15,
   /** Services or resources one list answer carries. */
@@ -126,9 +124,6 @@ export type DeactivationMode = (typeof DEACTIVATION_MODES)[number];
 /** Where a service stands at a location, for the filters of the list. */
 export const SERVICE_ORIGINS = ['own', 'copy', 'linked'] as const;
 export type ServiceOriginKind = (typeof SERVICE_ORIGINS)[number];
-
-/** The same rules the use case applies, run by the form: the message it shows is the one the server would refuse with. */
-export { parseServiceInput } from '../services/parse-service-input';
 
 /** The bounds on what the administration of a resource may carry (`BookableResource_*_rule` in the schema). */
 export const RESOURCE_LIMITS = {

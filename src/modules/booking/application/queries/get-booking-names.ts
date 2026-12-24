@@ -40,10 +40,11 @@ export class GetBookingNames {
           }))
           .sort(byName),
         services: namedServices.services.map(({ id, name }) => ({ id, name })),
-        isServicesTruncated: namedServices.isTruncated,
         resources: listedResources.resources
           .map(({ id, name, type }) => ({ id, name, type }))
           .sort(byName),
+        isTruncated:
+          listedLocations.isTruncated || namedServices.isTruncated || listedResources.isTruncated,
       })),
     );
   }

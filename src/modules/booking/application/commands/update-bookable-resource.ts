@@ -17,6 +17,7 @@ import {
 } from '../../domain/errors/booking-errors';
 import { parseBookableResourceId } from '../../domain/models/ids';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
+import { NO_IMPACT, needsAcknowledgement } from '../services/booking-impact';
 import { currentInstant } from '../services/clock-instant';
 import { withinActorLimit } from '../services/limit-actor';
 import { parseResourceInput } from '../services/parse-resource-input';
@@ -31,7 +32,7 @@ import type { StoredResource } from '../../domain/ports/resource-admin.repositor
 import type { Instant } from '../../domain/time/instant';
 import type { ResourceAdminDependencies } from '../booking-dependencies';
 import type { UpdateResourceInput } from '../contracts/resource-inputs';
-import type { ResourceImpactView, ResourceView } from '../contracts/resource-views';
+import type { ResourceView } from '../contracts/resource-views';
 import type { ActorLimitError } from '../services/limit-actor';
 import type { ParsedResource } from '../services/parse-resource-input';
 
@@ -43,8 +44,6 @@ export type UpdateBookableResourceError =
   | ConflictAppError
   | InfrastructureAppError;
 
-const NO_IMPACT: ResourceImpactView = { affected: [], isTruncated: false };
-
 export class UpdateBookableResource {
   constructor(private readonly deps: ResourceAdminDependencies) {}
 
@@ -54,11 +53,7 @@ export class UpdateBookableResource {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen((authorized) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
-          () => authorized,
-        ),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor))
       .andThen(({ actor, scope }) =>
         Result.combine([
           parseBookableResourceId(input.resourceId),
@@ -100,7 +95,7 @@ export class UpdateBookableResource {
 
     return impact
       .andThen((found) =>
-        (found.affected.length > 0 || found.isTruncated) && !input.acknowledgeImpact
+        needsAcknowledgement(found) && !input.acknowledgeImpact
           ? errAsync(resourceImpactUnacknowledged())
           : resources
               .save(scope, { stored: { ...current, ...next }, expected, now })

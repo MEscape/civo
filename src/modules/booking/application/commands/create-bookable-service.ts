@@ -13,7 +13,7 @@ import { loadLocation } from '../services/load-service-at-location';
 import { loadSavedServiceView } from '../services/load-service-view';
 import { parseServiceInput } from '../services/parse-service-input';
 import { definitionOf, newBase } from '../services/service-definition';
-import { linksFor, loadResourcesServing } from '../services/service-resources';
+import { resolveLinks } from '../services/service-resources';
 
 import type { BookingAccessError } from '../../domain/ports/booking-access.port';
 import type { ServiceAdminDependencies } from '../booking-dependencies';
@@ -37,55 +37,52 @@ export class CreateBookableService {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen((authorized) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
-          () => authorized,
-        ),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor))
       .andThen(({ actor, scope }) =>
         loadLocation(this.deps, scope, input.locationId).andThen((location) =>
           parseServiceInput(input).asyncAndThen((parsed) =>
-            loadResourcesServing(this.deps, scope, location.id)
-              .andThen((serving) => linksFor(parsed.local.resources, serving))
-              .andThen((links): AppResultAsync<ServiceView, CreateBookableServiceError> => {
-                const definition = definitionOf(
-                  parsed.shared,
-                  newBase({ homeLocationId: location.id, copiedFromLocationId: null }),
-                );
-                if (definition === null) {
-                  return errAsync(fieldValidationFailed('durationMinutes', CODES.durationInvalid));
-                }
-                return services
-                  .create(
-                    scope,
-                    {
-                      service: definition,
-                      locationId: location.id,
-                      setting: {
-                        isActive: parsed.local.isActive,
-                        isOnlineBookable: parsed.local.isOnlineBookable,
-                        resources: links,
-                      },
+            resolveLinks(this.deps, scope, {
+              locationId: location.id,
+              resources: parsed.local.resources,
+            }).andThen((links): AppResultAsync<ServiceView, CreateBookableServiceError> => {
+              const definition = definitionOf(
+                parsed.shared,
+                newBase({ homeLocationId: location.id, copiedFromLocationId: null }),
+              );
+              if (definition === null) {
+                return errAsync(fieldValidationFailed('durationMinutes', CODES.durationInvalid));
+              }
+              return services
+                .create(
+                  scope,
+                  {
+                    service: definition,
+                    locationId: location.id,
+                    setting: {
+                      isActive: parsed.local.isActive,
+                      isOnlineBookable: parsed.local.isOnlineBookable,
+                      resources: links,
                     },
-                    now,
-                  )
-                  .andThen((created) => {
-                    audit.record({
-                      type: 'booking.service_created',
-                      tenantId: scope.tenantId,
-                      websiteId: scope.websiteId,
-                      actorId: actor.id,
-                      serviceId: created.id,
-                      locationId: location.id,
-                    });
-                    return loadSavedServiceView(this.deps, {
-                      scope,
-                      service: created,
-                      location,
-                      now,
-                    });
+                  },
+                  now,
+                )
+                .andThen((created) => {
+                  audit.record({
+                    type: 'booking.service_created',
+                    tenantId: scope.tenantId,
+                    websiteId: scope.websiteId,
+                    actorId: actor.id,
+                    serviceId: created.id,
+                    locationId: location.id,
                   });
-              }),
+                  return loadSavedServiceView(this.deps, {
+                    scope,
+                    service: created,
+                    location,
+                    now,
+                  });
+                });
+            }),
           ),
         ),
       );

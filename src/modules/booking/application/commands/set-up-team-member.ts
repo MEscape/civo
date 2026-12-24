@@ -43,11 +43,7 @@ export class SetUpTeamMember {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen((authorized) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
-          () => authorized,
-        ),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor))
       .andThen(({ actor, scope }) =>
         Result.combine([
           parseBookingLocationId(input.locationId),
@@ -57,7 +53,7 @@ export class SetUpTeamMember {
             locations.findById(scope, locationId),
             directory.findEmployee(scope.websiteId, memberId),
             placesOf(this.deps, scope),
-          ] as const).andThen(([location, member, places]) => {
+          ] as const).andThen(([location, member, { places }]) => {
             if (location === null) {
               return errAsync(locationNotFound());
             }

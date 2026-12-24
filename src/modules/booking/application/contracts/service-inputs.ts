@@ -12,7 +12,7 @@ export interface ServiceResourceInput {
  * (`shared`), some to this location alone (`local`); the use case, not the caller, tells them apart.
  */
 export interface ServiceInput {
-  // Allgemein
+  // General
   /** shared */
   readonly name: string;
   /** shared: the text a citizen reads. */
@@ -29,13 +29,13 @@ export interface ServiceInput {
   readonly isOnlineBookable: boolean;
   /** local */
   readonly isActive: boolean;
-  // Dauer & Puffer (shared)
+  // Duration and buffers (shared)
   readonly durationMinutes: number;
   readonly preparationMinutes: number;
   readonly cleanupMinutes: number;
-  // Ressourcen (local)
+  // Resources (local)
   readonly resources: readonly ServiceResourceInput[];
-  // Regeln & Rechte (shared)
+  // Rules and permissions (shared)
   /** How long before the appointment booking closes. */
   readonly noticeMinutes: number;
   /** How many days ahead a booking may be made. */

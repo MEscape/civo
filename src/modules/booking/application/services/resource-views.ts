@@ -30,6 +30,8 @@ export interface ResourceContext {
   readonly location: StoredLocation;
   /** The bookings that block today at the location (any resource); the resource's own are picked out. */
   readonly today: readonly Booking[];
+  /** The location has more bookings today than one read takes; `today` is partial. */
+  readonly isTodayTruncated: boolean;
   readonly users: readonly ResourceUser[];
   /** The location has more services using its resources than one read names; `users` is partial. */
   readonly isUsersTruncated: boolean;
@@ -66,12 +68,11 @@ function todayOf(resource: StoredResource, context: ResourceContext): ResourceTo
     .map((booking) => spanOfResource(booking, resource.id));
   const full = intervalsAtDepth(spans, placesOf(resource));
   const busy: ResourceBusyView[] = [
-    ...full.map((span) => ({ ...slot(span, zone), isFull: true })),
-    ...subtractIntervals(intervalsAtDepth(spans, 1), full).map((span) => ({
-      ...slot(span, zone),
-      isFull: false,
-    })),
-  ].sort((a, b) => a.start.localeCompare(b.start));
+    ...full.map((span) => ({ span, isFull: true })),
+    ...subtractIntervals(intervalsAtDepth(spans, 1), full).map((span) => ({ span, isFull: false })),
+  ]
+    .sort((a, b) => a.span.start - b.span.start)
+    .map(({ span, isFull }) => ({ ...slot(span, zone), isFull }));
   return {
     timeZone: zone,
     window:
@@ -80,6 +81,7 @@ function todayOf(resource: StoredResource, context: ResourceContext): ResourceTo
         : slot({ start: first.start, end: last.end }, zone),
     busy,
     peak: peakOf(spans),
+    isTruncated: context.isTodayTruncated,
   };
 }
 

@@ -11,7 +11,7 @@ import type { TimeInterval } from '../time/time-interval';
 import type { TimeZone } from '../time/time-zone';
 
 /**
- * What a dated exception does to the week (the vocabulary the first version of the module stored):
+ * What a dated exception does to the week:
  *
  * - `closed`: nobody is available that day (holiday, absence, closure). Always wins.
  * - `override`: the day's hours are these instead of the weekly ones (a one-off schedule change).

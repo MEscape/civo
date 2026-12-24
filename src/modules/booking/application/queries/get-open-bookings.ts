@@ -20,7 +20,7 @@ import { locationsOfBookings } from '../services/booking-zones';
 import { currentInstant } from '../services/clock-instant';
 import { labelsOf } from '../services/employee-labels';
 import { blockingAround, servicesOfBookings } from '../services/open-booking-context';
-import { isOnDay, parseOpenFilter } from '../services/open-booking-filter';
+import { isOnDay, parseOpenFilter, startsOnDay } from '../services/open-booking-filter';
 import { scheduleOf, windowAround } from '../services/scheduling-context';
 
 import type { scheduleTooLarge } from '../../domain/errors/booking-errors';
@@ -34,7 +34,7 @@ import type { BookingLocationFacts } from '../../domain/ports/booking-location.r
 import type { BookingScope, StoredBooking } from '../../domain/ports/booking.repository';
 import type { Instant } from '../../domain/time/instant';
 import type { EmployeeAreaDependencies } from '../booking-dependencies';
-import type { OpenBookingView } from '../contracts/booking-views';
+import type { OpenBookingView, OpenBookingsView } from '../contracts/booking-views';
 import type { GetOpenBookingsInput } from '../contracts/employee-inputs';
 import type { OpenFilter } from '../services/open-booking-filter';
 
@@ -53,9 +53,7 @@ interface Offered {
 export class GetOpenBookings {
   constructor(private readonly deps: EmployeeAreaDependencies) {}
 
-  execute(
-    input: GetOpenBookingsInput,
-  ): AppResultAsync<readonly OpenBookingView[], GetOpenBookingsError> {
+  execute(input: GetOpenBookingsInput): AppResultAsync<OpenBookingsView, GetOpenBookingsError> {
     const { access, resources, bookings, preferences, clock } = this.deps;
     const now = currentInstant(clock);
     const filter = parseOpenFilter(input);
@@ -68,20 +66,23 @@ export class GetOpenBookings {
         }
         return resources.findEmployeeOf(scope, actor.id).andThen((own) => {
           if (own === null) {
-            return okAsync<readonly OpenBookingView[], GetOpenBookingsError>([]);
+            return okAsync({ items: [], isTruncated: false });
           }
           return ResultAsync.combine([
             bookings.listOpen(scope, {
               now,
-              limit: MAX_OPEN_BOOKINGS,
+              // One more than the bound: it tells a full list from a cut one.
+              limit: MAX_OPEN_BOOKINGS + 1,
               ...(filter.locationId === undefined ? {} : { locationId: filter.locationId }),
+              ...(filter.date === undefined ? {} : { startsIn: startsOnDay(filter.date) }),
             }),
             preferences.findMany(scope, [own.id]),
-          ] as const).andThen(([open, saved]) =>
-            open.length === 0
-              ? okAsync([])
-              : this.offered({ scope, own, open, now, filter }, saved.get(own.id) ?? null),
-          );
+          ] as const).andThen(([found, saved]) => {
+            const open = found.slice(0, MAX_OPEN_BOOKINGS);
+            return this.offered({ scope, own, open, now, filter }, saved.get(own.id) ?? null).map(
+              (items) => ({ items, isTruncated: found.length > open.length }),
+            );
+          });
         });
       });
   }
@@ -97,6 +98,9 @@ export class GetOpenBookings {
     wishes: EmployeePreferences | null,
   ): AppResultAsync<readonly OpenBookingView[], GetOpenBookingsError> {
     const { scope, own, open, now, filter } = request;
+    if (open.length === 0) {
+      return okAsync([]);
+    }
     return ResultAsync.combine([
       servicesOfBookings(this.deps, scope, open),
       locationsOfBookings(this.deps, scope, open),

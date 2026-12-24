@@ -76,6 +76,7 @@ export const BOOKING_VALIDATION_CODES = {
   requirementCountInvalid: 'booking.validation.requirement_count_invalid',
   tooMany: 'booking.validation.too_many',
   fieldRequired: 'booking.validation.field_required',
+  textTooLong: 'booking.validation.text_too_long',
   idInvalid: 'booking.validation.id_invalid',
   referenceInvalid: 'booking.validation.reference_invalid',
   startInvalid: 'booking.validation.start_invalid',

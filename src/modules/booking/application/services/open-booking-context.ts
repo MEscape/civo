@@ -1,13 +1,11 @@
-import type { InfrastructureAppError } from '@lib/errors';
-import { err, ok } from '@lib/result';
+import type { ConflictAppError, InfrastructureAppError } from '@lib/errors';
 import type { AppResultAsync } from '@lib/result';
 import { MS_PER_MINUTE, unique } from '@lib/utils';
 
-import { scheduleTooLarge } from '../../domain/errors/booking-errors';
-import { isBlocking } from '../../domain/models/booking';
 import { SLOT_RULE_LIMITS } from '../../domain/scheduling/slot-rules';
 import { asInstant } from '../../domain/time/instant';
-import { MAX_BLOCKING_BOOKINGS_PER_QUERY } from '../booking-limits';
+
+import { readBlocking } from './blocking-reads';
 
 import type { BookableService } from '../../domain/models/bookable-service';
 import type { Booking } from '../../domain/models/booking';
@@ -33,21 +31,12 @@ export function blockingAround(
     readonly open: readonly StoredBooking[];
     readonly now: Instant;
   },
-): AppResultAsync<
-  readonly Booking[],
-  InfrastructureAppError | ReturnType<typeof scheduleTooLarge>
-> {
+): AppResultAsync<readonly Booking[], ConflictAppError | InfrastructureAppError> {
   const { scope, own, open, now } = around;
   const slack = SLOT_RULE_LIMITS.bufferMax * MS_PER_MINUTE;
   const span = {
     start: asInstant(Math.min(...open.map(({ booking }) => booking.occupied.start)) - slack),
     end: asInstant(Math.max(...open.map(({ booking }) => booking.occupied.end)) + slack),
   };
-  return deps.bookings
-    .listBlocking(scope, { span, now, resourceIds: [own], limit: MAX_BLOCKING_BOOKINGS_PER_QUERY })
-    .andThen(({ bookings, isComplete }) =>
-      isComplete
-        ? ok(bookings.map(({ booking }) => booking).filter((booking) => isBlocking(booking, now)))
-        : err(scheduleTooLarge()),
-    );
+  return readBlocking(deps, scope, { span, now, resourceIds: [own] });
 }

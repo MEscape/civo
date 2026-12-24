@@ -9,8 +9,8 @@ import type { BookingStatus } from '../../domain/models/booking';
 import type { BookableResourceId } from '../../domain/models/ids';
 import type {
   BookingCountQuery,
-  BookingListQuery,
   BookingScope,
+  BookingStateCountQuery,
   BookingStateCounts,
 } from '../../domain/ports/booking.repository';
 import type { TimeInterval } from '../../domain/time/time-interval';
@@ -31,7 +31,7 @@ export function bookingsMatching(
     customerEmail,
     reference,
     assignment,
-  }: BookingCountQuery & Partial<Pick<BookingListQuery, 'statuses' | 'assignment'>>,
+  }: BookingStateCountQuery & Partial<Pick<BookingCountQuery, 'statuses' | 'assignment'>>,
 ) {
   let records = bookingsOf(scope)
     .where((booking) => booking.start.gte(toRecordInstant(span.start)))
@@ -73,7 +73,7 @@ export function bookingsMatching(
 /** The counts of a list's states: one grouped count, and the confirmed bookings that still wait for an employee. */
 export async function readStateCounts(
   scope: BookingScope,
-  query: BookingCountQuery,
+  query: BookingStateCountQuery,
 ): Promise<BookingStateCounts> {
   const [rows, open] = await Promise.all([
     bookingsMatching(scope, query)

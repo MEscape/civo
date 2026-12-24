@@ -15,6 +15,7 @@ import {
 import { toBookingLocationId } from '../../domain/models/ids';
 import { asInstant, laterOf } from '../../domain/time/instant';
 import { parseTimeZone } from '../../domain/time/time-zone';
+import { containsPattern } from '../transactions/name-search';
 
 import { toRecordInstant, versionWindow } from './instant-record-mapper';
 import {
@@ -43,16 +44,13 @@ const failures = createPersistenceFailures({
   subject: 'Booking location',
 });
 
-const LIKE_SPECIALS = /[\\%_]/g;
-
 function matching(scope: BookingScope, { search, isActive }: LocationListQuery) {
   let records = locationsOf(scope);
   if (isActive !== undefined) {
     records = records.where({ isActive });
   }
-  const text = search?.trim();
-  if (text !== undefined && text !== '') {
-    const pattern = `%${text.replace(LIKE_SPECIALS, '\\$&')}%`;
+  const pattern = containsPattern(search);
+  if (pattern !== null) {
     records = records.where((location) => location.name.ilike(pattern));
   }
   return records;

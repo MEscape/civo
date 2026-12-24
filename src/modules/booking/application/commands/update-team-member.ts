@@ -33,11 +33,7 @@ export class UpdateTeamMember {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen((authorized) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
-          () => authorized,
-        ),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor))
       .andThen(({ actor, scope }) =>
         loadManagedEmployee(this.deps, scope, input.employeeId).andThen((context) =>
           Result.combine([

@@ -31,11 +31,7 @@ export class SaveEmployeePreferences {
 
     return access
       .authorizeWebsite('booking.claim.own', input.websiteId)
-      .andThen((authorized) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.employeeActor, authorized.actor).map(
-          () => authorized,
-        ),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.employeeActor))
       .andThen(({ actor, scope }) =>
         resources.findEmployeeOf(scope, actor.id).andThen((own) =>
           own === null

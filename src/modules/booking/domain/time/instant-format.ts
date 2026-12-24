@@ -1,11 +1,11 @@
 import { MS_PER_MINUTE } from '@lib/utils';
 
+import { MINUTES_PER_HOUR } from './time-of-day';
 import { zoneOffsetMs } from './time-zone';
 
 import type { Instant } from './instant';
 import type { TimeZone } from './time-zone';
 
-const MINUTES_PER_HOUR = 60;
 const SECONDS_END = 19;
 
 const pad = (value: number) => String(value).padStart(2, '0');

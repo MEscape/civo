@@ -9,9 +9,8 @@ import type { AppResult, AppResultAsync } from '@lib/result';
 
 import { assessEligibility } from '../../domain/assignment/assignment-eligibility';
 import {
-  NO_UNIT,
   assignResource,
-  findOpenUnit,
+  firstOpenRequirement,
   replaceAssignment,
 } from '../../domain/assignment/booking-assignment';
 import {
@@ -63,8 +62,7 @@ function targetOf(
   requirements: readonly ServiceRequirement[],
   asked: number | undefined,
 ): AppResult<Target, ValidationAppError | ConflictAppError> {
-  const requirementIndex =
-    asked ?? requirements.findIndex((_, index) => findOpenUnit(booking, index) !== NO_UNIT);
+  const requirementIndex = asked ?? firstOpenRequirement(booking, requirements);
   const requirement = requirements[requirementIndex];
   if (requirement !== undefined) {
     return ok({ requirementIndex, requirement });

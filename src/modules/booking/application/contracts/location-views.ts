@@ -62,8 +62,8 @@ export interface AffectedBookingView {
   readonly reason: AffectedReason;
 }
 
-/** The existing bookings a change would leave outside the new opening hours. */
-export interface LocationImpactView {
+/** The existing bookings a change would leave without what they were made with, earliest first. */
+export interface BookingImpactView {
   readonly affected: readonly AffectedBookingView[];
   /** More bookings exist than one answer carries: treat the answer as incomplete. */
   readonly isTruncated: boolean;

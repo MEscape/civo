@@ -1,5 +1,4 @@
 import type { InfrastructureAppError, ValidationAppError } from '@lib/errors';
-import { ResultAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { SERVICE_LIMITS } from '../contracts/booking-constraints';
@@ -23,15 +22,18 @@ export class ListOfferableServices {
     const { access, services } = this.deps;
 
     return access.authorizeWebsite('booking.configure', input.websiteId).andThen(({ scope }) =>
-      ResultAsync.combine([
-        services.listAdoptable(scope, null, SERVICE_LIMITS.listMax),
-        loadLocationNames(this.deps, scope),
-      ] as const).map(([found, names]): OfferableServicesView => ({
-        items: found.services
-          .map((service) => toAdoptableView(service, names))
-          .sort((a, b) => a.name.localeCompare(b.name)),
-        isTruncated: found.isTruncated,
-      })),
+      services.listAdoptable(scope, null, SERVICE_LIMITS.listMax).andThen((found) =>
+        loadLocationNames(
+          this.deps,
+          scope,
+          found.services.flatMap(({ offeredAt }) => offeredAt),
+        ).map((names): OfferableServicesView => ({
+          items: found.services
+            .map((service) => toAdoptableView(service, names))
+            .sort((a, b) => a.name.localeCompare(b.name)),
+          isTruncated: found.isTruncated,
+        })),
+      ),
     );
   }
 }

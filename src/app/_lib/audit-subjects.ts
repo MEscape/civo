@@ -140,7 +140,7 @@ async function resolveBookingSubjects({ websiteId, ids }: Lookup): Promise<Found
       hrefOf: (id) => bookingRoutes.location(websiteId, id),
     }),
     service: named(serviceIds, names?.services, {
-      isComplete: names !== null && !names.isServicesTruncated,
+      isComplete: names !== null && !names.isTruncated,
       hrefOf: () => bookingRoutes.services(websiteId),
     }),
     resource: named(resourceIds, names?.resources, {

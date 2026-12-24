@@ -1,9 +1,7 @@
 import type { InfrastructureAppError } from '@lib/errors';
-import { ResultAsync } from '@lib/result';
+import { ResultAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
-import { isDefined, keyBy, unique } from '@lib/utils';
-
-import { MAX_LOCATIONS_NAMED } from '../booking-limits';
+import { isDefined, unique } from '@lib/utils';
 
 import type { BookableResource } from '../../domain/models/bookable-resource';
 import type { Booking } from '../../domain/models/booking';
@@ -13,21 +11,46 @@ import type {
   BookingLocationId,
 } from '../../domain/models/ids';
 import type { StoredService } from '../../domain/models/stored-service';
+import type { BookingLocationFacts } from '../../domain/ports/booking-location.repository';
 import type { BookingScope } from '../../domain/ports/booking.repository';
-import type { StoredLocation } from '../../domain/ports/location-admin.repository';
 import type { TimeZone } from '../../domain/time/time-zone';
 import type { EmployeeAreaDependencies } from '../booking-dependencies';
 import type { BookingLabelsView } from '../contracts/booking-views';
 
-export type LocationsById = ReadonlyMap<BookingLocationId, StoredLocation>;
+export type LocationsById = ReadonlyMap<BookingLocationId, BookingLocationFacts>;
 
-export function loadLocations(
-  deps: Pick<EmployeeAreaDependencies, 'locationAdmin'>,
+export interface EmployeePlaces {
+  readonly locations: LocationsById;
+  /** The clock of the person's own location, or of the website's first one for who has none. */
+  readonly zone: TimeZone | null;
+}
+
+/** The locations a person works at, and `others` that are asked for, read by their ids. */
+export function loadPlaces(
+  deps: Pick<EmployeeAreaDependencies, 'locations' | 'locationAdmin'>,
   scope: BookingScope,
-): AppResultAsync<LocationsById, InfrastructureAppError> {
-  return deps.locationAdmin
-    .list(scope, { limit: MAX_LOCATIONS_NAMED, offset: 0 })
-    .map((locations) => keyBy(locations, (location) => location.id));
+  {
+    own,
+    others = [],
+  }: {
+    readonly own: BookableResource | null;
+    readonly others?: readonly BookingLocationId[];
+  },
+): AppResultAsync<EmployeePlaces, InfrastructureAppError> {
+  const homeId = own?.locationId ?? null;
+  const ids = unique(
+    [homeId, ...(own?.coverage ?? []).map((spell) => spell.locationId), ...others].filter(
+      isDefined,
+    ),
+  );
+  return deps.locations.findByIds(scope, ids).andThen((locations) => {
+    const home = homeId === null ? undefined : locations.get(homeId);
+    return home === undefined
+      ? deps.locationAdmin
+          .list(scope, { limit: 1, offset: 0 })
+          .map(([first]) => ({ locations, zone: first?.zone ?? null }))
+      : okAsync({ locations, zone: home.zone });
+  });
 }
 
 export interface BookingFacts {
@@ -73,12 +96,4 @@ export function labelsOf(
       .map((id) => facts.resources.get(id)?.name)
       .filter(isDefined),
   };
-}
-
-export function homeZoneOf(
-  own: BookableResource | null,
-  locations: LocationsById,
-): TimeZone | null {
-  const home = own?.locationId ? locations.get(own.locationId) : undefined;
-  return home?.zone ?? [...locations.values()][0]?.zone ?? null;
 }

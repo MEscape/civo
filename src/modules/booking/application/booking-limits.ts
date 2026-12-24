@@ -1,3 +1,7 @@
+import { SCHEDULING_LIMITS } from '../domain/scheduling/prepare-scheduling';
+import { SLOT_RULE_LIMITS } from '../domain/scheduling/slot-rules';
+import { MINUTES_PER_DAY } from '../domain/time/time-of-day';
+
 /** Every list and every range is bounded (performance.md). Raise a limit deliberately, never by removing it. */
 
 /** How long a slot stays reserved while the visitor fills in the form. */
@@ -13,16 +17,14 @@ export const MAX_RESOURCES_PER_WEBSITE = 500;
 export const MAX_BLOCKING_BOOKINGS_PER_QUERY = 5000;
 
 /** The longest span (in days) one availability query may cover. */
-export const MAX_AVAILABILITY_RANGE_DAYS = 62;
+export const MAX_AVAILABILITY_RANGE_DAYS = SCHEDULING_LIMITS.maxRangeDays;
 /** The start times one availability answer carries; a longer list says it was cut. */
 export const MAX_SLOTS_PER_QUERY = 2000;
 
 /** Pages of the manager's booking list. */
 export const BOOKING_PAGE_LIMITS = { defaultPageSize: 25, maxPageSize: 100 } as const;
-/** The longest span (in days) the manager's list or an employee's own bookings may cover. */
+/** The longest span (in days) the manager's list may cover. */
 export const MAX_LIST_RANGE_DAYS = 366;
-/** Bookings an employee sees at once as theirs. */
-export const MAX_OWN_BOOKINGS = 200;
 /** Open bookings offered to an employee at once. */
 export const MAX_OPEN_BOOKINGS = 100;
 
@@ -61,7 +63,7 @@ export const MAX_SERVICES_NAMED = 500;
 export const MAX_PREFERRED_SERVICES = 500;
 /** Services offered to choose from on the preferences page, per location read. */
 export const MAX_SERVICES_PER_LOCATION = 500;
-/** Bookings on one day of an employee's plan. */
-export const MAX_DAY_PLAN_BOOKINGS = 100;
+/** Bookings on one day of an employee's plan: a person serves one at a time, so a day never holds more of the shortest. */
+export const MAX_DAY_PLAN_BOOKINGS = MINUTES_PER_DAY / SLOT_RULE_LIMITS.durationMin;
 /** Pages of the inbox. */
 export const MESSAGE_PAGE_LIMITS = { defaultPageSize: 20, maxPageSize: 50 } as const;

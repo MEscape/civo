@@ -31,9 +31,8 @@ const resourceKey = (ids: readonly string[]) => [...ids].sort(compareIds).join('
  * Checks a booking against the shared session it joins: the places must not run out, and every
  * booking of one session must hold the very same resources (two requests that both started the
  * session on different resources would otherwise split it). Takes the session lock first, because
- * the exclusion constraint cannot do this: bookings of one session are SUPPOSED to overlap on the
- * same resources, and two requests counting at once would both see room for the last place. A
- * booking alone in its session needs none of it: the exclusion constraint covers it.
+ * two requests counting at once would both see room for the last place. A booking alone in its
+ * session needs none of it: `isAnyResourceFull` covers it.
  */
 export async function checkSession(
   { tx, scope, now }: WriteScope,

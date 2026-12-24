@@ -59,7 +59,6 @@ import { GetBookingSetup } from './application/queries/get-booking-setup';
 import { GetEmployeeDayPlan } from './application/queries/get-employee-day-plan';
 import { GetEmployeePreferences } from './application/queries/get-employee-preferences';
 import { GetLocation } from './application/queries/get-location';
-import { GetMyBookings } from './application/queries/get-my-bookings';
 import { GetOpenBookings } from './application/queries/get-open-bookings';
 import { GetOwnBookingSlots } from './application/queries/get-own-booking-slots';
 import { GetOwnProfile } from './application/queries/get-own-profile';
@@ -278,7 +277,6 @@ export const getBookingQueries = once(() => {
     getBookingNames: new GetBookingNames(employee),
     getStaffSlots: new GetStaffSlots(staff),
     getBooking: new GetBooking(staff),
-    getMyBookings: new GetMyBookings(staff),
     getOpenBookings: new GetOpenBookings(employee),
     getEmployeeDayPlan: new GetEmployeeDayPlan(employee),
     getEmployeePreferences: new GetEmployeePreferences(employee),

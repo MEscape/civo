@@ -30,7 +30,7 @@ import {
   definitionOf,
   withoutSettingVersion,
 } from '../services/service-definition';
-import { linksFor, loadResourcesServing } from '../services/service-resources';
+import { resolveLinks } from '../services/service-resources';
 
 import type { ServiceLocationSetting } from '../../domain/models/service-location';
 import type { BookingAccessError } from '../../domain/ports/booking-access.port';
@@ -60,11 +60,7 @@ export class UpdateBookableService {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen((authorized) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
-          () => authorized,
-        ),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor))
       .andThen(({ actor, scope }) =>
         Result.combine([
           parseServiceInput(input),
@@ -104,45 +100,46 @@ export class UpdateBookableService {
       return errAsync(serviceSharedUnacknowledged());
     }
 
-    return loadResourcesServing(this.deps, scope, location.id)
-      .andThen((serving) => linksFor(parsed.local.resources, serving))
-      .andThen((links) => {
-        const next: ServiceLocationSetting = {
-          locationId: location.id,
-          isActive: parsed.local.isActive,
-          isOnlineBookable: parsed.local.isOnlineBookable,
-          resources: links,
-        };
-        const isLocalChanged = !deepEqual(withoutSettingVersion(setting), next);
-        if (!isSharedChanged && !isLocalChanged) {
-          return loadServiceView(this.deps, { scope, found, now });
-        }
-        return services
-          .save(scope, {
-            service: isSharedChanged
-              ? { stored: { ...service, ...definition }, expected: version }
-              : null,
-            setting: isLocalChanged
-              ? { serviceId: service.id, stored: next, expected: settingVersion }
-              : null,
-            cancellations: [],
-            now,
-          })
-          .andThen((saved) => {
-            audit.record({
-              type: 'booking.service_updated',
-              tenantId: scope.tenantId,
-              websiteId: scope.websiteId,
-              actorId: actor.id,
-              serviceId: saved.id,
-              locationId: location.id,
-              parts: [
-                ...(isSharedChanged ? (['shared'] as const) : []),
-                ...(isLocalChanged ? (['local'] as const) : []),
-              ],
-            });
-            return loadSavedServiceView(this.deps, { scope, service: saved, location, now });
+    return resolveLinks(this.deps, scope, {
+      locationId: location.id,
+      resources: parsed.local.resources,
+    }).andThen((links) => {
+      const next: ServiceLocationSetting = {
+        locationId: location.id,
+        isActive: parsed.local.isActive,
+        isOnlineBookable: parsed.local.isOnlineBookable,
+        resources: links,
+      };
+      const isLocalChanged = !deepEqual(withoutSettingVersion(setting), next);
+      if (!isSharedChanged && !isLocalChanged) {
+        return loadServiceView(this.deps, { scope, found, now });
+      }
+      return services
+        .save(scope, {
+          service: isSharedChanged
+            ? { stored: { ...service, ...definition }, expected: version }
+            : null,
+          setting: isLocalChanged
+            ? { serviceId: service.id, stored: next, expected: settingVersion }
+            : null,
+          cancellations: [],
+          now,
+        })
+        .andThen((saved) => {
+          audit.record({
+            type: 'booking.service_updated',
+            tenantId: scope.tenantId,
+            websiteId: scope.websiteId,
+            actorId: actor.id,
+            serviceId: saved.id,
+            locationId: location.id,
+            parts: [
+              ...(isSharedChanged ? (['shared'] as const) : []),
+              ...(isLocalChanged ? (['local'] as const) : []),
+            ],
           });
-      });
+          return loadSavedServiceView(this.deps, { scope, service: saved, location, now });
+        });
+    });
   }
 }

@@ -1,5 +1,4 @@
 import type { InfrastructureAppError, NotFoundAppError, ValidationAppError } from '@lib/errors';
-import { ResultAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { SERVICE_LIMITS } from '../contracts/booking-constraints';
@@ -23,18 +22,21 @@ export class ListServices {
 
     return access.authorizeWebsite('booking.read', input.websiteId).andThen(({ scope }) =>
       loadLocation(this.deps, scope, input.locationId).andThen((location) =>
-        ResultAsync.combine([
-          services.listAtLocation(scope, location.id, SERVICE_LIMITS.listMax),
-          loadLocationNames(this.deps, scope),
-        ] as const).map(([listing, names]) =>
-          pageOfServices({
-            location,
-            entries: listing.entries,
-            isTruncated: listing.isTruncated,
-            filters: readFilters(input),
-            names,
-            input,
-          }),
+        services.listAtLocation(scope, location.id, SERVICE_LIMITS.listMax).andThen((listing) =>
+          loadLocationNames(
+            this.deps,
+            scope,
+            listing.entries.flatMap((entry) => [entry.homeLocationId, entry.copiedFromLocationId]),
+          ).map((names) =>
+            pageOfServices({
+              location,
+              entries: listing.entries,
+              isTruncated: listing.isTruncated,
+              filters: readFilters(input),
+              names,
+              input,
+            }),
+          ),
         ),
       ),
     );

@@ -1,19 +1,13 @@
 import type { ConflictAppError, InfrastructureAppError, NotFoundAppError } from '@lib/errors';
 import type { AppResultAsync } from '@lib/result';
 
+import type { BookingLocationFacts } from './booking-location.repository';
 import type { BookingScope } from './booking.repository';
 import type { BookingLocationId } from '../models/ids';
-import type { AvailabilityPlan } from '../scheduling/availability-plan';
 import type { Instant } from '../time/instant';
 import type { TimeZone } from '../time/time-zone';
 
-export interface StoredLocation {
-  readonly id: BookingLocationId;
-  readonly name: string;
-  readonly address: string | null;
-  readonly zone: TimeZone;
-  readonly isActive: boolean;
-  readonly openingHours: AvailabilityPlan;
+export interface StoredLocation extends BookingLocationFacts {
   readonly updatedAt: Instant;
 }
 

@@ -19,28 +19,21 @@ interface PlaceRow {
   readonly occupiedEnd: InstantRecord;
 }
 
-/** What the place check found: whether a resource is full, and which resources have several places. */
-export interface PlaceCheck {
-  readonly isFull: boolean;
-  /** Resources with more than one place: their units take a place instead of the whole resource. */
-  readonly pooled: ReadonlySet<string>;
-}
-
 /**
- * Counts every resource a live booking holds, including employees, who always have one place.
- * Runs under the resource locks, after expired holds are released, so concurrent writers see
- * committed occupancy before reserving. The current contract does not declare an exclusion
- * constraint; employees must not bypass this check. Resources narrowed from several places to
- * one are counted too. Bookings of one shared session take one place together.
+ * Whether a resource the booking names has no place left then, employees (who always have one)
+ * included. Runs under the resource locks, after expired holds are released, so concurrent writers
+ * see committed occupancy before reserving. No database constraint backs this up, so no write may
+ * bypass it. Resources narrowed from several places to one are counted too. Bookings of one shared
+ * session take one place together.
  */
-export async function checkPlaces(
+export async function isAnyResourceFull(
   { tx, scope }: WriteScope,
   stored: NewBooking,
-): Promise<PlaceCheck> {
+): Promise<boolean> {
   const units = stored.booking.assignments.filter((unit) => unit.resourceId !== null);
   const ids = units.map((unit) => unit.resourceId).filter(isDefined);
   if (ids.length === 0) {
-    return { isFull: false, pooled: new Set() };
+    return false;
   }
   const resources = await resourcesOf(scope, tx)
     .where((resource) => resource.id.in(ids))
@@ -57,7 +50,7 @@ export async function checkPlaces(
     .where((unit) => unit.occupiedEnd.gt(toRecordInstant(occupied.start)))
     .select('resourceId', 'sessionKey', 'occupiedStart', 'occupiedEnd')
     .all();
-  const isFull = units.some((unit) => {
+  return units.some((unit) => {
     const bySession = new Map<string, TimeInterval[]>();
     for (const row of others) {
       if (row.resourceId === unit.resourceId) {
@@ -73,8 +66,4 @@ export async function checkPlaces(
     const depth = unit.resourceId === null ? 1 : (places.get(unit.resourceId) ?? 1);
     return listOverlaps(intervalsAtDepth(taken, depth), unit.occupied);
   });
-  const pooled = new Set(
-    [...places].filter(([, count]) => count > 1).map(([resourceId]) => resourceId),
-  );
-  return { isFull, pooled };
 }

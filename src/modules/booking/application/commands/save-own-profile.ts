@@ -29,11 +29,7 @@ export class SaveOwnProfile {
 
     return access
       .authorizeWebsite('booking.profile.own', input.websiteId)
-      .andThen((authorized) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.employeeActor, authorized.actor).map(
-          () => authorized,
-        ),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.employeeActor))
       .andThen((authorized) =>
         loadOwnEmployee(this.deps, authorized).andThen((context) => {
           if (context === null) {

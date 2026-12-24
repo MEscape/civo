@@ -1,6 +1,5 @@
 import type { SlotView } from './booking-views';
 import type { DayInput } from './location-inputs';
-import type { AffectedBookingView } from './location-views';
 import type { LocationNameView } from './service-views';
 import type { PhysicalResourceKind } from '../../domain/ports/resource-admin.repository';
 
@@ -30,6 +29,8 @@ export interface ResourceTodayView {
   readonly busy: readonly ResourceBusyView[];
   /** The most bookings that hold it at one moment today. */
   readonly peak: number;
+  /** The location has more bookings today than were read: the resource may be busier than this. */
+  readonly isTruncated: boolean;
 }
 
 /** `blocked`: a block covers today (maintenance); `inactive`: switched off. */
@@ -75,11 +76,4 @@ export interface ResourceView extends ResourceSummaryView {
   readonly locationWeekly: readonly DayInput[];
   readonly blocks: readonly ResourceBlockView[];
   readonly version: string;
-}
-
-/** The existing bookings a change would leave without the resource. */
-export interface ResourceImpactView {
-  readonly affected: readonly AffectedBookingView[];
-  /** More bookings exist than one answer carries: treat the answer as incomplete. */
-  readonly isTruncated: boolean;
 }

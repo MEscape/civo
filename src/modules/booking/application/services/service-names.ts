@@ -1,25 +1,24 @@
 import type { InfrastructureAppError } from '@lib/errors';
 import type { AppResultAsync } from '@lib/result';
-
-import { MAX_LOCATIONS_NAMED } from '../booking-limits';
+import { isDefined, unique } from '@lib/utils';
 
 import type { BookingLocationId } from '../../domain/models/ids';
 import type { ServiceOrigin } from '../../domain/models/service-origin';
 import type { BookingScope } from '../../domain/ports/booking.repository';
-import type { StoredLocation } from '../../domain/ports/location-admin.repository';
-import type { TimeZone } from '../../domain/time/time-zone';
 import type { ServiceAdminDependencies } from '../booking-dependencies';
 import type { LocationNameView, ServiceOriginView } from '../contracts/service-views';
 
 export type LocationNames = ReadonlyMap<BookingLocationId, string>;
 
+/** The names of the given locations; where a service knows of none, `null` is left out. */
 export function loadLocationNames(
   deps: Pick<ServiceAdminDependencies, 'locations'>,
   scope: BookingScope,
+  ids: ReadonlyArray<BookingLocationId | null>,
 ): AppResultAsync<LocationNames, InfrastructureAppError> {
   return deps.locations
-    .listNames(scope, MAX_LOCATIONS_NAMED)
-    .map(({ locations }) => new Map(locations.map((location) => [location.id, location.name])));
+    .findByIds(scope, unique(ids.filter(isDefined)))
+    .map((found) => new Map([...found].map(([id, { name }]) => [id, name])));
 }
 
 export function nameView(id: BookingLocationId, names: LocationNames): LocationNameView | null {
@@ -36,22 +35,4 @@ export function toOriginView(origin: ServiceOrigin, names: LocationNames): Servi
     case 'linked':
       return { kind: 'linked', from: nameView(origin.homeLocationId, names) };
   }
-}
-
-export function loadLocationZones(
-  deps: Pick<ServiceAdminDependencies, 'locations'>,
-  scope: BookingScope,
-): AppResultAsync<ReadonlyMap<BookingLocationId, TimeZone>, InfrastructureAppError> {
-  return deps.locations
-    .listNames(scope, MAX_LOCATIONS_NAMED)
-    .map(({ locations }) => new Map(locations.map((location) => [location.id, location.zone])));
-}
-
-export function loadLocationsById(
-  deps: Pick<ServiceAdminDependencies, 'locations'>,
-  scope: BookingScope,
-): AppResultAsync<ReadonlyMap<BookingLocationId, StoredLocation>, InfrastructureAppError> {
-  return deps.locations
-    .list(scope, { limit: MAX_LOCATIONS_NAMED, offset: 0 })
-    .map((locations) => new Map(locations.map((location) => [location.id, location])));
 }

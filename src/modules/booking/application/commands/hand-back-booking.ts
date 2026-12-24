@@ -34,9 +34,7 @@ export class HandBackBooking {
 
     return this.deps.access
       .authorizeWebsite('booking.claim.own', input.websiteId)
-      .andThen((access) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.claimActor, access.actor).map(() => access),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.claimActor))
       .andThen((access) =>
         retryOnStale(() =>
           findEmployeeBooking(this.deps, access, input.bookingId).andThen(

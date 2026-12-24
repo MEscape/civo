@@ -2,15 +2,10 @@ import type { ConflictAppError, InfrastructureAppError, ValidationAppError } fro
 import { errAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
-import {
-  BOOKING_ERROR_CODES as CODES,
-  bookingConflict,
-  tooManyHolds,
-} from '../../domain/errors/booking-errors';
+import { tooManyHolds } from '../../domain/errors/booking-errors';
 import { createHold } from '../../domain/lifecycle/booking-hold';
 import { privateSessionKey } from '../../domain/models/booking-session';
 import { snapshotOf } from '../../domain/models/service-snapshot';
-import { assessSlot } from '../../domain/scheduling/slot-engine';
 import { localDateOf } from '../../domain/time/time-zone';
 import { MAX_LIVE_HOLDS_PER_WEBSITE } from '../booking-limits';
 import { toPublicBookingView } from '../booking-view-mappers';
@@ -21,6 +16,7 @@ import { resolveScopeWithinBudget } from '../services/limit-visitor';
 import { loadBookable } from '../services/load-bookable';
 import { recordLostRace } from '../services/persist-change';
 import { parseStart } from '../services/request-parsing';
+import { requireSlot } from '../services/require-slot';
 import { retryOnLostRace } from '../services/retry-on-stale';
 import { loadScheduling } from '../services/scheduling-context';
 
@@ -83,20 +79,15 @@ export class HoldSlot {
                     startRules: 'customer',
                   }),
             )
-            .andThen((scheduling) => {
-              const assessment = assessSlot(scheduling, start);
-              if (assessment.kind === 'rejected') {
-                return errAsync(
-                  bookingConflict(CODES.slotUnavailable, 'The time is not available.'),
-                );
-              }
+            .andThen((scheduling) => requireSlot(scheduling, start))
+            .andThen((slot) => {
               const id = identity.nextId();
               return createHold({
                 id,
                 service,
                 locationId: location.id,
                 channel: 'online',
-                slot: assessment.slot,
+                slot,
                 now,
                 holdMinutes: HOLD_DURATION,
               }).asyncAndThen((booking) =>

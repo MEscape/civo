@@ -4,7 +4,7 @@ import type { AppResult, AppResultAsync } from '@lib/result';
 
 import { assessCandidates } from '../../domain/assignment/assignment-eligibility';
 import { rankCandidates } from '../../domain/assignment/assignment-ranking';
-import { NO_UNIT, findOpenUnit } from '../../domain/assignment/booking-assignment';
+import { firstOpenRequirement } from '../../domain/assignment/booking-assignment';
 import {
   BOOKING_VALIDATION_CODES,
   fieldValidationFailed,
@@ -38,8 +38,8 @@ function requirementOf(
   { readonly index: number; readonly requirement: ServiceRequirement },
   ValidationAppError
 > {
-  const open = requirements.findIndex((_, index) => findOpenUnit(booking, index) !== NO_UNIT);
-  const index = asked ?? Math.max(open, 0);
+  // A booking with nothing open is asked about to give its place to somebody else: the first one.
+  const index = asked ?? Math.max(firstOpenRequirement(booking, requirements), 0);
   const requirement = requirements[index];
   return requirement === undefined
     ? err(fieldValidationFailed('requirementIndex', BOOKING_VALIDATION_CODES.idInvalid))

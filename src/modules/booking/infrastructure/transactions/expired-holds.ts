@@ -12,12 +12,12 @@ import type { WriteScope } from '../prisma/tenant-ownership';
  * of `expireHold` in the domain (status `expired`, no expiry kept) applied to many bookings in one
  * statement under its precondition (status `held`, expiry reached).
  */
-export async function expireHolds(
+async function expireHolds(
   { tx, scope, now }: WriteScope,
   bookingIds: readonly string[],
-): Promise<number> {
+): Promise<void> {
   if (bookingIds.length === 0) {
-    return 0;
+    return;
   }
   const ids = [...bookingIds];
   const stamp = toRecordInstant(now);
@@ -32,13 +32,12 @@ export async function expireHolds(
       .where((unit) => unit.booking.some({ status: 'EXPIRED' }))
       .updateAndCount({ isActive: false });
   }
-  return expired;
 }
 
 /**
  * Releases the holds that ran out where they stand in the way of `resourceIds` during `span`. An
- * expired hold stops blocking by the clock alone, but the exclusion constraint knows nothing of
- * clocks: its rows must be deactivated before a newcomer can take the place.
+ * expired hold stops blocking by the clock alone, but `isAnyResourceFull` counts active rows without
+ * looking at it: they must be deactivated before a newcomer can take the place.
  */
 export async function releaseExpiredHoldsOn(
   write: WriteScope,

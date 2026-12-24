@@ -34,8 +34,19 @@ export interface EmployeeSetUp extends NewEmployee {
 }
 
 export interface BookingWithdrawal {
-  readonly bookingIds: readonly BookingId[];
+  /** `upcoming`: every one that has not begun, found by the write itself: there are too many to list. */
+  readonly bookingIds: readonly BookingId[] | 'upcoming';
   readonly actorId: ActorId;
+}
+
+/**
+ * The upcoming bookings of the employee a change was judged on. The write refuses it as stale when
+ * they were given another one since: nobody has looked at what the change does to that one.
+ */
+export interface ReviewedBookings {
+  readonly ids: readonly BookingId[];
+  /** The locations that were looked at. */
+  readonly locationIds: readonly BookingLocationId[] | 'all';
 }
 
 export interface EmployeeChange {
@@ -44,6 +55,8 @@ export interface EmployeeChange {
   readonly now: Instant;
   readonly notice?: readonly ManagerChangePart[];
   readonly withdraw?: BookingWithdrawal;
+  /** Absent when the change frees nobody's time, or when there were too many bookings to look at. */
+  readonly reviewed?: ReviewedBookings;
 }
 
 export interface WithdrawnBooking {
@@ -53,7 +66,7 @@ export interface WithdrawnBooking {
 
 export interface EmployeeSaveOutcome {
   readonly saved: StoredEmployee;
-  readonly withdrawnBookingIds: readonly WithdrawnBooking[];
+  readonly withdrawn: readonly WithdrawnBooking[];
 }
 
 export interface EmployeeMove {
@@ -61,6 +74,7 @@ export interface EmployeeMove {
     readonly stored: StoredEmployee;
     readonly expected: Instant;
     readonly withdraw: BookingWithdrawal;
+    readonly reviewed?: ReviewedBookings;
   };
   readonly create: EmployeeSetUp;
   readonly now: Instant;
@@ -69,7 +83,7 @@ export interface EmployeeMove {
 export interface EmployeeMoveOutcome {
   readonly left: StoredEmployee;
   readonly created: StoredEmployee;
-  readonly withdrawnBookingIds: readonly WithdrawnBooking[];
+  readonly withdrawn: readonly WithdrawnBooking[];
 }
 
 export type EmployeeWriteError = ConflictAppError | NotFoundAppError | InfrastructureAppError;

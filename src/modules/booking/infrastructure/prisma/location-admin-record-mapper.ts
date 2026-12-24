@@ -5,31 +5,20 @@ import { err } from '@lib/result';
 import type { AppResult } from '@lib/result';
 
 import { bookingDataInvalid } from '../../domain/errors/booking-errors';
-import { toBookingLocationId } from '../../domain/models/ids';
-import { parseTimeZone } from '../../domain/time/time-zone';
 
-import { readAvailability, writeAvailability } from './availability-record-mapper';
+import { writeAvailability } from './availability-record-mapper';
+import { LOCATION_SELECT, toLocation } from './booking-location-record-mapper';
 import { readInstant } from './instant-record-mapper';
 
+import type { LocationRecord } from './booking-location-record-mapper';
 import type { NewLocation, StoredLocation } from '../../domain/ports/location-admin.repository';
 
-export interface LocationAdminRecord {
-  readonly id: string;
-  readonly name: string;
-  readonly address: string | null;
-  readonly timeZone: string;
-  readonly isActive: boolean;
-  readonly openingHours: unknown;
+export interface LocationAdminRecord extends LocationRecord {
   readonly updatedAt: InstantRecord;
 }
 
 export const LOCATION_ADMIN_SELECT = [
-  'id',
-  'name',
-  'address',
-  'timeZone',
-  'isActive',
-  'openingHours',
+  ...LOCATION_SELECT,
   'updatedAt',
 ] as const satisfies ReadonlyArray<keyof LocationAdminRecord>;
 
@@ -37,20 +26,10 @@ export const LOCATION_ADMIN_SELECT = [
 export function toStoredLocation(
   record: LocationAdminRecord,
 ): AppResult<StoredLocation, InfrastructureAppError> {
-  const zone = parseTimeZone(record.timeZone);
   const updatedAt = readInstant(record.updatedAt);
-  if (zone === null || updatedAt === null) {
-    return err(bookingDataInvalid('location'));
-  }
-  return readAvailability(record.openingHours).map((openingHours) => ({
-    id: toBookingLocationId(record.id),
-    name: record.name,
-    address: record.address,
-    zone,
-    isActive: record.isActive,
-    openingHours,
-    updatedAt,
-  }));
+  return updatedAt === null
+    ? err(bookingDataInvalid('location'))
+    : toLocation(record).map((facts) => ({ ...facts, updatedAt }));
 }
 
 /** The columns a write sets, from what the rules hold; the hours become the stored JSON shape. */

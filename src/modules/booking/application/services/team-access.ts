@@ -36,10 +36,14 @@ export interface EmployeeContext {
 export function placesOf(
   deps: Pick<TeamDependencies, 'locations'>,
   scope: BookingScope,
-): AppResultAsync<PlaceOption[], InfrastructureAppError> {
-  return deps.locations
-    .listNames(scope, MAX_LOCATIONS_NAMED)
-    .map(({ locations }) => locations.map(({ id, name }) => ({ id, name })));
+): AppResultAsync<
+  { readonly places: readonly PlaceOption[]; readonly isTruncated: boolean },
+  InfrastructureAppError
+> {
+  return deps.locations.listNames(scope, MAX_LOCATIONS_NAMED).map(({ locations, isTruncated }) => ({
+    places: locations.map(({ id, name }) => ({ id, name })),
+    isTruncated,
+  }));
 }
 
 export function coverageRulesOf(context: Pick<EmployeeContext, 'employee' | 'places'>) {
@@ -49,6 +53,28 @@ export function coverageRulesOf(context: Pick<EmployeeContext, 'employee' | 'pla
   };
 }
 
+/** The places to choose from, and every one the employee already covers, listed or not. */
+function placesFor(
+  deps: Pick<TeamDependencies, 'locations'>,
+  scope: BookingScope,
+  { coverage }: StoredEmployee,
+): AppResultAsync<PlaceOption[], InfrastructureAppError> {
+  return placesOf(deps, scope).andThen(({ places }) => {
+    const listed = new Set(places.map(({ id }) => id));
+    const unlisted = unique(coverage.map(({ locationId }) => locationId)).filter(
+      (id) => !listed.has(id),
+    );
+    return unlisted.length === 0
+      ? okAsync([...places])
+      : deps.locations
+          .findByIds(scope, unlisted)
+          .map((found) => [
+            ...places,
+            ...[...found.values()].map(({ id, name }) => ({ id, name })),
+          ]);
+  });
+}
+
 function withPlaces(
   deps: Pick<TeamDependencies, 'locations'>,
   scope: BookingScope,
@@ -56,7 +82,7 @@ function withPlaces(
 ): AppResultAsync<EmployeeContext, NotFoundAppError | InfrastructureAppError> {
   return ResultAsync.combine([
     locationOfEmployee(deps, scope, employee),
-    placesOf(deps, scope),
+    placesFor(deps, scope, employee),
   ] as const).map(([location, places]) => ({ scope, employee, location, places }));
 }
 

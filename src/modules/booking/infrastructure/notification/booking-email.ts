@@ -20,6 +20,10 @@ export interface BookingEmailOptions {
 /** A subject is one line: whatever was typed into a service name cannot add a header or a break. */
 const oneLine = (text: string) => text.replaceAll(/\s+/gu, ' ').trim();
 
+/** Puts the values into the placeholders of a text in one pass, so text a person typed is never read as a placeholder or a pattern. */
+const fill = (text: string, values: Readonly<Record<string, string>>) =>
+  text.replaceAll(/\{(\w+)\}/gu, (placeholder, key: string) => values[key] ?? placeholder);
+
 /**
  * The message for one change to a booking, in the visitor's language and the website's look, with
  * the time on the location's clock (the place the visitor must be at). A message that confirms or
@@ -34,7 +38,7 @@ export function renderBookingEmail(
   const date = (options: Intl.DateTimeFormatOptions) =>
     formatDate(notice.start, locale, notice.zone, options);
   const service = notice.serviceName ?? copy.appointment;
-  const when = `${date({ dateStyle: 'full', timeStyle: 'short' })} (${copy.localTime.replace('{zone}', notice.zone)})`;
+  const when = `${date({ dateStyle: 'full', timeStyle: 'short' })} (${fill(copy.localTime, { zone: notice.zone })})`;
   const where = [notice.locationName, notice.locationAddress].filter(isDefined);
   const name = notice.recipientName?.trim() ?? '';
   const isLive = notice.kind !== 'cancelled';
@@ -43,11 +47,9 @@ export function renderBookingEmail(
     {
       locale,
       title,
-      subject: oneLine(
-        subject.replace('{service}', service).replace('{date}', date({ dateStyle: 'medium' })),
-      ),
-      ...(name === '' ? {} : { greeting: copy.greeting.replace('{name}', name) }),
-      intro: intro.replace('{service}', service),
+      subject: oneLine(fill(subject, { service, date: date({ dateStyle: 'medium' }) })),
+      ...(name === '' ? {} : { greeting: fill(copy.greeting, { name }) }),
+      intro: fill(intro, { service }),
       facts: [
         { label: copy.when, value: when },
         { label: copy.where, value: where.join(', ') },
@@ -70,7 +72,7 @@ export function renderBookingEmail(
       summary: oneLine(service),
       location: where.join(', '),
       description: `${copy.reference}: ${notice.reference}`,
-      reminder: copy.calendar.reminder.replace('{service}', oneLine(service)),
+      reminder: fill(copy.calendar.reminder, { service: oneLine(service) }),
       filename: copy.calendar.filename,
     },
     now,

@@ -39,6 +39,12 @@ export const serviceLocationsOf = ({ tenantId, websiteId }: BookingScope, source
 export const resourcesOf = ({ tenantId, websiteId }: BookingScope, source: Source = db) =>
   source.orm.public.BookableResource.where({ tenantId, websiteId });
 
+/** The calendars in use: active employee resources that belong to a member. */
+export const calendarsOf = (scope: BookingScope, source: Source = db) =>
+  resourcesOf(scope, source)
+    .where({ type: 'employee', isActive: true })
+    .where((resource) => resource.assignedActorId.isNotNull());
+
 export const locationsOf = ({ tenantId, websiteId }: BookingScope, source: Source = db) =>
   source.orm.public.BookingLocation.where({ tenantId, websiteId });
 

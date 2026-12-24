@@ -24,7 +24,7 @@ export function originAt(
     : { kind: 'copy', fromLocationId: copiedFromLocationId };
 }
 
-/** Whether the shared definition is the location's own to change alone (it is not shared with anybody). */
+/** Whether more than one location offers the service: a change to its definition reaches them all. */
 export function isSharedElsewhere(service: Pick<StoredService, 'locations'>): boolean {
   return service.locations.length > 1;
 }

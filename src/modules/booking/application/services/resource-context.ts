@@ -1,5 +1,5 @@
 import type { InfrastructureAppError, NotFoundAppError } from '@lib/errors';
-import { ResultAsync, errAsync } from '@lib/result';
+import { ResultAsync, err, errAsync, ok } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { locationNotFound } from '../../domain/errors/booking-errors';
@@ -41,11 +41,12 @@ export function loadResourceContext(
         locationId: location.id,
         limit: MAX_BLOCKING_BOOKINGS_PER_QUERY,
       }),
-    ] as const).map(([{ users, isTruncated }, { bookings }]) => ({
+    ] as const).map(([{ users, isTruncated }, { bookings, isComplete }]) => ({
       location,
       users,
       isUsersTruncated: isTruncated,
       today: bookings.map(({ booking }) => booking),
+      isTodayTruncated: !isComplete,
       now,
     }));
   });
@@ -63,15 +64,14 @@ export function loadNewResourceContext(
   const { scope, locationId, now } = request;
   return deps.locations.findById(scope, locationId).andThen((location) =>
     location === null
-      ? errAsync(locationNotFound())
-      : ResultAsync.fromSafePromise(
-          Promise.resolve<ResourceContext>({
-            location,
-            users: [],
-            isUsersTruncated: false,
-            today: [],
-            now,
-          }),
-        ),
+      ? err(locationNotFound())
+      : ok({
+          location,
+          users: [],
+          isUsersTruncated: false,
+          today: [],
+          isTodayTruncated: false,
+          now,
+        }),
   );
 }

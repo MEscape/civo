@@ -1,6 +1,6 @@
 import type { InfrastructureAppError, NotFoundAppError, ValidationAppError } from '@lib/errors';
 import { clampToLastPage, offsetOf, pageCountOf, resolvePageRequest } from '@lib/pagination';
-import { ResultAsync, ok } from '@lib/result';
+import { ok } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { parseBookingLocationId } from '../../domain/models/ids';
@@ -34,36 +34,39 @@ export class ListAdoptableServices {
     return access.authorizeWebsite('booking.configure', input.websiteId).andThen(({ scope }) =>
       parsedSource.asyncAndThen((sourceId) =>
         loadLocation(this.deps, scope, input.locationId).andThen((location) =>
-          ResultAsync.combine([
-            services.listAdoptable(scope, location.id, SERVICE_LIMITS.listMax),
-            loadLocationNames(this.deps, scope),
-          ] as const).map(([found, names]): AdoptablePageView => {
-            const search = input.search?.trim().toLowerCase() ?? '';
-            const matching = found.services
-              .filter(
-                (service) =>
-                  (search === '' || service.name.toLowerCase().includes(search)) &&
-                  (sourceId === undefined || service.offeredAt.includes(sourceId)),
-              )
-              .map((service) => toAdoptableView(service, names))
-              .sort((a, b) => a.name.localeCompare(b.name));
-            const paging = clampToLastPage(
-              resolvePageRequest(input.page, ADOPTABLE_PAGE_LIMITS),
-              matching.length,
-            );
-            const start = offsetOf(paging);
-            const sourceIds = new Set(found.services.flatMap((service) => service.offeredAt));
-            return {
-              location: { id: location.id, name: location.name },
-              items: matching.slice(start, start + paging.pageSize),
-              page: paging.page,
-              pageSize: paging.pageSize,
-              total: matching.length,
-              pageCount: pageCountOf(matching.length, paging.pageSize),
-              sources: [...sourceIds].flatMap((id) => nameView(id, names) ?? []),
-              isTruncated: found.isTruncated,
-            };
-          }),
+          services.listAdoptable(scope, location.id, SERVICE_LIMITS.listMax).andThen((found) =>
+            loadLocationNames(
+              this.deps,
+              scope,
+              found.services.flatMap(({ offeredAt }) => offeredAt),
+            ).map((names): AdoptablePageView => {
+              const search = input.search?.trim().toLowerCase() ?? '';
+              const matching = found.services
+                .filter(
+                  (service) =>
+                    (search === '' || service.name.toLowerCase().includes(search)) &&
+                    (sourceId === undefined || service.offeredAt.includes(sourceId)),
+                )
+                .map((service) => toAdoptableView(service, names))
+                .sort((a, b) => a.name.localeCompare(b.name));
+              const paging = clampToLastPage(
+                resolvePageRequest(input.page, ADOPTABLE_PAGE_LIMITS),
+                matching.length,
+              );
+              const start = offsetOf(paging);
+              const sourceIds = new Set(found.services.flatMap((service) => service.offeredAt));
+              return {
+                location: { id: location.id, name: location.name },
+                items: matching.slice(start, start + paging.pageSize),
+                page: paging.page,
+                pageSize: paging.pageSize,
+                total: matching.length,
+                pageCount: pageCountOf(matching.length, paging.pageSize),
+                sources: [...sourceIds].flatMap((id) => nameView(id, names) ?? []),
+                isTruncated: found.isTruncated,
+              };
+            }),
+          ),
         ),
       ),
     );

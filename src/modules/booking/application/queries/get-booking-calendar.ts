@@ -1,9 +1,9 @@
-import type { InfrastructureAppError, ValidationAppError } from '@lib/errors';
+import type { InfrastructureAppError, NotFoundAppError, ValidationAppError } from '@lib/errors';
 import { ResultAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { MAX_CALENDAR_BOOKINGS, MAX_CALENDAR_DAYS } from '../booking-limits';
-import { countsOf, daysView, resolveBookingFilter, viewsOf } from '../services/booking-filter';
+import { countsOf, daysView, loadViews, resolveBookingFilter } from '../services/booking-filter';
 import { currentInstant } from '../services/clock-instant';
 import { mayContactCustomers } from '../services/contact-access';
 
@@ -13,7 +13,7 @@ import type { GetBookingCalendarInput } from '../contracts/booking-inputs';
 import type { BookingCalendarView } from '../contracts/booking-views';
 
 export type GetBookingCalendarError =
-  BookingAccessError | ValidationAppError | InfrastructureAppError;
+  BookingAccessError | ValidationAppError | NotFoundAppError | InfrastructureAppError;
 
 export class GetBookingCalendar {
   constructor(private readonly deps: EmployeeAreaDependencies) {}
@@ -41,15 +41,17 @@ export class GetBookingCalendar {
                 limit: MAX_CALENDAR_BOOKINGS + 1,
               }),
               countsOf(this.deps, scope, filter.query),
-            ] as const).map(([stored, counts]): BookingCalendarView => ({
-              days: daysView(filter.days),
-              items: viewsOf(stored.slice(0, MAX_CALENDAR_BOOKINGS), filter.locations, {
-                websiteId: scope.websiteId,
+            ] as const).andThen(([stored, counts]) =>
+              loadViews(this.deps, scope, {
+                stored: stored.slice(0, MAX_CALENDAR_BOOKINGS),
                 withCustomer,
-              }),
-              isTruncated: stored.length > MAX_CALENDAR_BOOKINGS,
-              counts,
-            })),
+              }).map((items): BookingCalendarView => ({
+                days: daysView(filter.days),
+                items,
+                isTruncated: stored.length > MAX_CALENDAR_BOOKINGS,
+                counts,
+              })),
+            ),
           ),
         ),
       );

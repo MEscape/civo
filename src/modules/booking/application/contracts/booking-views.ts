@@ -47,7 +47,7 @@ export interface BookingView {
   readonly end: string;
   readonly units: readonly UnitView[];
   /** `open`: some employee unit waits; `assigned`: none does. */
-  readonly assignment: Exclude<AssignmentState, 'conflict'>;
+  readonly assignment: AssignmentState;
   readonly customer: BookingCustomer | null;
   readonly holdExpiresAt: string | null;
   readonly rescheduleCount: number;
@@ -134,13 +134,13 @@ export interface BookingNamesView {
     readonly today: string;
   }>;
   readonly services: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-  /** The website has more services than the answer names. */
-  readonly isServicesTruncated: boolean;
   readonly resources: ReadonlyArray<{
     readonly id: string;
     readonly name: string;
     readonly type: ResourceKind;
   }>;
+  /** The website has more locations, services or resources than the answer names. */
+  readonly isTruncated: boolean;
 }
 
 export interface FitView {
@@ -165,6 +165,13 @@ export interface OpenBookingView {
   readonly booking: EmployeeBookingView;
   readonly fit: FitView;
   readonly labels: BookingLabelsView;
+}
+
+/** The open bookings on offer to an employee, best fit first. */
+export interface OpenBookingsView {
+  readonly items: readonly OpenBookingView[];
+  /** The website has more open bookings than were looked at: later ones may be missing. */
+  readonly isTruncated: boolean;
 }
 
 export interface CandidateView {

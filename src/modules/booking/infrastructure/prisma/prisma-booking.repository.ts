@@ -42,6 +42,7 @@ import type {
   BookingListQuery,
   BookingRepository,
   BookingScope,
+  BookingStateCountQuery,
   BookingStateCounts,
   BookingWriteError,
   OpenBookingQuery,
@@ -141,7 +142,7 @@ export class PrismaBookingRepository implements BookingRepository {
 
   count(
     scope: BookingScope,
-    query: BookingListQuery,
+    query: BookingCountQuery,
   ): AppResultAsync<number, InfrastructureAppError> {
     if (query.statuses.length === 0) {
       return okAsync(0);
@@ -156,7 +157,7 @@ export class PrismaBookingRepository implements BookingRepository {
 
   countByState(
     scope: BookingScope,
-    query: BookingCountQuery,
+    query: BookingStateCountQuery,
   ): AppResultAsync<BookingStateCounts, InfrastructureAppError> {
     return fromThrowableAsync(
       () => readStateCounts(scope, query),
@@ -202,7 +203,7 @@ export class PrismaBookingRepository implements BookingRepository {
 
   listOpen(
     scope: BookingScope,
-    { now, locationId, limit }: OpenBookingQuery,
+    { now, locationId, startsIn, limit }: OpenBookingQuery,
   ): AppResultAsync<readonly StoredBooking[], InfrastructureAppError> {
     return fromThrowableAsync(async () => {
       let query = bookingsWithUnits(scope)
@@ -211,6 +212,11 @@ export class PrismaBookingRepository implements BookingRepository {
         .where((booking) => booking.assignments.some({ resourceId: null }));
       if (locationId !== undefined) {
         query = query.where({ locationId });
+      }
+      if (startsIn !== undefined) {
+        query = query
+          .where((booking) => booking.start.gte(toRecordInstant(startsIn.start)))
+          .where((booking) => booking.start.lt(toRecordInstant(startsIn.end)));
       }
       return query
         .orderBy([(booking) => booking.start.asc(), (booking) => booking.id.asc()])
@@ -232,9 +238,9 @@ export class PrismaBookingRepository implements BookingRepository {
         retryTransient(() =>
           db.transaction(async (tx): Promise<WriteOutcome> => {
             const write: WriteScope = { tx, scope, now };
-            const reservation = await reserve(write, stored);
-            if (reservation.kind === 'refused') {
-              return reservation;
+            const refusal = await reserve(write, stored);
+            if (refusal !== null) {
+              return refusal;
             }
             const stamp = toRecordInstant(now);
             await tx.orm.public.Booking.select('id').create({
@@ -245,7 +251,7 @@ export class PrismaBookingRepository implements BookingRepository {
               createdAt: stamp,
               updatedAt: stamp,
             });
-            await storeUnits(write, stored, { ...stored, pooled: reservation.pooled });
+            await storeUnits(write, stored, stored);
             return {
               kind: 'stored',
               stored: {

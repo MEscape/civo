@@ -32,9 +32,7 @@ export class MarkBookingNoShow {
 
     return this.deps.access
       .authorizeWebsite('booking.manage', input.websiteId)
-      .andThen((access) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, access.actor).map(() => access),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor))
       .andThen((access) =>
         recordStaffOutcome(this.deps, {
           access,

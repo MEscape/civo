@@ -115,14 +115,6 @@ export interface GetStaffSlotsInput {
   readonly locationId?: string | undefined;
 }
 
-/** An employee's own bookings in a span of start times. */
-export interface GetMyBookingsInput {
-  /** The website the work is in, authorized by the use case before anything is read. */
-  readonly websiteId: string;
-  readonly from: string;
-  readonly to: string;
-}
-
 /** A signed-in person's request that names nothing but the website it is for. */
 export interface WebsiteTargetInput {
   readonly websiteId: string;

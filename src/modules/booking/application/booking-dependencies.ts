@@ -71,8 +71,8 @@ export interface ServiceAdminDependencies extends Pick<
 > {
   readonly audit: BookingAuditLog;
   readonly services: ServiceAdminRepository;
-  readonly locations: Pick<LocationAdminRepository, 'findById' | 'list' | 'listNames'>;
-  readonly resources: Pick<BookableResourceRepository, 'list' | 'listSummaries'>;
+  readonly locations: Pick<LocationAdminRepository, 'findById' | 'findByIds' | 'listNames'>;
+  readonly resources: Pick<BookableResourceRepository, 'findByIds' | 'list' | 'listSummaries'>;
   readonly bookings: Pick<BookingRepository, 'list' | 'count'>;
 }
 

@@ -17,10 +17,8 @@ import type {
 import type { DaySchedule, TimeRange, WeeklyHours } from '../../domain/scheduling/weekly-hours';
 
 /**
- * The stored shape of opening hours and working hours, as the first version of the module wrote it
- * and as the seed writes it: a week, Monday first, of ranges and breaks as `HH:mm` text, and dated
- * exceptions. The administration (P06, P08) may change what it writes; this reader is the one
- * place that knows the shape.
+ * The stored shape of opening hours and working hours: a week, Monday first, of ranges and breaks as
+ * `HH:mm` text, and dated exceptions. This file is the one place that knows it.
  */
 interface StoredRange {
   readonly start: string;

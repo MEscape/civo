@@ -2,9 +2,10 @@ import type { AppResultAsync } from '@lib/result';
 
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
 import { currentInstant } from '../services/clock-instant';
-import { leaveTeam } from '../services/leave-team';
+import { planLeaving } from '../services/leave-team';
 import { withinActorLimit } from '../services/limit-actor';
 import { parseVersion } from '../services/parse-version';
+import { recordWithdrawn } from '../services/record-withdrawn';
 import { loadManagedEmployee } from '../services/team-access';
 
 import type { BookingAccessError } from '../../domain/ports/booking-access.port';
@@ -20,21 +21,17 @@ export class RemoveTeamMember {
   constructor(private readonly deps: TeamDependencies) {}
 
   execute(input: RemoveTeamMemberInput): AppResultAsync<TeamLeftView, RemoveTeamMemberError> {
-    const { access, audit } = this.deps;
+    const { access, audit, team } = this.deps;
     const now = currentInstant(this.deps.clock);
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen((authorized) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
-          () => authorized,
-        ),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor))
       .andThen(({ actor, scope }) =>
         loadManagedEmployee(this.deps, scope, input.employeeId).andThen(({ employee, location }) =>
           parseVersion('expectedVersion', input.expectedVersion)
             .asyncAndThen((expected) =>
-              leaveTeam(this.deps, {
+              planLeaving(this.deps, {
                 scope,
                 employee,
                 location,
@@ -44,7 +41,9 @@ export class RemoveTeamMember {
                 actorId: actor.id,
               }),
             )
-            .map(({ saved, released }) => {
+            .andThen((leave) => team.save(scope, { ...leave, now }))
+            .map(({ saved, withdrawn }) => {
+              recordWithdrawn(audit, { scope, actorId: actor.id, resourceId: saved.id }, withdrawn);
               audit.record({
                 type: 'booking.team_member_removed',
                 actorId: actor.id,
@@ -53,12 +52,12 @@ export class RemoveTeamMember {
                 resourceId: saved.id,
                 locationId: saved.locationId,
                 memberId: saved.actorId,
-                leftOpen: released,
+                leftOpen: withdrawn.length,
               });
               return {
                 websiteId: scope.websiteId,
                 employeeId: saved.id,
-                releasedBookings: released,
+                releasedBookings: withdrawn.length,
               };
             }),
         ),

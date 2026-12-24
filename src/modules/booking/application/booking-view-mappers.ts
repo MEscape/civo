@@ -52,7 +52,7 @@ export function toEmployeeBookingView(
       resourceType: unit.resourceType,
       resourceId: unit.resourceId,
     })),
-    assignment: assignmentStateOf(booking, false) === 'open' ? 'open' : 'assigned',
+    assignment: assignmentStateOf(booking),
     holdExpiresAt: optionalAt(booking.holdExpiresAt, zone),
     rescheduleCount: booking.rescheduleCount,
     cancelledAt: optionalAt(booking.cancelledAt, zone),

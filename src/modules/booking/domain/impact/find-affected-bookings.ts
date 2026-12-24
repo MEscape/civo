@@ -3,7 +3,7 @@ import { compareIds } from '../models/ids';
 import { intervalsAtDepth, listCovers, listOverlaps, mergeIntervals } from '../time/time-interval';
 
 import type { Booking } from '../models/booking';
-import type { BookableResourceId, BookingId, BookingLocationId } from '../models/ids';
+import type { BookableResourceId, BookingLocationId } from '../models/ids';
 import type { Instant } from '../time/instant';
 import type { TimeInterval } from '../time/time-interval';
 
@@ -35,7 +35,7 @@ export type AvailabilityLoss =
 export type AffectedReason = 'outside-opening-hours' | 'resource-unavailable' | 'over-capacity';
 
 export interface AffectedBooking {
-  readonly bookingId: BookingId;
+  readonly booking: Booking;
   readonly reason: AffectedReason;
 }
 
@@ -46,28 +46,45 @@ export interface AffectedInput {
   readonly now: Instant;
 }
 
-function isAffected(
-  booking: Booking,
+/**
+ * The check of one booking against a loss. What it looks up is worked out once for all bookings:
+ * for places the time the resource is over-full, otherwise the time that remains, merged, because
+ * the lookups expect a normalized list.
+ */
+function affectedCheck(
+  bookings: readonly Booking[],
   loss: AvailabilityLoss,
-  lost: readonly TimeInterval[],
-): AffectedReason | null {
-  if (loss.kind === 'places') {
-    return heldResourceIds(booking).includes(loss.resourceId) &&
-      listOverlaps(lost, spanOfResource(booking, loss.resourceId))
-      ? 'over-capacity'
-      : null;
+): (booking: Booking) => AffectedReason | null {
+  switch (loss.kind) {
+    case 'places': {
+      const { resourceId, places } = loss;
+      const isHolder = (booking: Booking) => heldResourceIds(booking).includes(resourceId);
+      const overFull = intervalsAtDepth(
+        bookings.filter(isHolder).map((booking) => spanOfResource(booking, resourceId)),
+        places + 1,
+      );
+      return (booking) =>
+        isHolder(booking) && listOverlaps(overFull, spanOfResource(booking, resourceId))
+          ? 'over-capacity'
+          : null;
+    }
+    case 'opening-hours': {
+      const open = mergeIntervals(loss.remaining);
+      return (booking) =>
+        booking.locationId === loss.locationId &&
+        !listCovers(open, { start: booking.start, end: booking.end })
+          ? 'outside-opening-hours'
+          : null;
+    }
+    case 'resource': {
+      const working = mergeIntervals(loss.remaining);
+      return (booking) =>
+        heldResourceIds(booking).includes(loss.resourceId) &&
+        !listCovers(working, spanOfResource(booking, loss.resourceId))
+          ? 'resource-unavailable'
+          : null;
+    }
   }
-  const remaining = lost;
-  if (loss.kind === 'opening-hours') {
-    return booking.locationId === loss.locationId &&
-      !listCovers(remaining, { start: booking.start, end: booking.end })
-      ? 'outside-opening-hours'
-      : null;
-  }
-  return heldResourceIds(booking).includes(loss.resourceId) &&
-    !listCovers(remaining, spanOfResource(booking, loss.resourceId))
-    ? 'resource-unavailable'
-    : null;
 }
 
 /**
@@ -84,22 +101,11 @@ export function findAffectedBookings(input: AffectedInput): AffectedBooking[] {
   const bookings = input.bookings.filter(
     (booking) => isBlocking(booking, now) && booking.end > now,
   );
-  // Computed once for all bookings: for places, where the resource is over-full; otherwise what
-  // remains, merged, because the lookups below expect a normalized list.
-  const lost =
-    loss.kind === 'places'
-      ? intervalsAtDepth(
-          bookings
-            .filter((booking) => heldResourceIds(booking).includes(loss.resourceId))
-            .map((booking) => spanOfResource(booking, loss.resourceId)),
-          loss.places + 1,
-        )
-      : mergeIntervals(loss.remaining);
+  const reasonOf = affectedCheck(bookings, loss);
   return bookings
     .flatMap((booking) => {
-      const reason = isAffected(booking, loss, lost);
+      const reason = reasonOf(booking);
       return reason === null ? [] : [{ booking, reason }];
     })
-    .sort((a, b) => a.booking.start - b.booking.start || compareIds(a.booking.id, b.booking.id))
-    .map(({ booking, reason }) => ({ bookingId: booking.id, reason }));
+    .sort((a, b) => a.booking.start - b.booking.start || compareIds(a.booking.id, b.booking.id));
 }

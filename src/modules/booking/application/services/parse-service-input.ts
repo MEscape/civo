@@ -1,7 +1,7 @@
 import type { ValidationAppError } from '@lib/errors';
 import { err, ok } from '@lib/result';
 import type { AppResult } from '@lib/result';
-import { isBlank, unique } from '@lib/utils';
+import { isBlank, literalGuard, unique } from '@lib/utils';
 
 import {
   BOOKING_VALIDATION_CODES as CODES,
@@ -11,14 +11,13 @@ import { CHANGE_ACTORS } from '../../domain/models/bookable-service';
 import { createSlotRules } from '../../domain/scheduling/slot-rules';
 import { MAX_HORIZON_DAYS } from '../../domain/scheduling/start-window';
 import { parseMinutes } from '../../domain/time/minutes';
+import { MINUTES_PER_DAY } from '../../domain/time/time-of-day';
 import { EMPLOYEE_NEEDS, SERVICE_LIMITS as LIMITS } from '../contracts/booking-constraints';
 
 import type { ChangeActor } from '../../domain/models/bookable-service';
 import type { Minutes } from '../../domain/time/minutes';
 import type { EmployeeNeed } from '../contracts/booking-constraints';
 import type { ServiceInput } from '../contracts/service-inputs';
-
-const MINUTES_PER_DAY = 1440;
 
 /** The part of a service every location that has it shares, as the rules hold it. */
 export interface ParsedSharedPart {
@@ -53,10 +52,8 @@ export interface ParsedService {
   readonly local: ParsedLocalPart;
 }
 
-const isEmployeeNeed = (value: string): value is EmployeeNeed =>
-  EMPLOYEE_NEEDS.some((need) => need === value);
-const isChangeActor = (value: string): value is ChangeActor =>
-  CHANGE_ACTORS.some((actor) => actor === value);
+const isEmployeeNeed = literalGuard(EMPLOYEE_NEEDS);
+const isChangeActor = literalGuard(CHANGE_ACTORS);
 
 /** The bag every reader of the form reports its field errors into. */
 type ErrorBag = ReturnType<typeof createBookingErrorBag>;

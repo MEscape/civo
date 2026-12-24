@@ -1,7 +1,7 @@
-import type { InfrastructureAppError, ValidationAppError } from '@lib/errors';
-import { Result, err, ok } from '@lib/result';
+import type { InfrastructureAppError, NotFoundAppError, ValidationAppError } from '@lib/errors';
+import { Result, err, ok, okAsync } from '@lib/result';
 import type { AppResult, AppResultAsync } from '@lib/result';
-import { invariant, keyBy } from '@lib/utils';
+import { invariant } from '@lib/utils';
 
 import {
   BOOKING_VALIDATION_CODES as CODES,
@@ -21,16 +21,16 @@ import { localDateOf, parseTimeZone } from '../../domain/time/time-zone';
 import { MAX_LOCATIONS_NAMED } from '../booking-limits';
 import { toBookingView } from '../booking-view-mappers';
 
+import { locationsOfBookings } from './booking-zones';
 import { parseDateRange } from './request-parsing';
 
 import type { BookingStatus } from '../../domain/models/booking';
-import type { BookingLocationId, WebsiteId } from '../../domain/models/ids';
+import type { BookingLocationId } from '../../domain/models/ids';
 import type {
-  BookingCountQuery,
+  BookingStateCountQuery,
   BookingScope,
   StoredBooking,
 } from '../../domain/ports/booking.repository';
-import type { LocationSummaryRecord } from '../../domain/ports/location-admin.repository';
 import type { Instant } from '../../domain/time/instant';
 import type { LocalDateRange } from '../../domain/time/local-date-range';
 import type { TimeInterval } from '../../domain/time/time-interval';
@@ -39,15 +39,13 @@ import type { EmployeeAreaDependencies } from '../booking-dependencies';
 import type { BookingFilterInput, BookingListState } from '../contracts/booking-inputs';
 import type { BookingStateCountsView, BookingView } from '../contracts/booking-views';
 
-type Reads = Pick<EmployeeAreaDependencies, 'bookings' | 'locationAdmin'>;
-type LocationZonesById = ReadonlyMap<BookingLocationId, LocationSummaryRecord>;
+type Reads = Pick<EmployeeAreaDependencies, 'bookings' | 'locationAdmin' | 'locations'>;
 
 export interface BookingFilter {
   readonly days: LocalDateRange;
-  readonly query: BookingCountQuery;
+  readonly query: BookingStateCountQuery;
   readonly statuses: readonly BookingStatus[];
   readonly assignment?: 'open' | 'assigned';
-  readonly locations: LocationZonesById;
 }
 
 const parsedUtc = parseTimeZone('UTC');
@@ -75,7 +73,7 @@ function parseOptional<T>(
 function parseIds(
   input: BookingFilterInput,
 ): AppResult<
-  Pick<BookingCountQuery, 'locationId' | 'serviceId' | 'resourceId'>,
+  Pick<BookingStateCountQuery, 'locationId' | 'serviceId' | 'resourceId'>,
   ValidationAppError
 > {
   return Result.combine([
@@ -89,14 +87,23 @@ function parseIds(
   }));
 }
 
-function zonesOf(
-  locations: LocationZonesById,
+/** The clocks a day is read on: the chosen location's, or those of every location that is named. */
+function loadZones(
+  deps: Reads,
+  scope: BookingScope,
   locationId: BookingLocationId | undefined,
-): readonly [TimeZone, ...TimeZone[]] {
-  const chosen = locationId === undefined ? undefined : locations.get(locationId);
-  const zones = chosen === undefined ? [...locations.values()].map((l) => l.zone) : [chosen.zone];
-  const [first, ...rest] = zones;
-  return first === undefined ? [UTC_ZONE] : [first, ...rest];
+): AppResultAsync<readonly [TimeZone, ...TimeZone[]], InfrastructureAppError> {
+  const chosen =
+    locationId === undefined ? okAsync(null) : deps.locations.findById(scope, locationId);
+  return chosen.andThen((location) =>
+    location === null
+      ? deps.locationAdmin
+          .listNames(scope, MAX_LOCATIONS_NAMED)
+          .map(({ locations: [first, ...rest] }): readonly [TimeZone, ...TimeZone[]] =>
+            first === undefined ? [UTC_ZONE] : [first.zone, ...rest.map(({ zone }) => zone)],
+          )
+      : okAsync([location.zone] as const),
+  );
 }
 
 function spanOf(
@@ -116,15 +123,12 @@ export function resolveBookingFilter(
 ): AppResultAsync<BookingFilter, ValidationAppError | InfrastructureAppError> {
   const { input, now, maxDays } = request;
   return parseIds(input).asyncAndThen((ids) =>
-    deps.locationAdmin.listNames(scope, MAX_LOCATIONS_NAMED).andThen(({ locations: listed }) => {
-      const locations = keyBy(listed, (location) => location.id);
-      const zones = zonesOf(locations, ids.locationId);
+    loadZones(deps, scope, ids.locationId).andThen((zones) => {
       const from = input.from ?? formatLocalDate(localDateOf(now, zones[0]));
       const reference = input.reference?.trim().toUpperCase();
       return parseDateRange({ from, to: input.to ?? from }, maxDays).andThen((days) =>
         spanOf(days, zones).map((span): BookingFilter => ({
           days,
-          locations,
           ...selectionOf(input.state),
           query: {
             span,
@@ -141,7 +145,7 @@ export function resolveBookingFilter(
 export function countsOf(
   deps: Reads,
   scope: BookingScope,
-  query: BookingCountQuery,
+  query: BookingStateCountQuery,
 ): AppResultAsync<BookingStateCountsView, InfrastructureAppError> {
   return deps.bookings.countByState(scope, query).map(({ byStatus, openConfirmed }) => {
     const of = (status: BookingStatus) => byStatus[status] ?? 0;
@@ -158,19 +162,25 @@ export function countsOf(
   });
 }
 
-export function viewsOf(
-  stored: readonly StoredBooking[],
-  locations: LocationZonesById,
-  view: { readonly websiteId: WebsiteId; readonly withCustomer: boolean },
-): BookingView[] {
-  return stored.flatMap((one) => {
-    const location = locations.get(one.booking.locationId);
-    if (location === undefined) {
-      return [];
-    }
-    const full = toBookingView(one, location.zone, view.websiteId);
-    return [view.withCustomer ? full : { ...full, customer: null }];
-  });
+/** The bookings as a manager sees them, each on the clock of its location. */
+export function loadViews(
+  deps: Reads,
+  scope: BookingScope,
+  {
+    stored,
+    withCustomer,
+  }: { readonly stored: readonly StoredBooking[]; readonly withCustomer: boolean },
+): AppResultAsync<BookingView[], NotFoundAppError | InfrastructureAppError> {
+  return locationsOfBookings(deps, scope, stored).map((places) =>
+    stored.flatMap((one) => {
+      const place = places.get(one.booking.locationId);
+      if (place === undefined) {
+        return [];
+      }
+      const full = toBookingView(one, place.zone, scope.websiteId);
+      return [withCustomer ? full : { ...full, customer: null }];
+    }),
+  );
 }
 
 export const daysView = (days: LocalDateRange) => ({

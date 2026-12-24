@@ -1,10 +1,7 @@
 import type { ConflictAppError, InfrastructureAppError, ValidationAppError } from '@lib/errors';
-import { errAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
-import { BOOKING_ERROR_CODES as CODES, bookingConflict } from '../../domain/errors/booking-errors';
 import { rescheduleBooking } from '../../domain/lifecycle/booking-lifecycle';
-import { assessSlot } from '../../domain/scheduling/slot-engine';
 import { localDateOf } from '../../domain/time/time-zone';
 import { toPublicBookingView } from '../booking-view-mappers';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
@@ -15,6 +12,7 @@ import { resolveScopeWithinBudget } from '../services/limit-visitor';
 import { loadOwnBookingScheduling } from '../services/own-booking-scheduling';
 import { recordLostRace, saveChange } from '../services/persist-change';
 import { parseStart } from '../services/request-parsing';
+import { requireSlot } from '../services/require-slot';
 import { retryOnLostRace } from '../services/retry-on-stale';
 
 import type { BookingWriteError } from '../../domain/ports/booking.repository';
@@ -61,20 +59,18 @@ export class RescheduleOwnBooking {
               range: { from: day, to: day },
               now,
             })
-              .andThen((scheduling) => {
-                const assessment = assessSlot(scheduling, start);
-                return assessment.kind === 'rejected'
-                  ? errAsync(bookingConflict(CODES.slotUnavailable, 'The time is not available.'))
-                  : rescheduleBooking({
-                      booking: stored.booking,
-                      service,
-                      slot: assessment.slot,
-                      actor: 'customer',
-                      now,
-                    }).asyncAndThen((moved) =>
-                      saveChange(this.deps, { scope, before: stored, next: moved, now }),
-                    );
-              })
+              .andThen((scheduling) => requireSlot(scheduling, start))
+              .andThen((slot) =>
+                rescheduleBooking({
+                  booking: stored.booking,
+                  service,
+                  slot,
+                  actor: 'customer',
+                  now,
+                }).asyncAndThen((moved) =>
+                  saveChange(this.deps, { scope, before: stored, next: moved, now }),
+                ),
+              )
               .mapErr(
                 recordLostRace(this.deps, { scope, serviceId: service.id, stage: 'reschedule' }),
               )

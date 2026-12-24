@@ -1,3 +1,6 @@
+import type { InfrastructureAppError } from '@lib/errors';
+import { combine, err, ok } from '@lib/result';
+import type { AppResult } from '@lib/result';
 import { MS_PER_MINUTE, isDefined } from '@lib/utils';
 
 import { canServeRequirement } from '../../domain/assignment/assignment-eligibility';
@@ -29,7 +32,7 @@ async function loadOverlappingOpenBookings(
   write: WriteScope,
   booking: NewBooking['booking'],
   searchSpan: TimeInterval,
-): Promise<StoredBooking[]> {
+): Promise<AppResult<StoredBooking[], InfrastructureAppError>> {
   const records = await bookingsOf(write.scope, write.tx)
     .where({ locationId: booking.locationId })
     .where((row) => row.id.neq(booking.id))
@@ -42,21 +45,15 @@ async function loadOverlappingOpenBookings(
     .select(...BOOKING_SELECT)
     .include('assignments', (units) => units.select(...ASSIGNMENT_SELECT))
     .all();
-
-  const active: StoredBooking[] = [];
-  for (const record of records) {
-    const parsed = toStoredBooking(record);
-    if (parsed.isOk() && isBlocking(parsed.value.booking, write.now)) {
-      active.push(parsed.value);
-    }
-  }
-  return active;
+  return combine(records.map(toStoredBooking)).map((all) =>
+    all.filter((stored) => isBlocking(stored.booking, write.now)),
+  );
 }
 
 async function loadActiveEmployees(
   write: WriteScope,
   locationId: BookingLocationId,
-): Promise<BookableResource[]> {
+): Promise<AppResult<BookableResource[], InfrastructureAppError>> {
   const [ownEmployees, visitingEmployees] = await Promise.all([
     resourcesOf(write.scope, write.tx)
       .where({ type: 'employee', isActive: true, locationId })
@@ -69,15 +66,7 @@ async function loadActiveEmployees(
       .select(...RESOURCE_SELECT)
       .all(),
   ]);
-
-  const employeesById = new Map<string, BookableResource>();
-  for (const record of [...ownEmployees, ...visitingEmployees]) {
-    const parsed = toResource(record);
-    if (parsed.isOk()) {
-      employeesById.set(parsed.value.id, parsed.value);
-    }
-  }
-  return [...employeesById.values()];
+  return combine([...ownEmployees, ...visitingEmployees].map(toResource));
 }
 
 function appendBusyInterval(
@@ -155,7 +144,15 @@ function collectOpenDemands(params: {
   return demands;
 }
 
-export async function hasOpenPoolCapacity(write: WriteScope, stored: NewBooking): Promise<boolean> {
+/**
+ * Whether the employees who can still be given a booking are enough for this one and every open one
+ * beside it. A stored row that cannot be read fails the check: counted as absent, it would let two
+ * bookings be promised the same person.
+ */
+export async function hasOpenPoolCapacity(
+  write: WriteScope,
+  stored: NewBooking,
+): Promise<AppResult<boolean, InfrastructureAppError>> {
   const { booking } = stored;
   const incomingOpenUnits = booking.assignments.filter(
     (unit) => unit.resourceType === 'employee' && unit.resourceId === null,
@@ -164,7 +161,7 @@ export async function hasOpenPoolCapacity(write: WriteScope, stored: NewBooking)
     (unit) => unit.resourceType === 'employee' && unit.resourceId !== null,
   );
   if (incomingOpenUnits.length === 0 && !hasIncomingEmployeeAssignment) {
-    return true;
+    return ok(true);
   }
 
   const slack = SLOT_RULE_LIMITS.bufferMax * MS_PER_MINUTE;
@@ -172,24 +169,34 @@ export async function hasOpenPoolCapacity(write: WriteScope, stored: NewBooking)
     start: asInstant(booking.occupied.start - slack),
     end: asInstant(booking.occupied.end + slack),
   };
-  const otherOpen = await loadOverlappingOpenBookings(write, booking, searchSpan);
+  const openRead = await loadOverlappingOpenBookings(write, booking, searchSpan);
+  if (openRead.isErr()) {
+    return err(openRead.error);
+  }
+  const otherOpen = openRead.value;
   if (incomingOpenUnits.length === 0 && otherOpen.length === 0) {
-    return true;
+    return ok(true);
   }
 
   const locationRecord = await locationsOf(write.scope, write.tx)
     .where({ id: booking.locationId })
     .select(...LOCATION_SELECT)
     .first();
-  const locationResult = locationRecord === null ? null : toLocation(locationRecord);
-  if (locationResult === null || locationResult.isErr()) {
-    return false;
+  if (locationRecord === null) {
+    return ok(false);
   }
-  const location = locationResult.value;
-
-  const employees = await loadActiveEmployees(write, booking.locationId);
+  const locationRead = toLocation(locationRecord);
+  if (locationRead.isErr()) {
+    return err(locationRead.error);
+  }
+  const employeesRead = await loadActiveEmployees(write, booking.locationId);
+  if (employeesRead.isErr()) {
+    return err(employeesRead.error);
+  }
+  const location = locationRead.value;
+  const employees = employeesRead.value;
   if (employees.length === 0) {
-    return false;
+    return ok(false);
   }
 
   const window = {
@@ -224,5 +231,5 @@ export async function hasOpenPoolCapacity(write: WriteScope, stored: NewBooking)
     employees,
     schedules,
   });
-  return demands.length === 0 || matchResources(demands) !== null;
+  return ok(demands.length === 0 || matchResources(demands) !== null);
 }

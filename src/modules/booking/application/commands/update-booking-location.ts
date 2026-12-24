@@ -18,17 +18,15 @@ import {
 } from '../../domain/errors/booking-errors';
 import { parseBookingLocationId } from '../../domain/models/ids';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
+import { NO_IMPACT, needsAcknowledgement } from '../services/booking-impact';
 import { currentInstant } from '../services/clock-instant';
 import { withinActorLimit } from '../services/limit-actor';
 import { changedSections } from '../services/location-changes';
-import {
-  countFutureBookings,
-  findNewlyAffected,
-  hasFutureLiveBookings,
-} from '../services/location-impact';
+import { findNewlyAffected, hasFutureLiveBookings } from '../services/location-impact';
 import { toLocationView } from '../services/location-views';
 import { parseLocationInput } from '../services/parse-location-input';
 import { parseVersion } from '../services/parse-version';
+import { countUpcoming } from '../services/upcoming-bookings';
 
 import type { BookingAccessError } from '../../domain/ports/booking-access.port';
 import type { BookingScope } from '../../domain/ports/booking.repository';
@@ -36,7 +34,7 @@ import type { StoredLocation } from '../../domain/ports/location-admin.repositor
 import type { Instant } from '../../domain/time/instant';
 import type { LocationAdminDependencies } from '../booking-dependencies';
 import type { UpdateLocationInput } from '../contracts/location-inputs';
-import type { LocationImpactView, LocationView } from '../contracts/location-views';
+import type { LocationView } from '../contracts/location-views';
 import type { ActorLimitError } from '../services/limit-actor';
 import type { ParsedLocation } from '../services/parse-location-input';
 
@@ -48,8 +46,6 @@ export type UpdateBookingLocationError =
   | ConflictAppError
   | InfrastructureAppError;
 
-const NO_IMPACT: LocationImpactView = { affected: [], isTruncated: false };
-
 export class UpdateBookingLocation {
   constructor(private readonly deps: LocationAdminDependencies) {}
 
@@ -59,11 +55,7 @@ export class UpdateBookingLocation {
 
     return access
       .authorizeWebsite('booking.configure', input.websiteId)
-      .andThen((authorized) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, authorized.actor).map(
-          () => authorized,
-        ),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor))
       .andThen(({ actor, scope }) =>
         Result.combine([
           parseBookingLocationId(input.locationId),
@@ -118,7 +110,7 @@ export class UpdateBookingLocation {
           : okAsync(NO_IMPACT),
       )
       .andThen((found) =>
-        (found.affected.length > 0 || found.isTruncated) && !input.acknowledgeImpact
+        needsAcknowledgement(found) && !input.acknowledgeImpact
           ? errAsync(locationImpactUnacknowledged())
           : locations
               .save(scope, {
@@ -140,9 +132,11 @@ export class UpdateBookingLocation {
               }),
       )
       .andThen((saved) =>
-        countFutureBookings(this.deps, { scope, locationId: saved.id, now }).map((count) =>
-          toLocationView(saved, scope.websiteId, count),
-        ),
+        countUpcoming(this.deps, scope, {
+          from: now,
+          statuses: ['confirmed'],
+          locationId: saved.id,
+        }).map((count) => toLocationView(saved, scope.websiteId, count)),
       );
   }
 }

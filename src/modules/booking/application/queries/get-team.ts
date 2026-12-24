@@ -33,22 +33,30 @@ export class GetTeam {
             team.listVisiting(scope, location.id, MAX_RESOURCES_PER_WEBSITE),
             employeeNames(this.deps, scope.websiteId),
             placesOf(this.deps, scope),
-          ] as const).andThen(([listed, visiting, { names, isTruncated }, places]) =>
+          ] as const).andThen(([listed, visiting, { names, isTruncated }, choices]) =>
             team.findActorIdsIn(scope, [...names.keys()]).map((hasCalendar): TeamView => ({
               location: { id: location.id, name: location.name },
-              members: listed.members.map((employee) =>
-                toTeamMemberSummary(employee, {
-                  location,
-                  name: names.get(employee.actorId),
-                  places,
-                }),
-              ),
-              moveTargets: places.filter(({ id }) => id !== location.id),
-              visitors: visitorsOf(visiting.members, { here: location.id, names, places }),
+              members: listed.members
+                .map((employee) =>
+                  toTeamMemberSummary(employee, {
+                    location,
+                    name: names.get(employee.actorId),
+                    places: choices.places,
+                  }),
+                )
+                // The list shows the name of the account, which may differ from the calendar's.
+                .sort((a, b) => a.name.localeCompare(b.name)),
+              moveTargets: choices.places.filter(({ id }) => id !== location.id),
+              visitors: visitorsOf(visiting.members, {
+                here: location.id,
+                names,
+                places: choices.places,
+              }),
               candidates: [...names]
                 .filter(([id]) => !hasCalendar.has(id))
                 .map(([actorId, name]) => ({ actorId, name })),
-              isTruncated: isTruncated || listed.isTruncated || visiting.isTruncated,
+              isTruncated:
+                isTruncated || listed.isTruncated || visiting.isTruncated || choices.isTruncated,
             })),
           );
         }),

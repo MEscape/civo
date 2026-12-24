@@ -2,7 +2,7 @@ import type { InstantRecord } from '@lib/db';
 import type { InfrastructureAppError } from '@lib/errors';
 import { err, ok } from '@lib/result';
 import type { AppResult } from '@lib/result';
-import { isPlainObject, isString } from '@lib/utils';
+import { isPlainObject, isString, literalGuard } from '@lib/utils';
 
 import { bookingDataInvalid } from '../../domain/errors/booking-errors';
 import { CALENDAR_CHANGED, MESSAGE_KINDS } from '../../domain/models/actor-message';
@@ -17,7 +17,7 @@ import { instantToDate, parseInstant } from '../../domain/time/instant';
 
 import { readInstant, readOptionalInstant } from './instant-record-mapper';
 
-import type { ActorMessage, CalendarNotice, MessageKind } from '../../domain/models/actor-message';
+import type { ActorMessage, CalendarNotice } from '../../domain/models/actor-message';
 import type { Booking } from '../../domain/models/booking';
 import type { ManagerChangePart } from '../../domain/models/employee-calendar';
 
@@ -45,10 +45,10 @@ export function toCalendarParams({ locationId, parts }: CalendarNotice) {
   return { locationId, parts: [...parts] };
 }
 
-const isKind = (value: string): value is MessageKind =>
-  (MESSAGE_KINDS as readonly string[]).includes(value);
+const isKind = literalGuard(MESSAGE_KINDS);
+const isManagerPart = literalGuard(MANAGER_CHANGE_PARTS);
 const isPart = (value: unknown): value is ManagerChangePart =>
-  isString(value) && (MANAGER_CHANGE_PARTS as readonly string[]).includes(value);
+  isString(value) && isManagerPart(value);
 
 const textOf = (params: Record<string, unknown>, key: string) => {
   const value = params[key];

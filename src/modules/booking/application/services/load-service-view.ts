@@ -5,10 +5,10 @@ import type { AppResultAsync } from '@lib/result';
 import { bookingDataInvalid } from '../../domain/errors/booking-errors';
 import { SERVICE_LIMITS } from '../contracts/booking-constraints';
 
-import { countFutureServiceBookings } from './service-bookings';
 import { loadLocationNames } from './service-names';
-import { loadResourcesServing } from './service-resources';
+import { findServing } from './service-resources';
 import { toServiceView } from './service-views';
+import { countUpcoming } from './upcoming-bookings';
 
 import type { ServiceAtLocation } from './load-service-at-location';
 import type { StoredService } from '../../domain/models/stored-service';
@@ -27,18 +27,25 @@ export function loadServiceView(
   },
 ): AppResultAsync<ServiceView, InfrastructureAppError> {
   const { scope, found, now } = request;
-  const { service, location } = found;
+  const { service, location, setting } = found;
   const count = (locationId?: typeof location.id) =>
-    countFutureServiceBookings(deps, {
-      scope,
+    countUpcoming(deps, scope, {
+      from: now,
+      statuses: ['confirmed'],
       serviceId: service.id,
       ...(locationId === undefined ? {} : { locationId }),
-      now,
     });
 
   return ResultAsync.combine([
-    loadLocationNames(deps, scope),
-    loadResourcesServing(deps, scope, location.id),
+    loadLocationNames(deps, scope, [
+      service.homeLocationId,
+      service.copiedFromLocationId,
+      ...service.locations.map((part) => part.locationId),
+    ]),
+    findServing(deps, scope, {
+      locationId: location.id,
+      ids: setting.resources.map((link) => link.resourceId),
+    }),
     deps.services.countResourceUse(scope, SERVICE_LIMITS.listMax),
     count(location.id),
     count(),

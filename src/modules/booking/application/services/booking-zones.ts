@@ -11,7 +11,7 @@ import type { BookingScope, StoredBooking } from '../../domain/ports/booking.rep
 import type { BookingDependencies } from '../booking-dependencies';
 
 export function locationsOfBookings(
-  deps: Pick<BookingDependencies, 'locations'>,
+  deps: { readonly locations: Pick<BookingDependencies['locations'], 'findByIds'> },
   scope: BookingScope,
   bookings: readonly StoredBooking[],
 ): AppResultAsync<

@@ -8,7 +8,6 @@ import { assignmentNoticesOf } from '../../domain/models/actor-message';
 import { privateSessionKey } from '../../domain/models/booking-session';
 import { snapshotOf } from '../../domain/models/service-snapshot';
 import { normalizeEmail } from '../../domain/policies/customer-access';
-import { assessSlot } from '../../domain/scheduling/slot-engine';
 import { localDateOf } from '../../domain/time/time-zone';
 import { toBookingView } from '../booking-view-mappers';
 import { BOOKING_RATE_LIMITS } from '../rate-limits';
@@ -19,6 +18,7 @@ import { withinActorLimit } from '../services/limit-actor';
 import { loadBookable } from '../services/load-bookable';
 import { recordLostRace } from '../services/persist-change';
 import { parseStart } from '../services/request-parsing';
+import { requireSlot } from '../services/require-slot';
 import { retryOnLostRace } from '../services/retry-on-stale';
 import { loadScheduling } from '../services/scheduling-context';
 
@@ -58,9 +58,7 @@ export class CreateBookingAsStaff {
 
     return this.deps.access
       .authorizeWebsite('booking.manage', input.websiteId)
-      .andThen((access) =>
-        withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor, access.actor).map(() => access),
-      )
+      .andThen(withinActorLimit(this.deps, BOOKING_RATE_LIMITS.staffActor))
       .andThen(({ actor, scope }) =>
         parseStart(input.start).asyncAndThen((start) =>
           loadBookable(this.deps, scope, {
@@ -86,52 +84,53 @@ export class CreateBookingAsStaff {
             range,
             now,
             startRules: 'staff',
-          }).andThen((scheduling) => {
-            const assessment = assessSlot(scheduling, start);
-            if (assessment.kind === 'rejected') {
-              return errAsync(bookingConflict(CODES.slotUnavailable, 'The time is not available.'));
-            }
-            return createHold({
-              id,
-              service,
-              locationId: location.id,
-              channel: 'staff',
-              slot: assessment.slot,
-              now,
-              holdMinutes: HOLD_DURATION,
-            })
-              .andThen((held) =>
-                confirmBooking({ booking: held, service, customer: input.customer, now }),
-              )
-              .asyncAndThen((booking) =>
-                bookings.create(
-                  scope,
-                  {
-                    booking,
-                    placement: {
-                      reference: identity.nextReference(),
-                      participants: 1,
-                      sessionKey: privateSessionKey(id),
-                      sessionCapacity: 1,
-                      snapshot: snapshotOf(service),
+          })
+            .andThen((scheduling) => requireSlot(scheduling, start))
+            .andThen((slot) =>
+              createHold({
+                id,
+                service,
+                locationId: location.id,
+                channel: 'staff',
+                slot,
+                now,
+                holdMinutes: HOLD_DURATION,
+              })
+                .andThen((held) =>
+                  confirmBooking({ booking: held, service, customer: input.customer, now }),
+                )
+                .asyncAndThen((booking) =>
+                  bookings.create(
+                    scope,
+                    {
+                      booking,
+                      placement: {
+                        reference: identity.nextReference(),
+                        participants: 1,
+                        sessionKey: privateSessionKey(id),
+                        sessionCapacity: 1,
+                        snapshot: snapshotOf(service),
+                      },
+                      notices: assignmentNoticesOf(null, booking),
+                      actorId: actor.id,
                     },
-                    notices: assignmentNoticesOf(null, booking),
-                    actorId: actor.id,
-                  },
-                  now,
+                    now,
+                  ),
                 ),
-              );
-          }),
+            ),
         )
           .map((stored) => ({ stored, isReplay: false }))
           .orElse((error) =>
-            error.code === CODES.bookingIdTaken && input.requestKey !== undefined
+            // The booking a first try stored takes its id, and may well fill the time asked for.
+            error.kind === 'conflict' && input.requestKey !== undefined
               ? this.replay(scope, id, {
                   serviceId: service.id,
                   locationId: location.id,
                   start,
                   email: normalizeEmail(input.customer.email),
-                }).map((stored) => ({ stored, isReplay: true }))
+                }).andThen((stored) =>
+                  stored === null ? err(error) : ok({ stored, isReplay: true }),
+                )
               : errAsync(error),
           )
           .mapErr(recordLostRace(this.deps, { scope, serviceId: service.id, stage: 'create' }))
@@ -157,6 +156,7 @@ export class CreateBookingAsStaff {
       });
   }
 
+  /** The booking stored under the request key; `null` when none is. */
   private replay(
     scope: BookingScope,
     id: BookingId,
@@ -166,10 +166,12 @@ export class CreateBookingAsStaff {
       readonly start: Instant;
       readonly email: string | null;
     },
-  ): AppResultAsync<StoredBooking, BookingWriteError> {
+  ): AppResultAsync<StoredBooking | null, BookingWriteError> {
     return this.deps.bookings.findById(scope, id).andThen((found) => {
+      if (found === null) {
+        return ok(null);
+      }
       const same =
-        found !== null &&
         found.booking.serviceId === expected.serviceId &&
         found.booking.locationId === expected.locationId &&
         found.booking.start === expected.start &&

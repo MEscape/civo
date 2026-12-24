@@ -5,7 +5,7 @@ import type { AppResult } from '@lib/result';
 import { BOOKING_ERROR_CODES as CODES, bookingConflict } from '../errors/booking-errors';
 import { isActionAllowed, requireAction } from '../lifecycle/booking-actions';
 import { hasStarted } from '../lifecycle/booking-lifecycle';
-import { hasOpenUnits } from '../models/booking';
+import { hasOpenUnits, isBlocking } from '../models/booking';
 
 import { assessEligibility } from './assignment-eligibility';
 
@@ -15,12 +15,10 @@ import type { Assignment, Booking } from '../models/booking';
 import type { BookableResourceId } from '../models/ids';
 import type { Instant } from '../time/instant';
 
-export type AssignmentState = 'open' | 'assigned' | 'conflict';
+/** Whether a booking still waits for a resource. Not a status: the lifecycle knows nothing of it. */
+export type AssignmentState = 'open' | 'assigned';
 
-export function assignmentStateOf(booking: Booking, hasConflict: boolean): AssignmentState {
-  if (hasConflict) {
-    return 'conflict';
-  }
+export function assignmentStateOf(booking: Booking): AssignmentState {
   return hasOpenUnits(booking) ? 'open' : 'assigned';
 }
 
@@ -40,6 +38,11 @@ export function findOpenUnit(booking: Booking, requirementIndex: number): number
   return booking.assignments.findIndex(
     (unit) => unit.requirementIndex === requirementIndex && unit.resourceId === null,
   );
+}
+
+/** The place of the first requirement that still waits for a resource; `NO_UNIT` when none does. */
+export function firstOpenRequirement(booking: Booking, requirements: readonly unknown[]): number {
+  return requirements.findIndex((_, index) => findOpenUnit(booking, index) !== NO_UNIT);
 }
 
 /**
@@ -177,13 +180,18 @@ export function releaseAssignment(input: ReleaseInput): AppResult<Booking, Confl
   });
 }
 
+/**
+ * Takes a resource that is no longer there off a booking that has not begun: a confirmed one, or a
+ * time a visitor is still reserving, which would otherwise be confirmed with it. `null` when there is
+ * nothing to take off.
+ */
 export function withdrawResource(
   booking: Booking,
   resourceId: BookableResourceId,
   now: Instant,
 ): Booking | null {
   const isHeld = booking.assignments.some((unit) => unit.resourceId === resourceId);
-  if (!isHeld || !isActionAllowed(booking.status, 'unassign') || hasStarted(booking, now)) {
+  if (!isHeld || !isBlocking(booking, now) || hasStarted(booking, now)) {
     return null;
   }
   return {
