@@ -24,6 +24,8 @@ export interface MappedRecordsRequest {
   readonly datasetId: string;
   readonly websiteId: string;
   readonly window: ReadWindow;
+  /** Read as many records as the source allows at once instead of failing when `limit` is more. */
+  readonly shouldFitSourceBudget?: boolean;
 }
 
 type GetMappedDatasetRecordsError =
@@ -89,20 +91,24 @@ export class GetMappedDatasetRecords {
             return errAsync(datasetNotMapped());
           }
 
+          const snapshot = readSnapshotSourceConfig(source.config);
+          const budget = snapshot?.windowPolicy?.maxRecords;
+          const readWindow =
+            request.shouldFitSourceBudget === true && budget !== undefined
+              ? { ...window.value, limit: Math.min(window.value.limit, budget) }
+              : window.value;
+
           return connector
-            .fetchBody(source, { window: window.value, path: dataset.path })
+            .fetchBody(source, { window: readWindow, path: dataset.path })
             .map((body) => {
-              const snapshot = readSnapshotSourceConfig(source.config);
               const mapped = mapRecords({
                 mapping,
                 body,
                 hash: (text) => hasher.hash(text),
-                limit: window.value.limit,
+                limit: readWindow.limit,
               });
               return {
-                ...(snapshot?.windowPolicy === undefined
-                  ? {}
-                  : { maxWindowRecords: snapshot.windowPolicy.maxRecords }),
+                ...(budget === undefined ? {} : { maxWindowRecords: budget }),
                 ...(snapshot === null ? {} : { provenance: snapshot.provenance }),
                 datasetId: dataset.id,
                 canonicalKind: dataset.canonicalKind,

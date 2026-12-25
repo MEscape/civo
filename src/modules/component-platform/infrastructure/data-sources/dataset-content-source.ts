@@ -130,6 +130,7 @@ export class DatasetContentSource implements ContentSource {
       datasetId: request.datasetId,
       websiteId: request.websiteId,
       window: request.window,
+      shouldFitSourceBudget: request.shouldFitSourceBudget ?? false,
     })
       .mapErr(toSourceError)
       .andThen((view): AppResultAsync<ContentBatch<K>, ContentSourceError> =>

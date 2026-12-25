@@ -23,6 +23,7 @@ interface MappedMapRequest {
     /** Absent for the whole world. */
     readonly bounds?: MapDatasetWindow['bounds'] | undefined;
   };
+  readonly shouldFitSourceBudget?: boolean;
 }
 
 interface MappedMapRecords {
@@ -107,6 +108,7 @@ export class DatasetMapSource implements MapDatasets {
         datasetId,
         websiteId,
         window: { limit: count, offset: 0, ...(area === undefined ? {} : { bounds: area }) },
+        shouldFitSourceBudget: true,
       });
     return ask(limit).andThen((view) =>
       area === undefined || view.isAreaApplied || limit >= this.maxRecords

@@ -82,6 +82,12 @@ async function TrendChartBody({
     );
   }
 
+  const maxWindow = Math.min(
+    LIST_LIMITS.dataset.max,
+    maxWindowRecords ?? LIST_LIMITS.dataset.max,
+    hasMore ? LIST_LIMITS.dataset.max : initialRecordCount,
+  );
+
   return (
     <MetricTrendChartWindow
       initial={{ points: series.points, unit: series.unit, resolution: series.resolution, hasMore }}
@@ -91,15 +97,8 @@ async function TrendChartBody({
         series: series.name,
         category: props.category,
       }}
-      initialLimit={hasMore ? props.limit : Math.min(props.limit, initialRecordCount)}
-      bounds={{
-        ...LIST_LIMITS.dataset,
-        max: Math.min(
-          LIST_LIMITS.dataset.max,
-          maxWindowRecords ?? LIST_LIMITS.dataset.max,
-          hasMore ? LIST_LIMITS.dataset.max : initialRecordCount,
-        ),
-      }}
+      initialLimit={Math.min(props.limit, maxWindow)}
+      bounds={{ ...LIST_LIMITS.dataset, max: maxWindow }}
       labels={{
         group: t('metricTrendChart.window.group'),
         zoomIn: t('metricTrendChart.window.zoomIn'),

@@ -283,6 +283,7 @@ describe('DatasetMapSource', () => {
         websiteId: WEBSITE_ID,
         datasetId: layer.datasetId,
         window: { limit: 1, offset: 0 },
+        shouldFitSourceBudget: true,
       })),
     );
   });

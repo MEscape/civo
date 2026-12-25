@@ -72,11 +72,16 @@ class FakeContentSource implements ContentSource {
     if (offset >= this.failsFrom) {
       return errAsync(this.lateError);
     }
+    const budget = this.maxWindowRecords ?? Number.POSITIVE_INFINITY;
+    if (limit > budget && request.shouldFitSourceBudget !== true) {
+      return errAsync(contentDatasetNotFound());
+    }
     const all = this.records[request.datasetId] ?? [];
+    const end = offset + Math.min(limit, budget);
     return okAsync({
       // The fake holds records of the one kind its test asks for.
-      items: all.slice(offset, offset + limit) as unknown as ContentBatch<K>['items'],
-      isTruncated: offset + limit < all.length,
+      items: all.slice(offset, end) as unknown as ContentBatch<K>['items'],
+      isTruncated: end < all.length,
       rejected: 0,
       maxWindowRecords: this.maxWindowRecords,
       provenance: null,
@@ -289,6 +294,20 @@ describe('ListContent window', () => {
     expect(source.windows).toEqual([{ limit: LIST_LIMITS.cards.max, offset: 40 }]);
   });
 
+  it('shows as much as a source with a small budget allows, but refuses a window past it', async () => {
+    const source = new FakeContentSource(new Set(), {
+      [FIRST]: Array.from({ length: 5 }, (_, index) => ({ id: `m-${String(index)}` })),
+    });
+    source.maxWindowRecords = 3;
+    const list = new ListContent(dependencies(source));
+    const chart = { ...request, kind: 'SmartCityObservation' } as const;
+
+    const view = (await list.execute(chart))._unsafeUnwrap();
+    expect(view.items).toHaveLength(3);
+    expect(view).toMatchObject({ isTruncated: true, maxWindowRecords: 3 });
+    expect((await list.execute({ ...chart, limit: 4, offset: 0 })).isErr()).toBe(true);
+  });
+
   it('says the list was cut when the dataset holds more than the window', async () => {
     const view = (
       await new ListContent(dependencies(new FakeContentSource())).execute({ ...request, limit: 1 })
@@ -393,6 +412,23 @@ describe('ListContent beyond the first window', () => {
       { limit: 25, offset: 27 },
       { limit: 25, offset: 52 },
     ]);
+  });
+
+  it('continues where a first read cut short by the source budget ended', async () => {
+    const source = sourceWith(collections(60, '2030-05-01T00:00:00.000Z'));
+    source.maxWindowRecords = 25;
+
+    const view = (
+      await new ListContent(dependencies(source)).execute({ ...request, limit: 40 })
+    )._unsafeUnwrap();
+
+    expect(source.windows).toEqual([
+      { limit: 40, offset: 0 },
+      { limit: 25, offset: 25 },
+      { limit: 25, offset: 50 },
+    ]);
+    expect(view.items).toHaveLength(29);
+    expect(view.isTruncated).toBe(false);
   });
 
   it('fails instead of showing a calendar that lacks its later part', async () => {

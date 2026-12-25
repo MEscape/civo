@@ -92,7 +92,10 @@ export class ListContent {
       );
   }
 
-  /** The window a visitor moved to is read as it is; a list from the start is read as far as its rules need. */
+  /**
+   * The window a visitor moved to is read as it is, or refused; a list from the start is read as far
+   * as its rules need and its source allows.
+   */
   private read<K extends ContentKind>(
     dataset: { readonly kind: K; readonly datasetId: DatasetId; readonly websiteId: WebsiteId },
     { category, limit }: ContentSelectionOptions,
@@ -102,6 +105,10 @@ export class ListContent {
     const offset = resolveListOffset(requestedOffset);
     return offset === 0 && needsWiderRead(dataset.kind, category)
       ? readCandidates(live, dataset, limit)
-      : live.list({ ...dataset, window: { limit, offset } });
+      : live.list({
+          ...dataset,
+          window: { limit, offset },
+          shouldFitSourceBudget: requestedOffset === undefined,
+        });
   }
 }

@@ -66,6 +66,12 @@ export function readCandidates<K extends ContentKind>(
   };
 
   return live
-    .list({ ...request, window: { limit: firstWindow, offset: 0 } })
-    .andThen((first) => readOn(first, firstWindow));
+    .list({
+      ...request,
+      window: { limit: firstWindow, offset: 0 },
+      shouldFitSourceBudget: true,
+    })
+    .andThen((first) =>
+      readOn(first, Math.min(firstWindow, first.maxWindowRecords ?? firstWindow)),
+    );
 }

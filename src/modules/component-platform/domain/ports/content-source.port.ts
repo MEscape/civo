@@ -14,6 +14,8 @@ export interface ContentRequest<K extends ContentKind> {
   /** From the render context, never from component props: the dataset must belong to this website. */
   readonly websiteId: WebsiteId;
   readonly window: ContentWindow;
+  /** Take as many records as the source allows in one read instead of failing when `limit` is more. */
+  readonly shouldFitSourceBudget?: boolean;
 }
 
 /** Which records of the dataset are wanted: `limit` from `offset`. */
