@@ -47,6 +47,7 @@ export {
   SECONDS_PER_HOUR,
   SECONDS_PER_MINUTE,
   type DateInput,
+  startOfDay,
 } from './date';
 
 export { debounce, identity, noop, once } from './function';

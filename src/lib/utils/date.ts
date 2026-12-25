@@ -115,3 +115,43 @@ export function addDays(input: DateInput, days: number): Date {
   result.setUTCDate(result.getUTCDate() + days);
   return result;
 }
+
+/** How far the wall clock of `timeZone` is ahead of UTC at one instant, in milliseconds. */
+function zoneOffsetMs(instant: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  }).formatToParts(instant);
+  const read = (type: Intl.DateTimeFormatPartTypes): number =>
+    Number(parts.find((part) => part.type === type)?.value);
+  const wallClock = Date.UTC(
+    read('year'),
+    read('month') - 1,
+    read('day'),
+    read('hour'),
+    read('minute'),
+    read('second'),
+  );
+  return wallClock - Math.floor(instant.getTime() / MS_PER_SECOND) * MS_PER_SECOND;
+}
+
+/**
+ * The instant at which the calendar day of `input` began in a time zone. The offset is read twice,
+ * because a daylight-saving change may lie between midnight and `input`.
+ *
+ * @throws RangeError for an invalid date or an unknown time zone
+ * @example startOfDay('2026-01-05T23:30:00Z', 'Europe/Berlin') // 2026-01-05T23:00:00Z
+ */
+export function startOfDay(input: DateInput, timeZone: string): Date {
+  const instant = toDate(input);
+  const wallClock = instant.getTime() + zoneOffsetMs(instant, timeZone);
+  const midnight = Math.floor(wallClock / MS_PER_DAY) * MS_PER_DAY;
+  const guess = new Date(midnight - zoneOffsetMs(instant, timeZone));
+  return new Date(midnight - zoneOffsetMs(guess, timeZone));
+}

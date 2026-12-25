@@ -9,6 +9,7 @@ import {
   MS_PER_MINUTE,
   SECONDS_PER_HOUR,
   SECONDS_PER_MINUTE,
+  startOfDay,
 } from '@lib/utils/date';
 
 describe('constants', () => {
@@ -100,5 +101,31 @@ describe('addDays', () => {
 
   it('rejects an invalid date', () => {
     expect(() => addDays('x', 1)).toThrow(RangeError);
+  });
+});
+
+describe('startOfDay', () => {
+  it.each([
+    ['2026-01-05T23:30:00Z', 'Europe/Berlin', '2026-01-05T23:00:00.000Z'],
+    ['2026-01-05T22:59:59.999Z', 'Europe/Berlin', '2026-01-04T23:00:00.000Z'],
+    ['2026-07-01T12:00:00Z', 'Europe/Berlin', '2026-06-30T22:00:00.000Z'],
+    ['2026-07-01T02:00:00Z', 'America/New_York', '2026-06-30T04:00:00.000Z'],
+    ['2026-07-01T12:00:00Z', 'UTC', '2026-07-01T00:00:00.000Z'],
+  ])('of %s in %s is %s', (input, timeZone, expected) => {
+    expect(startOfDay(input, timeZone).toISOString()).toBe(expected);
+  });
+
+  it('uses the offset of midnight on the days the clocks change', () => {
+    expect(startOfDay('2026-03-29T12:00:00Z', 'Europe/Berlin').toISOString()).toBe(
+      '2026-03-28T23:00:00.000Z',
+    );
+    expect(startOfDay('2026-10-25T12:00:00Z', 'Europe/Berlin').toISOString()).toBe(
+      '2026-10-24T22:00:00.000Z',
+    );
+  });
+
+  it('rejects an invalid date and an unknown zone', () => {
+    expect(() => startOfDay('x', 'UTC')).toThrow(RangeError);
+    expect(() => startOfDay('2026-01-01T00:00:00Z', 'Mars/Olympus')).toThrow(RangeError);
   });
 });
