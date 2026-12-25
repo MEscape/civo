@@ -19,6 +19,7 @@ import {
 } from '../../src/modules/legal/infrastructure/prisma/legal-profile-record-mapper';
 import { RELEASE_SNAPSHOT_SCHEMA_VERSION } from '../../src/modules/release/domain/models/release-snapshot';
 
+import { deterministicUuid } from './helper/deterministic-uuid';
 import { seedWuerzburgBookings } from './wuerzburg-bookings';
 import { WUERZBURG_LEGAL_PROFILE_CONFIG } from './wuerzburg-legal-profile';
 import { seedWuerzburgProvenance } from './wuerzburg-provenance';
@@ -32,25 +33,6 @@ import type { LegalProfile } from '../../src/modules/legal/domain/models/legal-p
 const RELEASE_HASH_ID_LENGTH = 16;
 const DEFAULT_AUDIT_RETENTION_DAYS = 365;
 const DEFAULT_BOOKING_RETENTION_DAYS = 365;
-const UUID_TIME_LOW_START = 0;
-const UUID_TIME_LOW_END = 8;
-const UUID_TIME_MID_END = 12;
-const UUID_TIME_HI_START = 13;
-const UUID_TIME_HI_END = 16;
-const UUID_CLOCK_SEQ_START = 17;
-const UUID_CLOCK_SEQ_END = 20;
-const UUID_NODE_END = 32;
-
-function deterministicUuid(seed: string): string {
-  const hex = createHash('sha256').update(seed).digest('hex');
-  return [
-    hex.slice(UUID_TIME_LOW_START, UUID_TIME_LOW_END),
-    hex.slice(UUID_TIME_LOW_END, UUID_TIME_MID_END),
-    `4${hex.slice(UUID_TIME_HI_START, UUID_TIME_HI_END)}`,
-    `8${hex.slice(UUID_CLOCK_SEQ_START, UUID_CLOCK_SEQ_END)}`,
-    hex.slice(UUID_CLOCK_SEQ_END, UUID_NODE_END),
-  ].join('-');
-}
 
 function toRenderableNodes(raw: readonly unknown[]): readonly RenderableNode[] {
   const nodes: RenderableNode[] = [];
@@ -381,11 +363,19 @@ export async function seedWuerzburgInTransaction(
   const seedPageIds = await seedPages(tx, manifest);
   await seedLegalProfile(tx, manifest);
   await seedMemberships(tx, manifest);
-  await seedWuerzburgBookings(tx, manifest.websiteId, new Date(manifest.epoch));
+  const seedBookingIds = await seedWuerzburgBookings(
+    tx,
+    manifest.websiteId,
+    new Date(manifest.epoch),
+  );
   await publishReference(tx, manifest);
   await seedWuerzburgProvenance(tx, {
     manifest,
     hasAuthAccounts: options.hasAuthAccounts,
-    seedPageIds,
+    seedIds: new Set([
+      ...seedPageIds,
+      ...seedBookingIds,
+      deterministicUuid(`${manifest.websiteId}:legal-profile`),
+    ]),
   });
 }

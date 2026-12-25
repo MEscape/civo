@@ -12,11 +12,11 @@ export async function seedWuerzburgProvenance(
   {
     manifest,
     hasAuthAccounts,
-    seedPageIds,
+    seedIds,
   }: {
     readonly manifest: WuerzburgManifest;
     readonly hasAuthAccounts: boolean;
-    readonly seedPageIds: ReadonlySet<string>;
+    readonly seedIds: ReadonlySet<string>;
   },
 ): Promise<void> {
   const websiteId = manifest.websiteId;
@@ -70,17 +70,17 @@ export async function seedWuerzburgProvenance(
     licenseUrl: null,
     attribution: null,
   };
-  const ownsId = (id: string) => id.startsWith(`${websiteId}-`);
+  const ownsId = (id: string) => seedIds.has(id) || id.startsWith(`${websiteId}-`);
   const sourceIds = new Set<string>(manifest.sources.map((source) => source.id));
   const datasetIds = new Set<string>(manifest.datasets.map((dataset) => dataset.id));
   const records = [
     { recordType: 'Website', recordId: websiteId },
     { recordType: 'WebsiteTheme', recordId: `${websiteId}-theme` },
     ...pages
-      .filter((row) => seedPageIds.has(row.id))
+      .filter((row) => seedIds.has(row.id))
       .map((page) => ({ recordType: 'Page', recordId: page.id })),
     ...configs
-      .filter((row) => seedPageIds.has(row.pageId))
+      .filter((row) => seedIds.has(row.pageId))
       .map((row) => ({ recordType: 'PageConfig', recordId: row.id })),
     { recordType: 'DataSource', recordId: ledgerId },
     ...sources

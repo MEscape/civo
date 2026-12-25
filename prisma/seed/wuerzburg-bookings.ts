@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { dateToInstant, toJsonValue } from '@lib/db';
 import type { Transaction } from '@lib/db';
 
+import { deterministicUuid } from './helper/deterministic-uuid';
+
 const SYNTHETIC_NOTE = 'Synthetischer Referenzdatensatz. Kein echtes Angebot der Stadt Würzburg.';
 const EMPLOYEE_ACTOR_ID = 'wuerzburg-demo-employee';
 const SERVICE_SKILL = 'wuerzburg-demo-service';
@@ -49,6 +51,15 @@ interface SeedScope {
   readonly epoch: Date;
 }
 
+/** The ids of the fixture. The booking module reads only UUIDs from a request. */
+const ids = {
+  location: (websiteId: string) => deterministicUuid(`${websiteId}:booking-location`),
+  resource: (websiteId: string, key: string) => deterministicUuid(`${websiteId}:resource:${key}`),
+  service: (websiteId: string, key: string) => deterministicUuid(`${websiteId}:service:${key}`),
+  booking: (websiteId: string, status: string) =>
+    deterministicUuid(`${websiteId}:booking:${status}`),
+};
+
 function openingHours(epoch: Date) {
   const weekdays = 5;
   return {
@@ -67,7 +78,7 @@ function openingHours(epoch: Date) {
 }
 
 async function seedLocation({ tx, websiteId, epoch }: SeedScope): Promise<void> {
-  const id = `${websiteId}-booking-location`;
+  const id = ids.location(websiteId);
   const existing = await tx.orm.public.BookingLocation.where({ id, websiteId })
     .select('id')
     .first();
@@ -89,7 +100,7 @@ async function seedLocation({ tx, websiteId, epoch }: SeedScope): Promise<void> 
 
 async function seedResources({ tx, websiteId }: SeedScope): Promise<void> {
   for (const resource of RESOURCES) {
-    const id = `${websiteId}-resource-${resource.key}`;
+    const id = ids.resource(websiteId, resource.key);
     const existing = await tx.orm.public.BookableResource.where({ id, websiteId })
       .select('id')
       .first();
@@ -101,7 +112,7 @@ async function seedResources({ tx, websiteId }: SeedScope): Promise<void> {
       id,
       websiteId,
       tenantId: websiteId,
-      locationId: `${websiteId}-booking-location`,
+      locationId: ids.location(websiteId),
       name: `Synthetisch: ${resource.name}`,
       type: resource.type,
       skills: toJsonValue(isEmployee ? [SERVICE_SKILL] : []),
@@ -118,9 +129,9 @@ async function seedResources({ tx, websiteId }: SeedScope): Promise<void> {
 }
 
 async function seedServices({ tx, websiteId }: SeedScope): Promise<void> {
-  const locationId = `${websiteId}-booking-location`;
+  const locationId = ids.location(websiteId);
   for (const service of SERVICES) {
-    const id = `${websiteId}-service-${service.key}`;
+    const id = ids.service(websiteId, service.key);
     const existing = await tx.orm.public.BookableService.where({ id, websiteId })
       .select('id')
       .first();
@@ -175,7 +186,7 @@ async function seedServices({ tx, websiteId }: SeedScope): Promise<void> {
         resources: toJsonValue(
           service.resource === null
             ? []
-            : [{ resourceId: `${websiteId}-resource-${service.resource}`, isRequired: true }],
+            : [{ resourceId: ids.resource(websiteId, service.resource), isRequired: true }],
         ),
       });
     }
@@ -188,7 +199,7 @@ async function seedBookings({ tx, websiteId, epoch }: SeedScope): Promise<void> 
   const untilMonday = (DAYS_PER_WEEK + 1 - monday.getUTCDay()) % DAYS_PER_WEEK;
   monday.setUTCDate(monday.getUTCDate() + untilMonday + DAYS_PER_WEEK);
   for (const [index, status] of STATUSES.entries()) {
-    const id = `${websiteId}-booking-${status.toLowerCase()}`;
+    const id = ids.booking(websiteId, status);
     const existing = await tx.orm.public.Booking.where({ id, websiteId }).select('id').first();
     if (existing !== null) {
       continue;
@@ -212,8 +223,8 @@ async function seedBookings({ tx, websiteId, epoch }: SeedScope): Promise<void> 
       id,
       websiteId,
       tenantId: websiteId,
-      serviceId: `${websiteId}-service-appointment`,
-      locationId: `${websiteId}-booking-location`,
+      serviceId: ids.service(websiteId, 'appointment'),
+      locationId: ids.location(websiteId),
       reference: createHash('sha256')
         .update(id)
         .digest('hex')
@@ -248,7 +259,7 @@ async function seedBookings({ tx, websiteId, epoch }: SeedScope): Promise<void> 
       unitIndex: 0,
       websiteId,
       resourceType: 'employee',
-      resourceId: `${websiteId}-resource-employee`,
+      resourceId: ids.resource(websiteId, 'employee'),
       occupiedStart: start,
       occupiedEnd: end,
       sessionKey,
@@ -257,12 +268,15 @@ async function seedBookings({ tx, websiteId, epoch }: SeedScope): Promise<void> 
   }
 }
 
-/** Trusted development fixture writer. The caller guards the environment and owns the transaction. */
+/**
+ * Trusted development fixture writer. The caller guards the environment and owns the transaction.
+ * Resolves with the ids of the fixture.
+ */
 export async function seedWuerzburgBookings(
   tx: Transaction,
   websiteId: string,
   epoch: Date,
-): Promise<void> {
+): Promise<readonly string[]> {
   if (!Number.isFinite(epoch.getTime())) {
     throw new Error('The Würzburg booking fixture epoch must be a valid date.');
   }
@@ -271,4 +285,10 @@ export async function seedWuerzburgBookings(
   await seedResources(scope);
   await seedServices(scope);
   await seedBookings(scope);
+  return [
+    ids.location(websiteId),
+    ...RESOURCES.map((resource) => ids.resource(websiteId, resource.key)),
+    ...SERVICES.map((service) => ids.service(websiteId, service.key)),
+    ...STATUSES.map((status) => ids.booking(websiteId, status)),
+  ];
 }
