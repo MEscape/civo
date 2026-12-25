@@ -8,20 +8,12 @@ Booking integration later established that the current contract does **not** dec
 
 | Component                                                                            | Before | After | Stored-data behavior                                                                                                                      |
 | ------------------------------------------------------------------------------------ | ------ | ----- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `kpiGrid`, `metricChart`, `metricComparisonChart`, `metricTable`, `metricTrendChart` | 1      | 2     | Bounded arbitrary source/config categories replace a fixed domain enum. Empty string and historical `all` still mean no filter.           |
+| `kpiGrid`, `metricChart`, `metricComparisonChart`, `metricTable`, `metricTrendChart` | 1      | 2     | Bounded arbitrary source/config categories replace a fixed domain enum. An empty string means no filter.                                  |
 | `dashboardGrid`                                                                      | 3      | 4     | Same category compatibility; enabled panels load independently and preserve all successful source metadata.                               |
 | `quickLinks`                                                                         | 1      | 2     | Optional `placement` defaults to `content`. Only explicit root `header` and `footer` placements become published page landmarks.          |
 | `section`                                                                            | 1      | 2     | Optional `layout` defaults to `stack`; optional `density` defaults to `default`. New split/aside composition uses existing layout tokens. |
 
-`legacy-component-props.ts` retains frozen preceding-version defaults. `GetComponentDefaultProps` reads those defaults for historical pins. The version lock is regenerated with `npm.cmd run components:lock`; architecture tests check it. Existing release snapshots remain immutable.
-
-The reviewable category codemod accepts one exported builder tree and writes a **new** file:
-
-```powershell
-npx.cmd tsx scripts/wuerzburg/migrate-props.ts exported-page.json migrated-page.json
-```
-
-It removes only the old empty/`all` category sentinel on the six affected components. It preserves custom category strings, siblings and unknown metadata, bounds depth/node count/bytes, and refuses to overwrite an output file. Unit tests cover category migration and historical defaults; executing the CLI and importing the result into an existing tenant remain Not Verified. Review the output and create a new page revision through normal builder workflows. Never edit published release JSON in place.
+Default props exist only for the current version of a component. The frozen defaults of earlier versions and the category codemod were removed before the first production release; a release that pins an earlier version of a component is reported as unresolvable by the release planner and has to be published again from its current page. The version lock is regenerated with `npm.cmd run components:lock`; architecture tests check it. Existing release snapshots remain immutable.
 
 Quick-links and section additions need no payload rewrite because their new fields are optional with historical defaults. A rollback should restore the previous published release pointer through normal release controls; rollback execution is Not Verified. Reverting code without retaining readers for newly stored props is not a safe rollback plan.
 
@@ -46,7 +38,7 @@ Repeated-seed proof is [seed-idempotency.json](verification/seed-idempotency.jso
 ## Citizen-site and source-category follow-up
 
 - statusBoard starts at version 1 and reuses GeoFeature's name/status/observedAt fields. Parking has a separate dataset ID from the previous service-shaped draft; historical releases keep their previous dataset contract.
-- WasteCollectionEntry and wasteCalendar advance to version 2. New source-defined labels are bounded nonempty strings. Legacy stored keys still render translated labels, and the previous calendar defaults are frozen. This is an identity migration for stored props. If older ingestion already replaced a source category with a different canonical key, re-ingest the original source; the lost meaning cannot be guessed.
+- WasteCollectionEntry and wasteCalendar advance to version 2. New source-defined labels are bounded nonempty strings. Legacy stored keys still render translated labels. This is an identity migration for stored props. If older ingestion already replaced a source category with a different canonical key, re-ingest the original source; the lost meaning cannot be guessed.
 - Map component props remain version 2. External website/dataset IDs now follow their owning modules' opaque 128-character IDs; map-owned IDs remain UUIDs. Mapped records can expose an optional maximum read size. Existing consumers without that hint retain the old behavior.
 - New seed page IDs derive from a stable path hash. Existing path IDs and revisions remain intact. Old public pages are omitted from the new immutable release, not deleted from history. Seed metadata updates only when changed.
 - Ingestion updates existing source configs in one tenant-scoped transaction. It does not run the account/booking/page seed or alter releases. The operator must install a deployment schedule separately.
