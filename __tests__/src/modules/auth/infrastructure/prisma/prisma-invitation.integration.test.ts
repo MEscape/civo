@@ -24,7 +24,7 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
   let recipient: ActorId;
 
   beforeEach(async () => {
-    tenantId = toTenantId(`it-invite-${randomUUID()}`);
+    tenantId = toTenantId(randomUUID());
     inviter = toActorId(`inviter-${randomUUID()}`);
     recipient = toActorId(`recipient-${randomUUID()}`);
     await db.orm.public.Website.create({
@@ -257,7 +257,7 @@ describe('invitation creation and atomic acceptance (real Postgres)', () => {
   });
 
   it('withdraws the open offers of a manager who loses user.manage, in that website only', async () => {
-    const other = toTenantId(`it-invite-other-${randomUUID()}`);
+    const other = toTenantId(randomUUID());
     const manager = toActorId(`manager-${randomUUID()}`);
     await db.orm.public.Website.create({
       id: other,
