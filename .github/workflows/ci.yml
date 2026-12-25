@@ -230,7 +230,7 @@ jobs:
           docker run -d --name seaweedfs -p 8333:8333 \
             -v "$RUNNER_TEMP/s3.json:/etc/seaweedfs/s3.json:ro" \
             --entrypoint /bin/sh chrislusf/seaweedfs:latest \
-            -c "exec weed server -dir=/data -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=128 -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json"
+            -c "exec weed server -dir=/data -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=128 -volume.max=0 -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json"
 
           # The S3 root answers 403 without credentials once it is up.
           for i in $(seq 1 60); do

@@ -111,14 +111,15 @@ services:
     # and the store cannot drift apart. The `civo` identity may do everything; `anonymous` may only
     # read the public bucket, which is what makes STORAGE_PUBLIC_BASE_URL work (Neon's `public_read`
     # buckets behave the same). The volume size limit keeps a dev disk from being preallocated in
-    # 30 GB chunks.
+    # 30 GB chunks. `-volume.max=0` allows as many volumes as the disk holds: with the default of
+    # 8, the bucket written first takes them all and uploads to the other one fail.
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         printf '{"identities":[{"name":"civo","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]},{"name":"anonymous","actions":["Read:%s"]}]}' \
           "$$STORAGE_S3_ACCESS_KEY_ID" "$$STORAGE_S3_SECRET_ACCESS_KEY" "$$STORAGE_S3_PUBLIC_BUCKET" > /tmp/s3.json
         exec weed server -dir=/data -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=128 \
-          -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+          -volume.max=0 -s3 -s3.port=8333 -s3.config=/tmp/s3.json
     # Published to the host because browsers upload to presigned URLs directly.
     ports:
       - "127.0.0.1:8333:8333"
