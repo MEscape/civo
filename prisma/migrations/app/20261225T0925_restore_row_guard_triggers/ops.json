@@ -1,0 +1,243 @@
+[
+  {
+    "id": "function.set_updated_at",
+    "label": "Create set_updated_at()",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create set_updated_at()",
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"set_updated_at\"() RETURNS trigger LANGUAGE plpgsql AS $$\nBEGIN\n  IF NEW.\"updatedAt\" IS NOT DISTINCT FROM OLD.\"updatedAt\" THEN\n    NEW.\"updatedAt\" := now();\n  END IF;\n  RETURN NEW;\nEND\n$$",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "trigger.DataSource_set_updated_at",
+    "label": "Stamp updatedAt on DataSource",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Stamp updatedAt on DataSource",
+        "sql": "CREATE TRIGGER \"DataSource_set_updated_at\" BEFORE UPDATE ON \"public\".\"DataSource\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"set_updated_at\"()",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify trigger \"DataSource_set_updated_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname = $2 AND t.tgname = $3) AS \"result\"",
+        "params": [
+          "public",
+          "DataSource",
+          "DataSource_set_updated_at"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trigger.Dataset_set_updated_at",
+    "label": "Stamp updatedAt on Dataset",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Stamp updatedAt on Dataset",
+        "sql": "CREATE TRIGGER \"Dataset_set_updated_at\" BEFORE UPDATE ON \"public\".\"Dataset\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"set_updated_at\"()",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify trigger \"Dataset_set_updated_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname = $2 AND t.tgname = $3) AS \"result\"",
+        "params": [
+          "public",
+          "Dataset",
+          "Dataset_set_updated_at"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trigger.EmployeePreference_set_updated_at",
+    "label": "Stamp updatedAt on EmployeePreference",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Stamp updatedAt on EmployeePreference",
+        "sql": "CREATE TRIGGER \"EmployeePreference_set_updated_at\" BEFORE UPDATE ON \"public\".\"EmployeePreference\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"set_updated_at\"()",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify trigger \"EmployeePreference_set_updated_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname = $2 AND t.tgname = $3) AS \"result\"",
+        "params": [
+          "public",
+          "EmployeePreference",
+          "EmployeePreference_set_updated_at"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trigger.PageConfig_set_updated_at",
+    "label": "Stamp updatedAt on PageConfig",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Stamp updatedAt on PageConfig",
+        "sql": "CREATE TRIGGER \"PageConfig_set_updated_at\" BEFORE UPDATE ON \"public\".\"PageConfig\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"set_updated_at\"()",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify trigger \"PageConfig_set_updated_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname = $2 AND t.tgname = $3) AS \"result\"",
+        "params": [
+          "public",
+          "PageConfig",
+          "PageConfig_set_updated_at"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trigger.Website_set_updated_at",
+    "label": "Stamp updatedAt on Website",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Stamp updatedAt on Website",
+        "sql": "CREATE TRIGGER \"Website_set_updated_at\" BEFORE UPDATE ON \"public\".\"Website\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"set_updated_at\"()",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify trigger \"Website_set_updated_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname = $2 AND t.tgname = $3) AS \"result\"",
+        "params": [
+          "public",
+          "Website",
+          "Website_set_updated_at"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "function.refuse_update",
+    "label": "Create refuse_update()",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create refuse_update()",
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"refuse_update\"() RETURNS trigger LANGUAGE plpgsql AS $$\nBEGIN\n  RAISE EXCEPTION '% is append-only', TG_TABLE_NAME USING ERRCODE = 'restrict_violation';\nEND\n$$",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "trigger.AuditEntry_append_only",
+    "label": "Keep the audit trail append-only",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Keep the audit trail append-only",
+        "sql": "CREATE TRIGGER \"AuditEntry_append_only\" BEFORE UPDATE ON \"public\".\"AuditEntry\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"refuse_update\"()",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify trigger \"AuditEntry_append_only\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname = $2 AND t.tgname = $3) AS \"result\"",
+        "params": [
+          "public",
+          "AuditEntry",
+          "AuditEntry_append_only"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "function.freeze_release",
+    "label": "Create freeze_release()",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create freeze_release()",
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"freeze_release\"() RETURNS trigger LANGUAGE plpgsql AS $$\nBEGIN\n  IF NEW.\"id\" IS DISTINCT FROM OLD.\"id\"\n    OR NEW.\"websiteId\" IS DISTINCT FROM OLD.\"websiteId\"\n    OR NEW.\"releaseNumber\" IS DISTINCT FROM OLD.\"releaseNumber\"\n    OR NEW.\"snapshot\" IS DISTINCT FROM OLD.\"snapshot\"\n    OR NEW.\"snapshotHash\" IS DISTINCT FROM OLD.\"snapshotHash\"\n    OR NEW.\"note\" IS DISTINCT FROM OLD.\"note\"\n    OR NEW.\"changes\" IS DISTINCT FROM OLD.\"changes\"\n    OR NEW.\"publishedBy\" IS DISTINCT FROM OLD.\"publishedBy\"\n    OR NEW.\"createdAt\" IS DISTINCT FROM OLD.\"createdAt\"\n    OR (OLD.\"publishedAt\" IS NOT NULL AND NEW.\"publishedAt\" IS DISTINCT FROM OLD.\"publishedAt\") THEN\n    RAISE EXCEPTION 'a release is immutable: only its status can change' USING ERRCODE = 'restrict_violation';\n  END IF;\n  RETURN NEW;\nEND\n$$",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "trigger.WebsiteRelease_frozen",
+    "label": "Freeze stored releases",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Freeze stored releases",
+        "sql": "CREATE TRIGGER \"WebsiteRelease_frozen\" BEFORE UPDATE ON \"public\".\"WebsiteRelease\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"freeze_release\"()",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify trigger \"WebsiteRelease_frozen\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname = $2 AND t.tgname = $3) AS \"result\"",
+        "params": [
+          "public",
+          "WebsiteRelease",
+          "WebsiteRelease_frozen"
+        ]
+      }
+    ],
+    "invariantId": "row-guard-triggers"
+  }
+]

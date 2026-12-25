@@ -150,7 +150,7 @@ Implemented in `@lib/db`:
 
 Declared in the schema (`prisma/schema/README.md`):
 
-- Ids are application-generated text; there is no `@updatedAt`, and a database trigger stamps rows whose writer did not set `updatedAt` (the trigger lives in a migration; see Section 9 for its absence from this tree).
+- Ids are application-generated text; there is no `@updatedAt`, and a database trigger stamps `updatedAt` on the tables whose repository does not set it (`20261225T0925_restore_row_guard_triggers`, together with the append-only audit trail and the immutable releases).
 - A tenant is its website (`Website.id = Website.tenantId`). Every table below a website carries `websiteId` and references parents by `(parentId, websiteId)`, so the database refuses rows joining two websites.
 - `@@check` constraints repeat domain limits for writers other than the application.
 - `NoAction` versus `Restrict` on foreign keys decides whether a parent and its dependants can be removed in one transaction.
@@ -218,13 +218,12 @@ Contract generation now emits `src/lib/db/contract.json` and `contract.d.ts`. Th
 - **Changing error classification.** Do it only in `persistence-failures.ts`; the lint rule exists to keep it the single source of truth.
 - **Transactions.** Use `db.transaction`, start every query from the handle, wrap the whole transaction (not part of it) in `retryTransient`, and use `rollbackWith` only for a refusal discovered after a write.
 - **Seeds.** Add `prisma/seed/<name>.seed.ts` with a default export `{ name, order?, enabled?, run(context) }`; `runSeeds` discovers files matching `^[a-z0-9-]+\.seed\.ts$`, orders by `order` (default 100) then name, and `seed.ts` itself is not edited. The helper `prisma/seed/helper/` lives beside that folder's seed modules, but no `*.seed.ts` module exists yet.
-- **Migrations tooling.** `npm run db:migrate` runs `db:migrate:app` (`prisma db migrate`) and then `db:migrate:auth`. The second applies auth-owned SQL from `migrations/auth/` via `migrations/apply-auth-migration.ts` and is out of scope here. The `migrator` Docker target runs `npm run db:migrate`.
+- **Migrations tooling.** `npm run db:migrate` runs `db:migrate:app` (`prisma db migrate --to release`) and then `db:migrate:auth`. The committed ref `prisma/migrations/app/refs/release.json` names the contract to deploy and the invariants the database must carry; a migration that leaves the contract unchanged runs only because the ref requires its invariant. The second applies auth-owned SQL from `migrations/auth/` via `migrations/apply-auth-migration.ts` and is out of scope here. The `migrator` Docker target runs `npm run db:migrate`.
 - **Constraints.** `@lib/db` must keep depending only on `@lib/config/server`, `@lib/errors`, `@lib/logger`, `@lib/result` and `@lib/utils`. Prisma is a release candidate (`@prisma/orm-postgres` 8.0.0-rc.12, `prisma` 8.0.0-rc.25 in `package.json`), so its APIs may change.
 
 Known inconsistencies found while verifying:
 
 - `package.json` script `db:seed` passes `--import ./scripts/lib/server-runtime.ts`, which does not exist in `scripts/lib/`.
-- `prisma.config.ts` declares `migrations.dir` as `./prisma/migrations`, but that folder, and `src/lib/db/contract.*`, are absent from this working tree even though the schema README refers to a migration that stamps `updatedAt` and CI expects committed contract files.
 - `prisma.config.ts` reads `process.env['DATABASE_URL']` directly (after `dotenv/config`) rather than through `@lib/config`, because it runs outside the application.
 
 Related: [configuration.md](configuration.md), [error-handling.md](error-handling.md), [logging.md](logging.md), `src/lib/README.md` (`@lib/db`).

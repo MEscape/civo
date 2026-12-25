@@ -30,8 +30,18 @@ Prisma 8 expresses client-generated UUIDs as `@onCreate(uuid())`; `@default` is 
 
 ### `updatedAt`
 
-No `@updatedAt`. A trigger (see the migration) stamps rows whose writer did not; writers that
-do (pages, bookings) keep their own value.
+No `@updatedAt`. Either the repository sets it on every write (pages, bookings and their setup,
+media, maps, legal profiles) or a trigger stamps it (`Website`, `PageConfig`, `DataSource`,
+`Dataset`, `EmployeePreference`). Never both: a trigger cannot tell a value written again from one
+left alone.
+
+### Triggers
+
+The contract cannot express functions or triggers, so they live only in the migration
+`20261225T0925_restore_row_guard_triggers`: the `updatedAt` stamp, the append-only `AuditEntry` and
+the immutable `WebsiteRelease`. A new table whose repository does not set `updatedAt` needs
+the stamp in its migration. Rebuilding the baseline must carry them over; `schema-guarantees.integration.test.ts`
+fails when they are missing.
 
 ### Tenant isolation
 

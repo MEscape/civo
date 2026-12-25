@@ -1,0 +1,9 @@
+{
+  "from": "c82016627f586e844051efd96803a9f577128e3efd0506ba7076f6d1c17cf3d9",
+  "to": "c82016627f586e844051efd96803a9f577128e3efd0506ba7076f6d1c17cf3d9",
+  "providedInvariants": [
+    "row-guard-triggers"
+  ],
+  "createdAt": "2026-12-25T09:25:11.401Z",
+  "migrationHash": "29a0b2e079f794748208968b87531bed953a8f08fb6ff71d5c386b60bcbd71a0"
+}

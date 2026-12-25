@@ -8,15 +8,16 @@ Generator: none; `npm run gen -- module` prints the Prisma model to add, `npm ru
 
 1. Identify the schema change required by the feature. Update `schema.prisma` when using Prisma, and keep persistence-specific concerns in the infrastructure layer.
 2. Generate a migration using the project's established workflow. For a standard Prisma development workflow, use `npx prisma migrate dev --name <slug>`. Review the generated SQL before proceeding.
-3. Check for destructive changes, including dropped columns, renamed columns, type changes, and new `NOT NULL` constraints. Preserve existing data where required. Use staged migrations for changes that need a backfill or a compatibility period.
-4. Choose appropriate database types. Store timestamps consistently, normally in UTC. Represent money using integer minor units or a suitable decimal type; avoid floating-point types for exact monetary values. See [`persistence.md`](../rules/persistence.md).
-5. Add database constraints for invariants that the database can enforce, including uniqueness, referential integrity, valid ranges, and required relationships. Add indexes for known query patterns, considering their write and storage costs.
-6. Keep database constraints consistent with domain rules. Application validation and authorization are still required where appropriate; a database constraint does not replace them.
-7. Update repository queries, persistence mappings, and affected domain models to reflect the schema change. Do not expose ORM-specific types beyond the persistence boundary.
-8. Consider existing data, concurrent writes, locking, table size, and deployment order. For changes that cannot be applied safely in one step, use an expand-and-contract approach: introduce a compatible schema, migrate or backfill data, update consumers, and remove obsolete structures in a later migration.
-9. Add or update tests for the changed persistence behavior. Include integration tests when the behavior depends on actual database constraints, transactions, indexes, or migrations.
-10. Run the project's database validation, code generation, lint, type-check, and relevant test commands. Verify that a fresh database can be created from the committed migrations.
-11. Commit the migration with the code change that requires it. Never edit a migration that has already been applied in a shared environment; create a new migration instead.
+3. Point `prisma/migrations/app/refs/release.json` at the new migration: `npm run db:migrate` goes to that ref. Edit `hash` by hand or run `npx prisma migration ref set release <migration-dir>`; that command empties `invariants`, so put the listed ones back.
+4. Check for destructive changes, including dropped columns, renamed columns, type changes, and new `NOT NULL` constraints. Preserve existing data where required. Use staged migrations for changes that need a backfill or a compatibility period.
+5. Choose appropriate database types. Store timestamps consistently, normally in UTC. Represent money using integer minor units or a suitable decimal type; avoid floating-point types for exact monetary values. See [`persistence.md`](../rules/persistence.md).
+6. Add database constraints for invariants that the database can enforce, including uniqueness, referential integrity, valid ranges, and required relationships. Add indexes for known query patterns, considering their write and storage costs.
+7. Keep database constraints consistent with domain rules. Application validation and authorization are still required where appropriate; a database constraint does not replace them.
+8. Update repository queries, persistence mappings, and affected domain models to reflect the schema change. Do not expose ORM-specific types beyond the persistence boundary.
+9. Consider existing data, concurrent writes, locking, table size, and deployment order. For changes that cannot be applied safely in one step, use an expand-and-contract approach: introduce a compatible schema, migrate or backfill data, update consumers, and remove obsolete structures in a later migration.
+10. Add or update tests for the changed persistence behavior. Include integration tests when the behavior depends on actual database constraints, transactions, indexes, or migrations.
+11. Run the project's database validation, code generation, lint, type-check, and relevant test commands. Verify that a fresh database can be created from the committed migrations.
+12. Commit the migration with the code change that requires it. Never edit a migration that has already been applied in a shared environment; create a new migration instead.
 
 ## Database design checks
 
