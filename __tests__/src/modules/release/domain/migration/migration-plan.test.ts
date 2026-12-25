@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { summarizeComponentUpdates } from '@modules/release/domain/migration/migration-plan';
+import {
+  countNodesByStatus,
+  isUpToDate,
+  planMigration,
+  summarizeComponentUpdates,
+} from '@modules/release/domain/migration/migration-plan';
 import type {
   MigrationPlan,
   NodeMigrationPlan,
@@ -73,5 +78,80 @@ describe('the component updates of a plan', () => {
       ['beta', 'needs_review'],
       ['alpha', 'upgradable'],
     ]);
+  });
+});
+
+describe('planning a migration', () => {
+  /** Defaults of each registered version, by component type. */
+  const VERSIONS: Record<string, Record<number, Record<string, unknown>>> = {
+    current: { 1: {} },
+    grown: { 1: { limit: 3 }, 2: { limit: 3, tone: 'light' } },
+    changed: { 1: { limit: 3 }, 2: { limit: 6 } },
+    pruned: { 2: {} },
+  };
+  const catalog = {
+    resolve: (type: string) => {
+      const versions = VERSIONS[type];
+      return versions === undefined
+        ? null
+        : { version: Math.max(...Object.keys(versions).map(Number)) };
+    },
+    defaultProps: (type: string, version: number) => VERSIONS[type]?.[version] ?? null,
+  } as unknown as Parameters<typeof planMigration>[1];
+  const planOf = (nodes: ReadonlyArray<{ type: string; props?: Record<string, never> | object }>) =>
+    planMigration(
+      {
+        pins: ['current', 'grown', 'changed', 'pruned', 'gone'].map((type) => ({
+          type,
+          version: 1,
+        })),
+        pages: [
+          {
+            path: '',
+            children: nodes.map(({ type, props = {} }) => ({
+              id: type,
+              type,
+              props,
+              children: [],
+            })),
+          },
+        ],
+      } as unknown as Parameters<typeof planMigration>[0],
+      catalog,
+    );
+
+  it('decides for every component what a person has to do', () => {
+    const planned = planOf([
+      { type: 'current' },
+      { type: 'grown', props: { limit: 9 } },
+      { type: 'changed', props: { limit: 9 } },
+      { type: 'pruned' },
+      { type: 'gone' },
+      { type: 'neverPinned' },
+    ]);
+
+    expect(planned.pages[0]?.nodes).toMatchObject([
+      { type: 'current', status: 'unchanged' },
+      {
+        type: 'grown',
+        status: 'upgradable',
+        mergedProps: { limit: 9, tone: 'light' },
+        addedFields: ['tone'],
+      },
+      { type: 'changed', status: 'needs_review', conflicts: [{ key: 'limit', local: 9 }] },
+      { type: 'pruned', status: 'unresolvable', reason: 'version_unregistered' },
+      { type: 'gone', status: 'unresolvable', reason: 'type_unregistered' },
+    ]);
+    expect(countNodesByStatus(planned)).toEqual({
+      unchanged: 1,
+      upgradable: 1,
+      needs_review: 1,
+      unresolvable: 2,
+    });
+    expect(isUpToDate(planned)).toBe(false);
+  });
+
+  it('is up to date when nothing changed', () => {
+    expect(isUpToDate(planOf([{ type: 'current' }]))).toBe(true);
   });
 });

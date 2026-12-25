@@ -104,6 +104,42 @@ describe('stored migration plan', () => {
         ],
       },
     ],
+    ['text instead of a plan', 'plan'],
+    ['pages that are no list', { schemaVersion: 1, pages: {} }],
+    ['a page without a path', { schemaVersion: 1, pages: [{ nodes: [] }] }],
+    ['a page that is no object', { schemaVersion: 1, pages: ['page'] }],
+    ['a node that is no object', { schemaVersion: 1, pages: [{ path: '', nodes: [7] }] }],
+    [
+      'an unchanged node without a version',
+      {
+        schemaVersion: 1,
+        pages: [{ path: '', nodes: [{ ...base, nodeId: 'x', status: 'unchanged' }] }],
+      },
+    ],
+    ...[7, { kind: 'renamed', key: 'a' }, { kind: 'removed_upstream', key: 'a' }].map(
+      (conflict): [string, unknown] => [
+        `a review with the conflict ${JSON.stringify(conflict)}`,
+        {
+          schemaVersion: 1,
+          pages: [
+            {
+              path: '',
+              nodes: [
+                {
+                  ...base,
+                  nodeId: 'x',
+                  status: 'needs_review',
+                  toVersion: 2,
+                  mergedProps: {},
+                  addedFields: [],
+                  conflicts: [conflict],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    ),
   ])('rejects %s as a whole', (_, stored) => {
     expect(restoreMigrationPlan(stored).isErr()).toBe(true);
   });
