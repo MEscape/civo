@@ -6,8 +6,6 @@ import { Container, Section, SectionHeading } from '@components/layout/layout-pr
 
 import { getTranslations } from '@i18n/server';
 
-import { trimToNull } from '@lib/utils';
-
 import type {
   ComponentProps,
   RenderContext,
@@ -35,7 +33,7 @@ export async function BookingBlock({
   bookingSection: BookingSection,
 }: BookingBlockProps) {
   const t = await getTranslations('componentPlatform');
-  const heading = trimToNull(props.heading) ?? t('booking.defaultHeading');
+  const heading = props.heading ?? t('booking.defaultHeading');
 
   return (
     // The anchor of the e-mail links: they open the page that holds the booking, at the booking.
@@ -45,8 +43,8 @@ export async function BookingBlock({
         <BookingSection
           websiteId={context.websiteId}
           renderMode={context.isPreview === true ? 'preview' : context.mode}
-          serviceId={trimToNull(props.serviceId) ?? undefined}
-          category={trimToNull(props.category) ?? undefined}
+          serviceId={props.serviceId}
+          category={props.category}
         />
       </Container>
     </Section>

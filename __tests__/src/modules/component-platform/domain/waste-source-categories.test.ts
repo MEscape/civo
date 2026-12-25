@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { readLegacyComponentDefaults } from '@modules/component-platform/domain/components/legacy-component-props';
 import { wasteCollectionEntryContent } from '@modules/component-platform/domain/content/civic/waste-collection-entry.content';
 
 describe('waste categories delivered by civic sources', () => {
@@ -21,12 +20,6 @@ describe('waste categories delivered by civic sources', () => {
     if (record.isOk()) {
       expect(record.value.wasteType).toBe(wasteType);
     }
-  });
-  it('keeps previous stored calendar defaults readable', () => {
-    expect(readLegacyComponentDefaults('wasteCalendar', 1)).toEqual({
-      additionalDatasetIds: [],
-      limit: 10,
-    });
   });
   it('rejects an empty or unbounded source label', () => {
     for (const wasteType of ['', 'x'.repeat(201)]) {

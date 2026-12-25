@@ -23,13 +23,16 @@ export interface ContentWindow {
 }
 
 export interface ContentBatch<K extends ContentKind> {
-  readonly maxWindowRecords?: number;
-  readonly provenance?: ContentProvenance;
-  readonly rejected?: number;
-  /** Only records that satisfy the canonical contract. Rejected records are the adapter's to report. */
+  /** The most records one read of this dataset may ask for; `null` when the source declares no budget. */
+  readonly maxWindowRecords: number | null;
+  /** Where the records came from; `null` when the source carries no evidence. */
+  readonly provenance: ContentProvenance | null;
+  /** Records of this window that broke the contract or the mapping. */
+  readonly rejected: number;
+  /** Only records that satisfy the canonical contract. Rejected records are counted, never shown. */
   readonly items: ReadonlyArray<ContentOf<K>>;
   /** The dataset holds records beyond the window: the view shows part of it. */
-  readonly hasMore: boolean;
+  readonly isTruncated: boolean;
 }
 
 /**

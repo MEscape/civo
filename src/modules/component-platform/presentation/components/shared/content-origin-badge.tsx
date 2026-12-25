@@ -12,7 +12,7 @@ import type { ContentOrigin } from '../../../application/contracts/content-views
 export type ContentOriginPlacement = 'corner' | 'inline';
 
 const PLACEMENT_CLASSES = {
-  corner: 'absolute right-4 top-4 z-10',
+  corner: 'absolute end-4 top-4 z-10',
   inline: 'mb-4 w-fit max-w-full whitespace-normal',
 } as const satisfies Record<ContentOriginPlacement, string>;
 
@@ -22,18 +22,24 @@ export interface ContentOriginBadgeProps {
 }
 
 /**
- * Tells an editor that the canvas shows placeholder records and why. Live
- * data shows nothing, and a published page never carries sample data, so a
- * visitor never sees this.
+ * Where the records above come from: the sources' evidence for live data,
+ * and for placeholder records on the canvas why they are shown. A published
+ * page never carries sample data, so a visitor never sees that badge.
  */
 export async function ContentOriginBadge({
   origin,
   placement = 'corner',
 }: ContentOriginBadgeProps) {
-  if (origin.kind === 'live' && (origin.sources !== undefined || (origin.rejected ?? 0) > 0)) {
-    return <SourceAttribution sources={origin.sources ?? []} rejected={origin.rejected} />;
+  if (origin.kind === 'live') {
+    return origin.sources.length === 0 && origin.rejected === 0 ? null : (
+      <SourceAttribution
+        sources={origin.sources}
+        rejected={origin.rejected}
+        isContained={placement === 'inline'}
+      />
+    );
   }
-  if (origin.kind !== 'sample') {
+  if (origin.kind === 'unbound') {
     return null;
   }
   const t = await getTranslations('componentPlatform');

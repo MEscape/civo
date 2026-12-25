@@ -21,7 +21,7 @@ export interface TrendWindowRequest {
 }
 
 export interface TrendWindowView {
-  readonly resolution?: string | undefined;
+  readonly resolution: string | undefined;
   readonly points: ReadonlyArray<{ readonly date: string; readonly value: number }>;
   readonly unit: string | undefined;
   /** The dataset holds records beyond this window. */
@@ -55,15 +55,15 @@ export class ReadTrendWindow {
       )
       .mapErr(fromRateLimitFailure)
       .andThen(() =>
-        listContent.execute({ kind: 'SmartCityObservation', mode: 'published', ...request }),
+        listContent.execute({ ...request, kind: 'SmartCityObservation', mode: 'published' }),
       )
       .map((view): TrendWindowView => {
         const picked = pickSeries(view.items, series);
         return {
           points: picked?.points ?? [],
           unit: picked?.unit,
-          hasMore: view.truncated,
-          ...(picked?.resolution === undefined ? {} : { resolution: picked.resolution }),
+          resolution: picked?.resolution,
+          hasMore: view.isTruncated,
         };
       });
   }

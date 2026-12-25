@@ -2,11 +2,12 @@ import type { ValidationAppError } from '@lib/errors';
 import type { AppResult } from '@lib/result';
 
 import type { ListScale } from '../content/list-scale';
+import type { SelectionMoment } from '../content/selection-moment';
 
 /** How one kind of content is filtered, ordered and categorised for display. */
 export interface ContentRule<R> {
-  /** Drops records that are no longer relevant (past events, inactive alerts). `now` is a canonical instant. */
-  readonly isRelevant?: (item: R, now: string) => boolean;
+  /** Drops records that are no longer relevant (past events, inactive alerts). */
+  readonly isRelevant?: (item: R, at: SelectionMoment) => boolean;
   readonly compare?: (first: R, second: R) => number;
   /** The field a `category` filter matches against, when the kind has one. */
   readonly categoryOf?: (item: R) => string | undefined;

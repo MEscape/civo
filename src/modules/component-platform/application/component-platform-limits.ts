@@ -8,9 +8,7 @@ import type { ContentKind } from '../domain/content/content-definitions';
 /**
  * Every list is bounded (performance.md). These limits say how many ITEMS a
  * component shows; the bounds come from the kind's own scale
- * (`LIST_LIMITS`), the same ones the builder offers for the Limit. What the
- * data-sources module reads is exactly this window, so nothing is fetched
- * that no component can show.
+ * (`LIST_LIMITS`), the same ones the builder offers for the Limit.
  */
 
 /** The limit a request gets: its own when it is a whole number, else the scale's initial one, always within the scale's bounds. */

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  DATASET_ID_MAX_LENGTH,
   LIST_LIMITS,
   MAX_LIST_OFFSET,
   PROP_LIMITS,
@@ -12,9 +13,9 @@ import {
  * bounds the window again.
  */
 export const readTrendWindowSchema = z.object({
-  websiteId: z.string().min(1).max(PROP_LIMITS.id),
-  datasetId: z.string().min(1).max(PROP_LIMITS.id),
-  series: z.string().max(PROP_LIMITS.label).nullable(),
+  websiteId: z.uuid(),
+  datasetId: z.string().min(1).max(DATASET_ID_MAX_LENGTH),
+  series: z.string().max(PROP_LIMITS.series).nullable(),
   category: z.string().max(PROP_LIMITS.category).optional(),
   limit: z.number().int().min(LIST_LIMITS.dataset.min).max(LIST_LIMITS.dataset.max),
   offset: z.number().int().min(0).max(MAX_LIST_OFFSET),

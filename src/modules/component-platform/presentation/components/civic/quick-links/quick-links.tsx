@@ -5,8 +5,6 @@ import { ContentLink } from '@components/ui/content-link';
 
 import { getTranslations } from '@i18n/server';
 
-import { trimToNull } from '@lib/utils';
-
 import { SiteNavigation } from './site-navigation';
 
 import type { ComponentProps } from '../../../../application/contracts/component-platform-constraints';
@@ -24,7 +22,7 @@ export async function QuickLinks({ props }: QuickLinksComponentProps) {
     return <SiteNavigation props={props} />;
   }
   const t = await getTranslations('componentPlatform');
-  const heading = trimToNull(props.heading) ?? t('quickLinks.defaultHeading');
+  const heading = props.heading ?? t('quickLinks.defaultHeading');
 
   return (
     <Section tone="muted">

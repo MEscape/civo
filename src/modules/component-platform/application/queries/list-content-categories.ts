@@ -2,9 +2,10 @@ import { combineAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
 
 import { categoriesOf, sampleCategoriesOf } from '../../domain/content/content-categories';
-import { isContentKind } from '../../domain/content/content-definitions';
+import { getContentDefinition, isContentKind } from '../../domain/content/content-definitions';
 import { parseDatasetId, parseWebsiteId } from '../../domain/models/ids';
 import { maxListLimit } from '../component-platform-limits';
+import { readCandidates } from '../services/read-candidates';
 
 import type { ContentKind } from '../../domain/content/content-definitions';
 import type { DatasetId, WebsiteId } from '../../domain/models/ids';
@@ -14,7 +15,7 @@ import type { ContentCategoriesRequest, ContentCategoriesView } from '../contrac
 
 type DatasetCategories = readonly [datasetId: string, categories: readonly string[]];
 
-/** One dataset's categories; a dataset that cannot be read offers none instead of failing the editor. */
+/** One dataset's categories, collected as far as a filter on them would search; a dataset that cannot be read offers none instead of failing the editor. */
 function readCategories(
   live: ContentSource,
   read: {
@@ -25,9 +26,14 @@ function readCategories(
   },
 ): AppResultAsync<DatasetCategories, never> {
   const { kind, rawId, datasetId, websiteId } = read;
-  return live
-    .list({ kind, datasetId, websiteId, window: { limit: maxListLimit(kind), offset: 0 } })
-    .map((batch): DatasetCategories => [rawId, categoriesOf(kind, batch.items)])
+  const dataset = { kind, datasetId, websiteId };
+  const limit = maxListLimit(kind);
+  const batch =
+    getContentDefinition(kind).scale === 'dataset'
+      ? live.list({ ...dataset, window: { limit, offset: 0 } })
+      : readCandidates(live, dataset, limit);
+  return batch
+    .map(({ items }): DatasetCategories => [rawId, categoriesOf(kind, items)])
     .orElse(() => okAsync<DatasetCategories>([rawId, []]));
 }
 

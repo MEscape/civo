@@ -67,8 +67,7 @@
             "label": "Anzahl"
           },
           "category": {
-            "label": "Kategorie",
-            "placeholder": "z. B. Markt"
+            "label": "Kategorie"
           },
           "columns": {
             "label": "Spalten"
@@ -412,8 +411,7 @@
             "label": "Anzahl"
           },
           "category": {
-            "label": "Kategorie",
-            "placeholder": "z. B. Mobilität"
+            "label": "Kategorie"
           },
           "columns": {
             "label": "Spalten"
@@ -500,8 +498,7 @@
             "label": "Platzhalter"
           },
           "initialCategory": {
-            "label": "Start-Kategorie",
-            "placeholder": "z. B. Bürgerservice"
+            "label": "Start-Kategorie"
           }
         }
       },
@@ -561,14 +558,7 @@
             "label": "Limit (angezeigte Datensätze)"
           },
           "category": {
-            "label": "Kategorie",
-            "options": {
-              "all": "Alle",
-              "sustainability": "Nachhaltigkeit",
-              "mobility": "Mobilität",
-              "energy": "Energie",
-              "other": "Sonstiges"
-            }
+            "label": "Kategorie"
           },
           "showKpis": {
             "label": "Kennzahlen anzeigen"
@@ -595,14 +585,7 @@
             "label": "Überschrift"
           },
           "category": {
-            "label": "Kategorie",
-            "options": {
-              "all": "Alle",
-              "sustainability": "Nachhaltigkeit",
-              "mobility": "Mobilität",
-              "energy": "Energie",
-              "other": "Sonstiges"
-            }
+            "label": "Kategorie"
           },
           "columns": {
             "label": "Spalten"
@@ -620,14 +603,7 @@
             "label": "Überschrift"
           },
           "category": {
-            "label": "Kategorie",
-            "options": {
-              "all": "Alle",
-              "sustainability": "Nachhaltigkeit",
-              "mobility": "Mobilität",
-              "energy": "Energie",
-              "other": "Sonstiges"
-            }
+            "label": "Kategorie"
           }
         }
       },
@@ -642,14 +618,7 @@
             "label": "Überschrift"
           },
           "category": {
-            "label": "Kategorie",
-            "options": {
-              "all": "Alle",
-              "sustainability": "Nachhaltigkeit",
-              "mobility": "Mobilität",
-              "energy": "Energie",
-              "other": "Sonstiges"
-            }
+            "label": "Kategorie"
           }
         }
       },
@@ -699,14 +668,7 @@
             "label": "Überschrift"
           },
           "category": {
-            "label": "Kategorie",
-            "options": {
-              "all": "Alle",
-              "sustainability": "Nachhaltigkeit",
-              "mobility": "Mobilität",
-              "energy": "Energie",
-              "other": "Sonstiges"
-            }
+            "label": "Kategorie"
           }
         }
       },
@@ -728,14 +690,7 @@
             "placeholder": "z. B. CO₂-Emissionen"
           },
           "category": {
-            "label": "Kategorie",
-            "options": {
-              "all": "Alle",
-              "sustainability": "Nachhaltigkeit",
-              "mobility": "Mobilität",
-              "energy": "Energie",
-              "other": "Sonstiges"
-            }
+            "label": "Kategorie"
           }
         }
       },
@@ -765,7 +720,8 @@
       "time": "{time} Uhr"
     },
     "states": {
-      "empty": "Hier gibt es derzeit nichts anzuzeigen."
+      "empty": "Hier gibt es derzeit nichts anzuzeigen.",
+      "truncated": "Es werden nicht alle Einträge angezeigt."
     },
     "render": {
       "showMore": "Mehr anzeigen",

@@ -20,7 +20,7 @@ vi.mock('@i18n/server', () => ({
 
 const NOW = '2030-06-01T08:00:00.000Z';
 const SAMPLE: ContentOrigin = { kind: 'sample', cause: null };
-const LIVE: ContentOrigin = { kind: 'live' };
+const LIVE: ContentOrigin = { kind: 'live', sources: [], rejected: 0 };
 
 /** Serves the platform's own sample records of whatever kind is asked for, stamped with an origin per kind. */
 function loaderWith(origins: {
@@ -32,7 +32,8 @@ function loaderWith(origins: {
       ok({
         items: getContentDefinition(request.kind).sample(NOW),
         origin: request.kind === 'NewsItem' ? origins.news : origins.events,
-        truncated: false,
+        isTruncated: false,
+        maxWindowRecords: null,
       }),
     );
 }
@@ -111,6 +112,7 @@ describe('NewsAndEventsSplit', () => {
           attribution: 'Recorded publisher',
         },
       ],
+      rejected: 0,
     };
     const synthetic: ContentOrigin = {
       kind: 'live',
@@ -126,6 +128,7 @@ describe('NewsAndEventsSplit', () => {
           attribution: null,
         },
       ],
+      rejected: 0,
     };
     const tree = await renderSplit(loaderWith({ news: snapshot, events: synthetic }));
     const found = badges(tree);
@@ -162,7 +165,9 @@ describe('NewsAndEventsSplit', () => {
   it('passes emptyText when a column has no records', async () => {
     const emptyEvents: LoadContent = (request) =>
       request.kind === 'Event'
-        ? Promise.resolve(ok({ items: [], origin: LIVE, truncated: false }))
+        ? Promise.resolve(
+            ok({ items: [], origin: LIVE, isTruncated: false, maxWindowRecords: null }),
+          )
         : loaderWith({ news: LIVE, events: LIVE })(request);
 
     const tree = await renderSplit(emptyEvents);

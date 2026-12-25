@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 
-import type { ChartTable } from './chart-data-table';
+import type { ChartTable } from '../components/shared/chart-data-table';
 
 const PAGE_SIZE = 20;
 

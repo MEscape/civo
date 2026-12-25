@@ -4,7 +4,7 @@ import type { BadgeProps } from '@components/ui/badge';
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
-import { hasOwnKey, trimToNull } from '@lib/utils';
+import { hasOwnKey } from '@lib/utils';
 
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
@@ -78,7 +78,7 @@ export async function WasteCalendar({ props, context, loadContent }: WasteCalend
       limit: props.limit,
     }),
   ]);
-  const heading = trimToNull(props.heading) ?? t('wasteCalendar.defaultHeading');
+  const heading = props.heading ?? t('wasteCalendar.defaultHeading');
 
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading} />;

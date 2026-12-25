@@ -10,6 +10,8 @@ export interface PublicComponentPlatformDependencies {
   readonly registry: ComponentRegistry;
   readonly live: ContentSource;
   readonly clock: Clock;
+  /** The zone dates are displayed in: it decides which calendar day "today" is. */
+  readonly timeZone: string;
 }
 
 /**

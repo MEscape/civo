@@ -1,9 +1,9 @@
 import type { MapSectionProps } from '@modules/map';
 import { DEFAULT_MAP_BOUNDS } from '@modules/map/client';
 
-import { clamp, trimToNull } from '@lib/utils';
+import { clamp } from '@lib/utils';
 
-import { loadMapLayers } from './load-map-layers';
+import { geoFeatureToMapFeature } from './to-map-feature';
 
 import type {
   ComponentProps,
@@ -18,6 +18,9 @@ interface MapBlockRequest {
   readonly heading: string;
   readonly labels: { readonly primary: string; readonly secondary: string };
 }
+
+/** A bound map brings its own content; this block adds none. */
+const NO_CONTENT = { origin: { kind: 'unbound' }, layers: [] } as const;
 
 const INLINE_FEATURE_LIMIT = { min: 8, max: 1_000 } as const;
 
@@ -35,7 +38,7 @@ interface InlineDraftRequest {
  * (private, damaged, or never published) draws nothing.
  */
 function frozenMapOf(context: RenderContext, savedMapId: string): MapSectionProps['inlineMap'] {
-  const frozen = context.mode === 'published' ? context.publishedMaps?.[savedMapId] : undefined;
+  const frozen = context.publishedMaps?.[savedMapId];
   return frozen === undefined
     ? undefined
     : { websiteId: context.websiteId, mode: 'published', draft: frozen };
@@ -49,9 +52,6 @@ function inlineDraftOf({
   config,
   layers,
 }: InlineDraftRequest): MapSectionProps['inlineMap'] {
-  if (layers.length === 0) {
-    return undefined;
-  }
   return {
     websiteId: context.websiteId,
     mode: context.mode,
@@ -70,41 +70,64 @@ function inlineDraftOf({
   };
 }
 
-/** Saved and inline bindings use spatial windows. Only an unbound editor placeholder reads sample content. */
-export async function loadMapBlock({
-  props,
-  context,
-  loadContent,
-  heading,
-  labels,
-}: MapBlockRequest) {
+/**
+ * What an unbound map draws: labelled sample features on the canvas, an empty
+ * map on a published page, never invented data. `null` when it cannot be loaded.
+ */
+async function loadUnboundMap({ context, loadContent, labels }: MapBlockRequest) {
+  const result = await loadContent({
+    kind: 'GeoFeature',
+    mode: context.mode,
+    websiteId: context.websiteId,
+  });
+  return result.match(
+    ({ items, origin }) => ({
+      origin,
+      layers: [
+        { id: 'primary', label: labels.primary, features: items.map(geoFeatureToMapFeature) },
+      ],
+    }),
+    () => null,
+  );
+}
+
+/** Saved and inline maps read their own spatial windows; only a map nothing is bound to loads content here. */
+export async function loadMapBlock(request: MapBlockRequest) {
+  const { props, context, heading, labels } = request;
+  const { savedMapId } = props;
   const config = {
     pointStyle: props.pointStyle,
-    colorBy: trimToNull(props.colorBy) ?? undefined,
-    sizeBy: trimToNull(props.sizeBy) ?? undefined,
+    colorBy: props.colorBy,
+    sizeBy: props.sizeBy,
     interaction: props.interaction,
     showFilters: props.showFilters,
     showLegend: props.showLegend,
   };
+  if (savedMapId !== undefined) {
+    // The editor's canvas and preview read the stored map; only a published page uses the frozen copy.
+    const isStoredMapRead = context.mode === 'draft' || context.isPreview === true;
+    return {
+      config,
+      savedMap: isStoredMapRead ? { websiteId: context.websiteId, mapId: savedMapId } : undefined,
+      inlineMap: isStoredMapRead ? undefined : frozenMapOf(context, savedMapId),
+      unbound: NO_CONTENT,
+    };
+  }
   const layers = [
     { datasetId: props.primaryDatasetId, label: labels.primary },
     { datasetId: props.secondaryDatasetId, label: labels.secondary },
-  ].flatMap((layer) =>
-    layer.datasetId === undefined ? [] : [{ datasetId: layer.datasetId, label: layer.label }],
-  );
-  const { savedMapId } = props;
-  const isSavedMapBound = savedMapId !== undefined;
-  // The editor's canvas and preview read the stored map; only a published page uses the frozen copy.
-  const savedMap: MapSectionProps['savedMap'] =
-    isSavedMapBound && (context.mode === 'draft' || context.isPreview === true)
-      ? { websiteId: context.websiteId, mapId: savedMapId }
-      : undefined;
-  const inlineMap = isSavedMapBound
-    ? frozenMapOf(context, savedMapId)
-    : inlineDraftOf({ props, context, heading, config, layers });
-  const content =
-    !isSavedMapBound && inlineMap === undefined
-      ? await loadMapLayers({ props, context, loadContent, labels })
-      : { layers: [], failed: 0, requested: 1, sample: null, isTruncated: false };
-  return { ...content, config, savedMap, inlineMap };
+  ].flatMap(({ datasetId, label }) => (datasetId === undefined ? [] : [{ datasetId, label }]));
+  return layers.length > 0
+    ? {
+        config,
+        savedMap: undefined,
+        inlineMap: inlineDraftOf({ props, context, heading, config, layers }),
+        unbound: NO_CONTENT,
+      }
+    : {
+        config,
+        savedMap: undefined,
+        inlineMap: undefined,
+        unbound: await loadUnboundMap(request),
+      };
 }

@@ -3,14 +3,13 @@ import { Container, Grid, Section, SectionHeading } from '@components/layout/lay
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
 import type { AppResult } from '@lib/result';
-import { trimToNull } from '@lib/utils';
 
 import { ChartFigure } from '../../shared/chart-figure';
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
 import { columnsForCount } from '../../shared/grid-columns';
+import { TruncationNotice } from '../../shared/truncation-notice';
 import { MetricDonutChartClient } from '../donut-chart/metric-donut-chart.client';
-import { categoryFilter } from '../support/category-filter';
 import { distributionRows, trendRows } from '../support/chart-tables';
 import { MetricCard } from '../support/metric-card';
 import { MetricTrendChartClient } from '../trend-chart/metric-trend-chart.client';
@@ -37,15 +36,16 @@ export interface DashboardGridComponentProps {
  * nothing chosen at all, the editor canvas shows all three as samples.
  */
 function loadDashboard({ props, context, loadContent }: DashboardGridComponentProps) {
-  const isNothingBound = [props.datasetId, props.trendDatasetId, props.breakdownDatasetId].every(
-    (id) => trimToNull(id) === null,
-  );
+  const isNothingBound =
+    props.datasetId === undefined &&
+    props.trendDatasetId === undefined &&
+    props.breakdownDatasetId === undefined;
   const wantsSample = context.mode === 'draft' && isNothingBound;
-  const wantsTrend = props.showTrend && (wantsSample || trimToNull(props.trendDatasetId) !== null);
+  const wantsTrend = props.showTrend && (wantsSample || props.trendDatasetId !== undefined);
   const wantsDistribution =
-    props.showBreakdown && (wantsSample || trimToNull(props.breakdownDatasetId) !== null);
+    props.showBreakdown && (wantsSample || props.breakdownDatasetId !== undefined);
   const base = { mode: context.mode, websiteId: context.websiteId };
-  const category = categoryFilter(props.category);
+  const { category } = props;
 
   return Promise.all([
     props.showKpis
@@ -83,7 +83,10 @@ function panelState(
   return result.value.items.length === 0 ? 'empty' : null;
 }
 
-async function DashboardCharts({ series, distribution }: Omit<DashboardPanels, 'origin'>) {
+async function DashboardCharts({
+  series,
+  distribution,
+}: Pick<DashboardPanels, 'series' | 'distribution'>) {
   if (series === null && distribution === null) {
     return null;
   }
@@ -155,16 +158,12 @@ export async function DashboardGrid(input: DashboardGridComponentProps) {
     getTranslations('componentPlatform'),
     loadDashboard(input),
   ]);
-  const heading = trimToNull(input.props.heading) ?? t('dashboardGrid.defaultHeading');
+  const heading = input.props.heading ?? t('dashboardGrid.defaultHeading');
 
   if (metrics === null && observations === null && parts === null) {
     return <ContentState kind="empty" heading={heading} />;
   }
-  const figures =
-    metrics?.isOk() === true
-      ? metrics.value
-      : { items: [], origin: { kind: 'unbound' } as const, truncated: false };
-  const panels = dashboardPanels(figures, observations, parts);
+  const panels = dashboardPanels(metrics, observations, parts);
 
   return (
     <Section className="relative">
@@ -182,13 +181,13 @@ export async function DashboardGrid(input: DashboardGridComponentProps) {
             </p>
           ),
         )}
-        {figures.items.length > 0 && (
+        {panels.figures.length > 0 && (
           <Grid
             as="ul"
-            columns={columnsForCount(figures.items.length, input.props.columns)}
+            columns={columnsForCount(panels.figures.length, input.props.columns)}
             className="gap-x-8 gap-y-8"
           >
-            {figures.items.map((metric) => (
+            {panels.figures.map((metric) => (
               <li key={metric.id}>
                 <MetricCard metric={metric} size="compact" />
               </li>
@@ -198,6 +197,7 @@ export async function DashboardGrid(input: DashboardGridComponentProps) {
 
         <DashboardCharts series={panels.series} distribution={panels.distribution} />
       </Container>
+      {metrics?.isOk() && metrics.value.isTruncated && <TruncationNotice />}
       <ContentOriginBadge origin={panels.origin} />
     </Section>
   );

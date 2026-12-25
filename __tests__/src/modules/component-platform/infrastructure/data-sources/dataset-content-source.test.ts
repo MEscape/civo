@@ -73,19 +73,20 @@ describe('dataset content provenance boundary', () => {
       registry: COMPONENT_REGISTRY,
       live: source,
       clock: { now: () => new Date(EVIDENCE.fetchedAt) },
+      timeZone: 'Europe/Berlin',
     });
     const view = (
       await query.execute({
         kind: 'SmartCityMetric',
         mode: 'published',
-        websiteId: 'website',
+        websiteId: '3b0f6f2e-8a51-4c9d-9e27-5d1a7c4b2f80',
         datasetId: 'north',
         additionalDatasetIds: ['south'],
       })
     )._unsafeUnwrap();
     expect(view.origin.kind).toBe('live');
     if (view.origin.kind === 'live') {
-      expect(view.origin.sources?.map((evidence) => evidence.sourceId)).toEqual(['north', 'south']);
+      expect(view.origin.sources.map((evidence) => evidence.sourceId)).toEqual(['north', 'south']);
     }
   });
 

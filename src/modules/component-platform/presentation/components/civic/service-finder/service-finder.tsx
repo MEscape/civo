@@ -4,8 +4,8 @@ import { getTranslations } from '@i18n/server';
 
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
+import { TruncationNotice } from '../../shared/truncation-notice';
 
-import { serviceFinderTexts } from './service-finder-texts';
 import { ServiceFinderClient } from './service-finder.client';
 
 import type {
@@ -34,31 +34,28 @@ export async function ServiceFinder({ props, context, loadContent }: ServiceFind
       datasetId: props.datasetId,
     }),
   ]);
-  const text = serviceFinderTexts(props, {
-    heading: t('serviceFinder.defaultHeading'),
-    placeholder: t('serviceFinder.defaultPlaceholder'),
-  });
+  const heading = props.heading ?? t('serviceFinder.defaultHeading');
 
   if (result.isErr()) {
-    return <ContentState kind="error" heading={text.heading} />;
+    return <ContentState kind="error" heading={heading} />;
   }
   if (result.value.items.length === 0) {
-    return <ContentState kind="empty" heading={text.heading} />;
+    return <ContentState kind="empty" heading={heading} />;
   }
 
   return (
     <Section className="relative">
       <Container>
-        <SectionHeading>{text.heading}</SectionHeading>
-        {text.description !== null && (
-          <p className="-mt-4 mb-8 max-w-2xl text-sm text-copy-muted">{text.description}</p>
+        <SectionHeading>{heading}</SectionHeading>
+        {props.description !== undefined && (
+          <p className="-mt-4 mb-8 max-w-2xl text-sm text-copy-muted">{props.description}</p>
         )}
         {/* Keyed by the start category: the client seeds its state from it once, so a changed prop (the editor) must restart it. */}
         <ServiceFinderClient
-          key={text.initialCategory}
+          key={props.initialCategory}
           services={result.value.items}
-          placeholder={text.placeholder}
-          initialCategory={text.initialCategory}
+          placeholder={props.placeholder ?? t('serviceFinder.defaultPlaceholder')}
+          initialCategory={props.initialCategory}
           labels={{
             allCategories: t('serviceFinder.allCategories'),
             noResults: t('serviceFinder.noResults'),
@@ -69,6 +66,7 @@ export async function ServiceFinder({ props, context, loadContent }: ServiceFind
           }}
         />
       </Container>
+      {result.value.isTruncated && <TruncationNotice />}
       <ContentOriginBadge origin={result.value.origin} />
     </Section>
   );

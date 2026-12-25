@@ -2,8 +2,6 @@ import { Container, Section, SectionHeading } from '@components/layout/layout-pr
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
-import { trimToNull } from '@lib/utils';
-
 import {
   LIST_LIMITS,
   pickSeries,
@@ -11,7 +9,6 @@ import {
 import { ChartFigure } from '../../shared/chart-figure';
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
-import { categoryFilter } from '../support/category-filter';
 import { trendRows } from '../support/chart-tables';
 
 import { MetricTrendChartWindow } from './metric-trend-chart-window.client';
@@ -19,11 +16,10 @@ import { MetricTrendChartClient } from './metric-trend-chart.client';
 
 import type {
   ComponentProps,
+  PickedSeries,
   RenderContext,
 } from '../../../../application/contracts/component-platform-constraints';
 import type { LoadContent } from '../../page-renderer/load-content';
-
-type Series = NonNullable<ReturnType<typeof pickSeries>>;
 
 export interface MetricTrendChartComponentProps {
   readonly props: ComponentProps<'metricTrendChart'>;
@@ -32,11 +28,11 @@ export interface MetricTrendChartComponentProps {
 }
 
 interface TrendChartBodyProps {
-  readonly maxWindowRecords: number | undefined;
+  readonly maxWindowRecords: number | null;
   readonly initialRecordCount: number;
   readonly props: ComponentProps<'metricTrendChart'>;
   readonly context: RenderContext;
-  readonly series: Series;
+  readonly series: PickedSeries;
   readonly hasMore: boolean;
   /** The section's title, which also names the chart and its table. */
   readonly title: string;
@@ -64,9 +60,9 @@ async function TrendChartBody({
     dateColumn: t('charts.columns.date'),
     valueColumn: t('charts.columns.value'),
   };
-  const datasetId = trimToNull(props.datasetId);
+  const { datasetId } = props;
 
-  if (context.mode !== 'published' || datasetId === null) {
+  if (context.mode !== 'published' || datasetId === undefined) {
     return (
       <ChartFigure
         label={figure.label}
@@ -93,7 +89,7 @@ async function TrendChartBody({
         websiteId: context.websiteId,
         datasetId,
         series: series.name,
-        category: categoryFilter(props.category),
+        category: props.category,
       }}
       initialLimit={hasMore ? props.limit : Math.min(props.limit, initialRecordCount)}
       bounds={{
@@ -134,16 +130,16 @@ export async function MetricTrendChart({
       mode: context.mode,
       websiteId: context.websiteId,
       datasetId: props.datasetId,
-      category: categoryFilter(props.category),
+      category: props.category,
       limit: props.limit,
     }),
   ]);
-  const heading = trimToNull(props.heading) ?? t('metricTrendChart.defaultHeading');
+  const heading = props.heading ?? t('metricTrendChart.defaultHeading');
 
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading} />;
   }
-  const series = pickSeries(result.value.items, trimToNull(props.series));
+  const series = pickSeries(result.value.items, props.series ?? null);
   const title =
     series === null ? heading : t('metricTrendChart.title', { heading, label: series.name });
 
@@ -157,7 +153,7 @@ export async function MetricTrendChart({
           props={props}
           context={context}
           series={series}
-          hasMore={result.value.truncated}
+          hasMore={result.value.isTruncated}
           title={title}
           maxWindowRecords={result.value.maxWindowRecords}
           initialRecordCount={result.value.items.length}

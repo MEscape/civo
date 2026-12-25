@@ -19,7 +19,7 @@ export const wasteCalendarDefinition = defineComponent({
       group: 'content',
       municipal: true,
     }),
-    district: prop.category(PROP_LIMITS.label, { group: 'content' }),
+    district: prop.category(PROP_LIMITS.category, { group: 'content' }),
     limit: prop.number(WASTE_CALENDAR_LIMITS, { group: 'content' }),
   },
 });

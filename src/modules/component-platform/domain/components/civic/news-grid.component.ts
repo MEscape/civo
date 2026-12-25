@@ -7,6 +7,7 @@ const INITIAL_COLUMNS = 3;
 
 export const newsGridDefinition = defineComponent({
   type: 'newsGrid',
+  version: 2,
   category: 'civic',
   municipallyEditable: true,
   dataBinding: { kind: 'NewsItem' },
@@ -18,11 +19,7 @@ export const newsGridDefinition = defineComponent({
       municipal: true,
     }),
     limit: prop.number(NEWS_GRID_LIMITS, { group: 'content', municipal: true }),
-    category: prop.text(PROP_LIMITS.category, {
-      group: 'content',
-      municipal: true,
-      placeholder: true,
-    }),
+    category: prop.category(PROP_LIMITS.category, { group: 'content', municipal: true }),
     columns: prop.columns(INITIAL_COLUMNS, { group: 'appearance' }),
   },
 });

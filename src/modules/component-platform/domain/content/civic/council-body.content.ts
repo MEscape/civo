@@ -16,7 +16,6 @@ export const councilBodyContent = defineContent({
       ),
     ),
   },
-  rule: {},
 }).withSample(() => [
   {
     id: 'sample-body-1',

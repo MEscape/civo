@@ -39,7 +39,7 @@ function MenuLinks({
               'flex min-h-11 items-center text-sm font-medium text-copy hover:text-primary-copy aria-[current=page]:border-primary aria-[current=page]:text-primary-copy [overflow-wrap:anywhere]',
               // A bar beside the row in the list, under the word in the bar: the current page is not marked by colour alone.
               vertical
-                ? 'border-l-2 border-transparent px-3 hover:bg-canvas aria-[current=page]:bg-canvas'
+                ? 'border-s-2 border-transparent px-3 hover:bg-canvas aria-[current=page]:bg-canvas'
                 : 'border-b-2 border-transparent not-aria-[current=page]:hover:border-border',
             )}
           >

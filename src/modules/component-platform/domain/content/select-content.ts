@@ -1,10 +1,10 @@
 import { getContentDefinition } from './content-definitions';
 
 import type { ContentKind, ContentOf } from './content-definitions';
+import type { SelectionMoment } from './selection-moment';
 
 export interface ContentSelectionOptions {
-  /** Canonical instant; "relevant" is judged against it. */
-  readonly now: string;
+  readonly at: SelectionMoment;
   /** Matched against the kind's `categoryOf`; `null` keeps every category. */
   readonly category: string | null;
   readonly limit: number;
@@ -13,7 +13,22 @@ export interface ContentSelectionOptions {
 export interface ContentSelection<K extends ContentKind> {
   readonly items: ReadonlyArray<ContentOf<K>>;
   /** More relevant records existed than `limit` allowed. */
-  readonly truncated: boolean;
+  readonly isTruncated: boolean;
+}
+
+/**
+ * Whether the first records of a dataset may be the wrong ones to show, so
+ * more of it must be read before selecting. Kinds shown as a whole dataset
+ * keep their window: it is what the chart or map displays.
+ */
+export function needsWiderRead(kind: ContentKind, category: string | null): boolean {
+  const { rule, scale } = getContentDefinition(kind);
+  return (
+    scale !== 'dataset' &&
+    (rule.isRelevant !== undefined ||
+      rule.compare !== undefined ||
+      (category !== null && rule.categoryOf !== undefined))
+  );
 }
 
 /**
@@ -26,15 +41,15 @@ export function selectContent<K extends ContentKind>(
   records: ReadonlyArray<ContentOf<K>>,
   options: ContentSelectionOptions,
 ): ContentSelection<K> {
-  const { rule } = getContentDefinition(kind);
-  const { now, category, limit } = options;
+  const { isRelevant, categoryOf, compare } = getContentDefinition(kind).rule;
+  const { at, category, limit } = options;
 
-  const relevant = records.filter((record) => rule.isRelevant?.(record, now) ?? true);
-  const matching =
-    category === null || rule.categoryOf === undefined
-      ? relevant
-      : relevant.filter((record) => rule.categoryOf?.(record) === category);
-  const ordered = rule.compare === undefined ? matching : [...matching].sort(rule.compare);
+  const matching = records.filter(
+    (record) =>
+      (isRelevant?.(record, at) ?? true) &&
+      (category === null || categoryOf === undefined || categoryOf(record) === category),
+  );
+  const ordered = compare === undefined ? matching : [...matching].sort(compare);
 
-  return { items: ordered.slice(0, limit), truncated: ordered.length > limit };
+  return { items: ordered.slice(0, limit), isTruncated: ordered.length > limit };
 }

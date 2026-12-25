@@ -1,7 +1,13 @@
 import type { ValidationAppError } from '@lib/errors';
 import { err, ok } from '@lib/result';
 import type { AppResult } from '@lib/result';
-import { isPlainObject, isRelativePath, isUnsafePathSegment, isValidUrl } from '@lib/utils';
+import {
+  isBlank,
+  isPlainObject,
+  isRelativePath,
+  isUnsafePathSegment,
+  isValidUrl,
+} from '@lib/utils';
 
 import {
   COMPONENT_PLATFORM_VALIDATION_CODES as CODES,
@@ -13,9 +19,8 @@ import type { ComponentPlatformValidationCode } from '../errors/component-platfo
 /**
  * A small, declarative validation engine for untrusted values.
  *
- * Zod is a presentation-layer tool (rule 6); this module has no Server
- * Action or HTTP boundary, yet it must validate two kinds of untrusted data
- * in the domain: records mapped from third-party APIs and props stored by
+ * Zod stays in presentation (docs/rules/validation.md), yet this module must
+ * validate two kinds of untrusted data in the domain: records mapped from third-party APIs and props stored by
  * editors. One engine serves both, and each field is described exactly once:
  * the same description yields the TypeScript type, the validation, and (for
  * props) the editor control.
@@ -172,30 +177,6 @@ export function oneOfValues<const V extends string | number>(values: readonly V[
   });
 }
 
-/** Matches either canonical values or known aliases, normalizing to the canonical value. */
-export function mappedOneOf<const V extends string>(
-  canonical: readonly V[],
-  aliases?: Readonly<Record<string, V>>,
-): FieldSchema<V> {
-  return schema((raw) => {
-    if (typeof raw !== 'string') {
-      return fail(CODES.typeInvalid);
-    }
-    const match = canonical.find((value) => value === raw);
-    if (match !== undefined) {
-      return pass(match);
-    }
-    if (aliases !== undefined) {
-      const normalizedKey = raw.toLowerCase().trim();
-      const aliasMatch = aliases[normalizedKey];
-      if (aliasMatch !== undefined) {
-        return pass(aliasMatch);
-      }
-    }
-    return fail(CODES.optionUnknown);
-  });
-}
-
 function prefixed(failures: readonly FieldFailure[], segment: string): FieldFailure[] {
   return failures.map(({ code, path }) => ({
     code,
@@ -300,12 +281,17 @@ export function scalarMap(
   });
 }
 
-/** Absent (`undefined`, `null`) is acceptable; anything else must satisfy `inner`. */
+/** APIs and cleared editor inputs write "no value" as an empty string as often as `null`. */
+function isAbsent(raw: unknown): boolean {
+  return raw === undefined || raw === null || (typeof raw === 'string' && isBlank(raw));
+}
+
+/**
+ * Absent (`undefined`, `null`, a blank string) becomes `undefined`, so a
+ * reader has one way to ask for "no value"; anything else must satisfy `inner`.
+ */
 export function optionalField<T>(inner: FieldSchema<T>): FieldSchema<T | undefined> {
-  return schema(
-    (raw) => (raw === undefined || raw === null ? pass(undefined) : inner.parse(raw)),
-    inner.isInstant,
-  );
+  return schema((raw) => (isAbsent(raw) ? pass(undefined) : inner.parse(raw)), inner.isInstant);
 }
 
 /** Absent becomes `value`; a present but invalid value still fails. */

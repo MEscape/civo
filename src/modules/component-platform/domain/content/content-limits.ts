@@ -13,8 +13,6 @@ export const CONTENT_LIMITS = {
   keywords: 20,
   members: 100,
   contacts: 50,
-  seriesPoints: 500,
-  breakdownEntries: 50,
   /** Nested values of one GeoJSON geometry. */
   geometryNodes: 20_000,
   propertyEntries: 40,

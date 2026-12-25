@@ -3,8 +3,6 @@ import { Rail } from '@components/layout/rail';
 
 import { getTranslations, getAppFormatters } from '@i18n/server';
 
-import { trimToNull } from '@lib/utils';
-
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
 import { withUnit } from '../support/chart-tables';
@@ -45,29 +43,28 @@ export async function MetricGaugeChart({
       datasetId: props.datasetId,
     }),
   ]);
-  const customHeading = trimToNull(props.heading);
 
   if (result.isErr()) {
-    return <ContentState kind="error" heading={customHeading ?? t('metricGauge.defaultHeading')} />;
+    return <ContentState kind="error" heading={props.heading ?? t('metricGauge.defaultHeading')} />;
   }
-  const goal = pickGoal(result.value.items, trimToNull(props.goalId));
+  const goal = pickGoal(result.value.items, props.goalId);
   if (goal === null) {
-    return <ContentState kind="empty" heading={customHeading ?? t('metricGauge.defaultHeading')} />;
+    return <ContentState kind="empty" heading={props.heading ?? t('metricGauge.defaultHeading')} />;
   }
 
   return (
     <Section tone="muted" className="relative">
       <Container>
-        <Rail heading={customHeading ?? goal.metric.label} ratio="balanced">
+        <Rail heading={props.heading ?? goal.label} ratio="balanced">
           <div className="flex flex-col items-start gap-4">
             <MetricGaugeChartClient
-              percent={(goal.metric.value / goal.target) * PERCENT}
+              percent={(goal.value / goal.target) * PERCENT}
               caption={t('metricGauge.progressLabel')}
             />
             <p className="max-w-[var(--civo-measure)] text-base text-copy-muted">
               {t('metricGauge.summary', {
-                value: withUnit(fmt.number(goal.metric.value), goal.metric.unit),
-                target: withUnit(fmt.number(goal.target), goal.metric.unit),
+                value: withUnit(fmt.number(goal.value), goal.unit),
+                target: withUnit(fmt.number(goal.target), goal.unit),
               })}
             </p>
           </div>

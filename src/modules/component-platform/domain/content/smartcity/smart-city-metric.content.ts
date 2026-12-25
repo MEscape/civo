@@ -1,4 +1,10 @@
-import { instant, number, oneOfValues, optionalField } from '../../models/field-schema';
+import {
+  instant,
+  number,
+  oneOfValues,
+  optionalField,
+  withFallback,
+} from '../../models/field-schema';
 import { defineContent } from '../define-content';
 import { label, recordId, title } from '../shared-fields';
 
@@ -21,7 +27,8 @@ export const smartCityMetricContent = defineContent({
     unit: label(),
     observedAt: optionalField(instant()),
     category: smartCityCategory(),
-    trend: optionalField(oneOfValues(METRIC_TRENDS)),
+    /** An unknown spelling costs the arrow, not the figure. */
+    trend: withFallback(optionalField(oneOfValues(METRIC_TRENDS)), undefined),
     changePercent: optionalField(number()),
   },
   rule: {

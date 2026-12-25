@@ -26,8 +26,9 @@ async function display(status: string | undefined, observedAt: string | undefine
           .sample(NOW)
           .slice(0, 1)
           .map((item) => (isPlainObject(item) ? { ...item, status, observedAt } : item)),
-        origin: { kind: 'live' } as const,
-        truncated: false,
+        origin: { kind: 'live', sources: [], rejected: 0 } as const,
+        isTruncated: false,
+        maxWindowRecords: null,
       }),
     );
   const element = await StatusBoard({

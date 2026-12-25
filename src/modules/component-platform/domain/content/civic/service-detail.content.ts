@@ -1,16 +1,15 @@
 import { list, optionalField, text } from '../../models/field-schema';
 import { CONTENT_LIMITS as LIMITS } from '../content-limits';
 import { defineContent } from '../define-content';
-import { label, linkTarget, recordId, shortText, title } from '../shared-fields';
+import { label } from '../shared-fields';
 
-/** A service with everything the searchable directory needs. */
+import { SERVICE_SHAPE } from './service.content';
+
+/** A service with everything the searchable directory needs. The directory is searched whole. */
 export const serviceDetailContent = defineContent({
+  scale: 'dataset',
   shape: {
-    id: recordId(),
-    title: title(),
-    description: shortText(),
-    href: linkTarget(),
-    icon: optionalField(text({ max: LIMITS.label })),
+    ...SERVICE_SHAPE,
     category: label(),
     department: label(),
     processingNote: label(),

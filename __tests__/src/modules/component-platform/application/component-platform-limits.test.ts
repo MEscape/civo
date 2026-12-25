@@ -34,7 +34,12 @@ describe('resolveListLimit', () => {
   it('takes the scale from the kind definition, so no other list names the kinds', () => {
     const wide = CONTENT_KINDS.filter((kind) => getContentDefinition(kind).scale === 'dataset');
 
-    expect(wide).toEqual(['SmartCityObservation', 'SmartCityBreakdownEntry', 'GeoFeature']);
+    expect(wide).toEqual([
+      'ServiceDetail',
+      'SmartCityObservation',
+      'SmartCityBreakdownEntry',
+      'GeoFeature',
+    ]);
     for (const kind of CONTENT_KINDS) {
       expect(maxListLimit(kind)).toBe(LIST_LIMITS[getContentDefinition(kind).scale].max);
     }

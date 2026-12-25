@@ -1,23 +1,22 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import { isDefined, stripHtml, unique } from '@lib/utils';
 
-import type {
-  ServiceFinderItem,
-  ServiceFinderClientProps,
-} from '../components/civic/service-finder/service-finder.client';
+import type { ContentOf } from '../../application/contracts/component-platform-constraints';
+
+export type ServiceDetail = ContentOf<'ServiceDetail'>;
 
 interface IndexedService {
-  readonly service: ServiceFinderItem;
-  /** The description as plain text, computed once. */
+  readonly service: ServiceDetail;
+  /** The description as plain text. */
   readonly description: string | undefined;
-  /** Everything a query can match, lower-cased, computed once. */
+  /** Everything a query can match, lower-cased. */
   readonly haystack: string;
 }
 
-function indexServices(services: readonly ServiceFinderItem[]): readonly IndexedService[] {
+function indexServices(services: readonly ServiceDetail[]): readonly IndexedService[] {
   return services.map((service) => {
     const description =
       service.description === undefined ? undefined : stripHtml(service.description);
@@ -29,27 +28,24 @@ function indexServices(services: readonly ServiceFinderItem[]): readonly Indexed
   });
 }
 
-function matches(entry: IndexedService, query: string, category: string): boolean {
-  if (category !== '' && entry.service.category !== category) {
-    return false;
-  }
-  return query === '' || entry.haystack.includes(query);
+interface ServiceFinderInput {
+  readonly services: readonly ServiceDetail[];
+  /** The category an editor preselected; ignored when no service has it (any more). */
+  readonly initialCategory: string | undefined;
 }
 
-export function useServiceFinder({
-  services,
-  initialCategory,
-}: Pick<ServiceFinderClientProps, 'services' | 'initialCategory'>) {
+export function useServiceFinder({ services, initialCategory }: ServiceFinderInput) {
+  const categories = unique(services.map((service) => service.category).filter(isDefined));
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState(initialCategory);
-
-  const indexed = useMemo(() => indexServices(services), [services]);
-  const categories = unique(
-    services
-      .map((service) => service.category)
-      .filter((value): value is string => isDefined(value) && value !== ''),
+  /** `null` shows every category. */
+  const [category, setCategory] = useState<string | null>(
+    categories.find((value) => value === initialCategory) ?? null,
   );
-  const normalizedQuery = query.trim().toLowerCase();
-  const filtered = indexed.filter((entry) => matches(entry, normalizedQuery, category));
+
+  const wanted = query.trim().toLowerCase();
+  const filtered = indexServices(services).filter(
+    ({ service, haystack }) =>
+      (category === null || service.category === category) && haystack.includes(wanted),
+  );
   return { query, setQuery, category, setCategory, categories, filtered };
 }

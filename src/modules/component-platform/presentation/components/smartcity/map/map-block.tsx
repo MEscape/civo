@@ -6,8 +6,6 @@ import { Container, Section, SectionHeading } from '@components/layout/layout-pr
 
 import { getTranslations } from '@i18n/server';
 
-import { trimToNull } from '@lib/utils';
-
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
 
@@ -32,9 +30,7 @@ export interface MapBlockProps {
  * owns WHICH datasets a page uses and how their records are loaded and
  * validated against the canonical contracts; the map owns what is drawn.
  *
- * Only datasets the editor chose are loaded. With none chosen, the editor
- * canvas shows labelled sample features and a published page shows an empty
- * map, never invented data.
+ * Only datasets the editor chose are read, by the map module itself.
  */
 export async function MapBlock({
   props,
@@ -43,49 +39,54 @@ export async function MapBlock({
   mapSection: MapSection,
 }: MapBlockProps) {
   const t = await getTranslations('componentPlatform');
-  const heading = trimToNull(props.heading) ?? t('map.defaultHeading');
+  const heading = props.heading ?? t('map.defaultHeading');
 
-  const { layers, failed, requested, sample, isTruncated, config, savedMap, inlineMap } =
-    await loadMapBlock({
-      props,
-      context,
-      loadContent,
-      heading,
-      labels: { primary: t('map.layers.primary'), secondary: t('map.layers.secondary') },
-    });
-  if (failed === requested) {
+  const { config, savedMap, inlineMap, unbound } = await loadMapBlock({
+    props,
+    context,
+    loadContent,
+    heading,
+    labels: { primary: t('map.layers.primary'), secondary: t('map.layers.secondary') },
+  });
+  if (unbound === null) {
     return <ContentState kind="error" heading={heading} />;
   }
 
   return (
     <Section className="relative">
-      {sample !== null && <ContentOriginBadge origin={sample} />}
+      <ContentOriginBadge origin={unbound.origin} />
       <Container>
         <SectionHeading>{heading}</SectionHeading>
         <MapSection
           heading={heading}
-          layers={layers}
+          layers={unbound.layers}
           config={config}
           savedMap={savedMap}
           inlineMap={inlineMap}
           height={props.height}
-          unavailableLayers={failed}
-          isTruncated={isTruncated}
+          unavailableLayers={0}
           externalMapsEnabled={context.externalMapsEnabled}
         />
       </Container>
-      <MapAttribution props={props} context={context} loadContent={loadContent} />
+      {inlineMap !== undefined && (
+        <MapAttribution
+          datasetIds={inlineMap.draft.settings.layers.map((layer) => layer.datasetId)}
+          context={context}
+          loadContent={loadContent}
+        />
+      )}
     </Section>
   );
 }
 
-/** Inline-map provenance uses a one-record metadata read; feature pagination stays owned by the map module. */
-async function MapAttribution({ props, context, loadContent }: Omit<MapBlockProps, 'mapSection'>) {
-  const datasets = [props.primaryDatasetId, props.secondaryDatasetId].filter(
-    (id): id is string => typeof id === 'string' && id.length > 0,
-  );
+interface MapAttributionProps extends Pick<MapBlockProps, 'context' | 'loadContent'> {
+  readonly datasetIds: readonly string[];
+}
+
+/** Licence and freshness of the datasets a map draws: a one-record read each; the features stay the map module's. */
+async function MapAttribution({ datasetIds, context, loadContent }: MapAttributionProps) {
   const results = await Promise.all(
-    datasets.map((datasetId) =>
+    datasetIds.map((datasetId) =>
       loadContent({
         kind: 'GeoFeature',
         mode: context.mode,
@@ -99,7 +100,7 @@ async function MapAttribution({ props, context, loadContent }: Omit<MapBlockProp
     <>
       {results.map((result, index) =>
         result.isOk() && result.value.origin.kind === 'live' ? (
-          <ContentOriginBadge key={datasets[index]} origin={result.value.origin} />
+          <ContentOriginBadge key={datasetIds[index]} origin={result.value.origin} />
         ) : null,
       )}
     </>

@@ -1,5 +1,4 @@
-import { number, optionalField, text } from '../../models/field-schema';
-import { CONTENT_LIMITS as LIMITS } from '../content-limits';
+import { number } from '../../models/field-schema';
 import { defineContent } from '../define-content';
 import { label, recordId, title } from '../shared-fields';
 
@@ -14,10 +13,9 @@ export const smartCityBreakdownEntryContent = defineContent({
     id: recordId(),
     label: title(),
     value: number({ min: 0 }),
-    group: optionalField(text({ min: 1, max: LIMITS.label })),
+    group: label(),
     unit: label(),
   },
-  rule: {},
 }).withSample(() => [
   {
     id: 'sample-part-1',

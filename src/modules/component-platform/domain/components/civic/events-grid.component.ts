@@ -7,6 +7,7 @@ const INITIAL_COLUMNS = 3;
 
 export const eventsGridDefinition = defineComponent({
   type: 'eventsGrid',
+  version: 2,
   category: 'civic',
   municipallyEditable: true,
   dataBinding: { kind: 'Event' },
@@ -20,11 +21,7 @@ export const eventsGridDefinition = defineComponent({
       group: 'content',
       municipal: true,
     }),
-    category: prop.text(PROP_LIMITS.category, {
-      group: 'content',
-      municipal: true,
-      placeholder: true,
-    }),
+    category: prop.category(PROP_LIMITS.category, { group: 'content', municipal: true }),
     columns: prop.columns(INITIAL_COLUMNS, { group: 'appearance' }),
   },
 });

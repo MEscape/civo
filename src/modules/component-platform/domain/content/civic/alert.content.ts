@@ -1,6 +1,7 @@
 import { instant, oneOfValues, optionalField, withFallback } from '../../models/field-schema';
 import { defineContent } from '../define-content';
 import { sampleInstant } from '../sample-instant';
+import { isOver } from '../selection-moment';
 import { optionalLinkTarget, recordId, shortText, title } from '../shared-fields';
 
 export const ALERT_SEVERITIES = ['info', 'warning', 'urgent'] as const;
@@ -27,9 +28,9 @@ export const alertContent = defineContent({
     endsAt: optionalField(instant()),
   },
   rule: {
-    isRelevant: (alert, now) =>
-      (alert.startsAt === undefined || alert.startsAt <= now) &&
-      (alert.endsAt === undefined || alert.endsAt >= now),
+    isRelevant: (alert, at) =>
+      (alert.startsAt === undefined || alert.startsAt <= at.now) &&
+      (alert.endsAt === undefined || !isOver(alert.endsAt, at)),
     compare: (first, second) => SEVERITY_ORDER[first.severity] - SEVERITY_ORDER[second.severity],
   },
 }).withSample((now) => [

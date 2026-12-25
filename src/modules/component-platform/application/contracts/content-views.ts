@@ -16,18 +16,21 @@ import type { ContentProvenance } from '../../domain/models/content-provenance';
 export type ContentOrigin =
   | {
       readonly kind: 'live';
-      readonly sources?: readonly ContentProvenance[];
-      readonly rejected?: number;
+      /** Evidence of every contributing dataset that carries some. */
+      readonly sources: readonly ContentProvenance[];
+      /** Records that could not be shown because they broke the contract. */
+      readonly rejected: number;
     }
   | { readonly kind: 'unbound' }
   | { readonly kind: 'sample'; readonly cause: string | null };
 
 export interface ContentListView<K extends ContentKind> {
-  readonly maxWindowRecords?: number;
+  /** The smallest declared read budget of the contributing datasets, if any. */
+  readonly maxWindowRecords: number | null;
   readonly items: ReadonlyArray<ContentOf<K>>;
   readonly origin: ContentOrigin;
   /** More relevant records existed than the limit allowed. */
-  readonly truncated: boolean;
+  readonly isTruncated: boolean;
 }
 
 /** What a data component asks for. Plain strings: props are untrusted until the use case parses them. */

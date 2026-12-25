@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { Card, CardHeader, CardTitle } from '@components/ui/card';
 import { ContentLink } from '@components/ui/content-link';
 
+import { CardImage } from './card-image';
+
 import type { ContentListView } from '../../../application/contracts/content-views';
 
 export type NewsItemView = ContentListView<'NewsItem'>['items'][number];
@@ -22,16 +24,7 @@ export function NewsCard({ item, dateLabel, description, showImage = false }: Ne
 
   return (
     <Card className="h-full overflow-hidden">
-      {showImage && item.imageUrl !== undefined && (
-        // eslint-disable-next-line @next/next/no-img-element -- the URL comes from municipal content on any host; next/image would need each host allow-listed
-        <img
-          src={item.imageUrl}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="h-40 w-full bg-canvas object-cover"
-        />
-      )}
+      {showImage && item.imageUrl !== undefined && <CardImage src={item.imageUrl} />}
       <CardHeader>
         {hasMeta && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-copy-muted">

@@ -4,10 +4,7 @@ import { PROP_LIMITS } from '../prop-limits';
 
 const ALERT_BANNER_LIMITS = { min: 1, max: 10, initial: 3 } as const;
 
-/**
- * "Only active alerts" is no longer a prop: which alerts are relevant is
- * decided once, by the `Alert` contract's `isRelevant` rule.
- */
+/** Which alerts are active is decided once, by the `Alert` contract's `isRelevant` rule, not by a prop. */
 export const alertBannerDefinition = defineComponent({
   type: 'alertBanner',
   category: 'civic',

@@ -104,7 +104,7 @@ export async function NewsGrid({ props, context, loadContent }: NewsGridComponen
       limit: props.limit,
     }),
   ]);
-  const heading = trimToNull(props.heading) ?? t('newsGrid.defaultHeading');
+  const heading = props.heading ?? t('newsGrid.defaultHeading');
 
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading} />;

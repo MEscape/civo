@@ -5,10 +5,11 @@ import { ContentLink } from '@components/ui/content-link';
 
 import { getTranslations } from '@i18n/server';
 
-import { stripHtml, trimToNull } from '@lib/utils';
+import { stripHtml } from '@lib/utils';
 
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
+import { TruncationNotice } from '../../shared/truncation-notice';
 
 import type {
   ComponentProps,
@@ -37,7 +38,7 @@ export async function DepartmentDirectory({
       datasetId: props.datasetId,
     }),
   ]);
-  const heading = trimToNull(props.heading) ?? t('departmentDirectory.defaultHeading');
+  const heading = props.heading ?? t('departmentDirectory.defaultHeading');
 
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading} />;
@@ -104,6 +105,7 @@ export async function DepartmentDirectory({
           ))}
         </Grid>
       </Container>
+      {result.value.isTruncated && <TruncationNotice />}
       <ContentOriginBadge origin={origin} />
     </Section>
   );

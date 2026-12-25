@@ -22,7 +22,8 @@ export interface NewsColumnProps {
   /** `null`: the source failed. */
   readonly list: ContentListView<'NewsItem'> | null;
   readonly badge?: ReactNode;
-  readonly formatDay?: ((instant: string) => string) | undefined;
+  /** The date of an article, formatted for the request's locale by the caller. */
+  readonly formatDay: (instant: string) => string;
 }
 
 /** The news half of the split. A failing source degrades this column only. */
@@ -49,7 +50,7 @@ export function NewsColumn({
               <li key={item.id}>
                 <NewsCard
                   item={item}
-                  dateLabel={formatDay?.(item.publishedAt)}
+                  dateLabel={formatDay(item.publishedAt)}
                   description={
                     description !== undefined ? (
                       <ClampedText

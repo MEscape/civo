@@ -7,7 +7,6 @@ import {
   instant,
   instantKeys,
   list,
-  mappedOneOf,
   number,
   object,
   oneOfValues,
@@ -146,31 +145,13 @@ describe('field-schema domain validation engine', () => {
     });
   });
 
-  describe('oneOfValues and mappedOneOf schemas', () => {
+  describe('oneOfValues schema', () => {
     it('validates oneOfValues options', () => {
       const schema = oneOfValues(['small', 'medium', 'large'] as const);
       expect(schema.parse('medium')).toEqual({ ok: true, value: 'medium' });
       expect(schema.parse('extra-large')).toEqual({
         ok: false,
         failures: [{ code: CODES.optionUnknown, path: '' }],
-      });
-    });
-
-    it('normalizes aliases with mappedOneOf', () => {
-      const schema = mappedOneOf(['high', 'medium', 'low'] as const, {
-        urgent: 'high',
-        normal: 'medium',
-      });
-      expect(schema.parse('high')).toEqual({ ok: true, value: 'high' });
-      expect(schema.parse('  Urgent  ')).toEqual({ ok: true, value: 'high' });
-      expect(schema.parse('normal')).toEqual({ ok: true, value: 'medium' });
-      expect(schema.parse('unknown-val')).toEqual({
-        ok: false,
-        failures: [{ code: CODES.optionUnknown, path: '' }],
-      });
-      expect(schema.parse(123)).toEqual({
-        ok: false,
-        failures: [{ code: CODES.typeInvalid, path: '' }],
       });
     });
   });
@@ -228,6 +209,12 @@ describe('field-schema domain validation engine', () => {
       expect(opt.parse(null)).toEqual({ ok: true, value: undefined });
       expect(opt.parse(undefined)).toEqual({ ok: true, value: undefined });
       expect(opt.parse(5)).toEqual({ ok: true, value: 5 });
+      expect(opt.parse('5').ok).toBe(false);
+
+      const link = optionalField(url({ max: 100, allowRelative: true }));
+      expect(link.parse('')).toEqual({ ok: true, value: undefined });
+      expect(link.parse('  ')).toEqual({ ok: true, value: undefined });
+      expect(link.parse('javascript:alert(1)').ok).toBe(false);
 
       const def = withDefault(text({ max: 10 }), 'default');
       expect(def.parse(null)).toEqual({ ok: true, value: 'default' });

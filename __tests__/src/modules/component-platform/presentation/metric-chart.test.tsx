@@ -45,8 +45,9 @@ function sourceWith(
               ? item
               : { ...item, unit: options.units[index] },
           ),
-        origin: { kind: 'live' } as const,
-        truncated: false,
+        origin: { kind: 'live', sources: [], rejected: 0 } as const,
+        isTruncated: false,
+        maxWindowRecords: null,
       }),
     );
 }
@@ -127,13 +128,15 @@ describe('metric chart units', () => {
     expect(metreChart).not.toHaveTextContent('Radwege');
   });
 
-  it('keeps missing and blank unit groups separate without inventing a unit', async () => {
-    await renderMetric(sourceWith({ units: [undefined, '', undefined, ''] }));
+  it('shows metrics without a unit in a figure of their own, inventing none', async () => {
+    await renderMetric(sourceWith({ units: [undefined, 'cm', undefined, 'cm'] }));
     showTables();
 
-    expect(screen.getAllByRole('img', { name: 'charts.chartLabel:Metrics' })).toHaveLength(2);
-    expect(screen.getAllByRole('table', { name: 'Metrics' })).toHaveLength(2);
-    expect(screen.getAllByRole('cell')).toHaveLength(4);
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+    expect(screen.getAllByRole('img', { name: 'charts.chartLabel:Metrics' })).toHaveLength(1);
+    expect(
+      within(screen.getByRole('table', { name: 'Metrics' })).getAllByRole('cell'),
+    ).toHaveLength(2);
   });
 
   it('keeps a one-metric source usable', async () => {

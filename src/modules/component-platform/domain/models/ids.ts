@@ -1,4 +1,5 @@
 import { createIdParser } from '@lib/result';
+import { isUuid } from '@lib/utils';
 import type { Brand } from '@lib/utils';
 
 import {
@@ -20,18 +21,11 @@ export type WebsiteId = Brand<string, 'WebsiteId'>;
  */
 export type DatasetId = Brand<string, 'DatasetId'>;
 
-/**
- * One bound for every identity this module accepts.
- */
-export const ID_MAX_LENGTH = 128;
+/** Bound for a dataset id: data-sources treats it as opaque text, and so does this module. */
+export const DATASET_ID_MAX_LENGTH = 128;
 
-/**
- * Entity ids are opaque strings. Their domain-specific meaning is handled
- * elsewhere; this module only guarantees that the value is non-empty and
- * within the maximum supported length.
- */
-export function isValidEntityId(raw: string): boolean {
-  return raw.length > 0 && raw.length <= ID_MAX_LENGTH;
+function isValidDatasetId(raw: string): boolean {
+  return raw.length > 0 && raw.length <= DATASET_ID_MAX_LENGTH;
 }
 
 /*
@@ -48,12 +42,12 @@ export function toDatasetId(raw: string): DatasetId {
 }
 
 /**
- * Parses and brands a website id that arrived from an external/request
+ * Brands and lowercases a website UUID that arrived from an external/request
  * boundary.
  */
 export const parseWebsiteId = createIdParser({
-  isValid: isValidEntityId,
-  brand: toWebsiteId,
+  isValid: isUuid,
+  brand: (raw) => toWebsiteId(raw.toLowerCase()),
   mapError: () => fieldValidationFailed('websiteId', CODES.idInvalid),
 });
 
@@ -62,7 +56,7 @@ export const parseWebsiteId = createIdParser({
  * boundary.
  */
 export const parseDatasetId = createIdParser({
-  isValid: isValidEntityId,
+  isValid: isValidDatasetId,
   brand: toDatasetId,
   mapError: () => fieldValidationFailed('datasetId', CODES.idInvalid),
 });

@@ -2,7 +2,7 @@ import { Container, Grid, Section, SectionHeading } from '@components/layout/lay
 import { Card, CardDescription, CardHeader, CardTitle } from '@components/ui/card';
 import { ContentLink } from '@components/ui/content-link';
 
-import { stripHtml, trimToNull } from '@lib/utils';
+import { stripHtml } from '@lib/utils';
 
 import type { ComponentProps } from '../../../application/contracts/component-platform-constraints';
 
@@ -15,12 +15,12 @@ export function CardGrid({ props }: CardGridComponentProps) {
   if (props.cards.length === 0) {
     return null;
   }
-  const heading = trimToNull(props.heading);
+  const { heading } = props;
 
   return (
     <Section>
       <Container>
-        {heading !== null && <SectionHeading>{heading}</SectionHeading>}
+        {heading !== undefined && <SectionHeading>{heading}</SectionHeading>}
         <Grid as="ul" columns={props.columns}>
           {props.cards.map((card, index) => (
             <li key={`${String(index)}-${card.title}`}>

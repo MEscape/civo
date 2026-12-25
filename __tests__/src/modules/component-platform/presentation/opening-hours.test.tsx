@@ -18,7 +18,14 @@ vi.mock('@i18n/server', () => ({
 
 async function display(items: ReadonlyArray<Record<string, unknown>>) {
   const source: LoadContent = () =>
-    Promise.resolve(ok({ items, origin: { kind: 'live' } as const, truncated: false }) as never);
+    Promise.resolve(
+      ok({
+        items,
+        origin: { kind: 'live', sources: [], rejected: 0 } as const,
+        isTruncated: false,
+        maxWindowRecords: null,
+      }) as never,
+    );
   const element = await OpeningHours({
     props: getComponentDefinition('openingHours').parseProps({ heading: 'Hours' }),
     context: { websiteId: 'city', mode: 'published' },

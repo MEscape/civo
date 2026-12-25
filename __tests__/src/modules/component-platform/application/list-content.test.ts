@@ -5,8 +5,11 @@ import { ListContent } from '@modules/component-platform/application/queries/lis
 import { ListContentCategories } from '@modules/component-platform/application/queries/list-content-categories';
 import { COMPONENT_REGISTRY } from '@modules/component-platform/domain/components/platform-registry';
 import type { ContentKind } from '@modules/component-platform/domain/content/content-definitions';
-import { LIST_LIMITS } from '@modules/component-platform/domain/content/list-scale';
-import { contentDatasetNotFound } from '@modules/component-platform/domain/errors/component-platform-errors';
+import { LIST_LIMITS, SELECTION_SCAN } from '@modules/component-platform/domain/content/list-scale';
+import {
+  contentDatasetNotFound,
+  contentSourceFailed,
+} from '@modules/component-platform/domain/errors/component-platform-errors';
 import type {
   ContentBatch,
   ContentRequest,
@@ -17,9 +20,10 @@ import type {
 import type { Clock } from '@lib/clock';
 import { errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
+import { addDays } from '@lib/utils';
 
 const NOW = '2030-06-01T08:00:00.000Z';
-const WEBSITE_ID = 'website-1';
+const WEBSITE_ID = '3b0f6f2e-8a51-4c9d-9e27-5d1a7c4b2f80';
 const FIRST = 'dataset-north';
 const SECOND = 'dataset-south';
 
@@ -42,30 +46,46 @@ const RECORDS: Readonly<Record<string, readonly WasteRecord[]>> = {
   ],
 };
 
-/** A content source that serves fixed records per dataset and fails for the ids in `failing`. */
+/** A content source that serves windows of fixed records per dataset and fails for the ids in `failing`. */
 class FakeContentSource implements ContentSource {
   readonly requested: string[] = [];
   readonly windows: Array<ContentRequest<ContentKind>['window']> = [];
-  hasMore = false;
+  /** Windows that start at or after this record end in `lateError`. */
+  failsFrom = Number.POSITIVE_INFINITY;
+  lateError: ContentSourceError = contentSourceFailed(new Error('offline'));
+  maxWindowRecords: number | null = null;
 
-  constructor(private readonly failing: ReadonlySet<string> = new Set()) {}
+  constructor(
+    private readonly failing: ReadonlySet<string> = new Set(),
+    private readonly records: Readonly<Record<string, readonly unknown[]>> = RECORDS,
+  ) {}
 
   list<K extends ContentKind>(
     request: ContentRequest<K>,
   ): AppResultAsync<ContentBatch<K>, ContentSourceError> {
+    const { limit, offset } = request.window;
     this.requested.push(request.datasetId);
     this.windows.push(request.window);
     if (this.failing.has(request.datasetId)) {
       return errAsync(contentDatasetNotFound());
     }
-    // The fake only holds waste records; the tests below only ask for that kind.
-    const items = (RECORDS[request.datasetId] ?? []) as unknown as ContentBatch<K>['items'];
-    return okAsync({ items, hasMore: this.hasMore });
+    if (offset >= this.failsFrom) {
+      return errAsync(this.lateError);
+    }
+    const all = this.records[request.datasetId] ?? [];
+    return okAsync({
+      // The fake holds records of the one kind its test asks for.
+      items: all.slice(offset, offset + limit) as unknown as ContentBatch<K>['items'],
+      isTruncated: offset + limit < all.length,
+      rejected: 0,
+      maxWindowRecords: this.maxWindowRecords,
+      provenance: null,
+    });
   }
 }
 
 function dependencies(source: ContentSource): PublicComponentPlatformDependencies {
-  return { registry: COMPONENT_REGISTRY, live: source, clock };
+  return { registry: COMPONENT_REGISTRY, live: source, clock, timeZone: 'Europe/Berlin' };
 }
 
 describe('ListContent with several datasets', () => {
@@ -105,7 +125,7 @@ describe('ListContent with several datasets', () => {
 
     const view = result._unsafeUnwrap();
     expect(view.items.map((item) => item.id)).toEqual(['1', '2']);
-    expect(view.origin).toEqual({ kind: 'live' });
+    expect(view.origin).toEqual({ kind: 'live', sources: [], rejected: 0 });
   });
 
   it('merges the primary and further datasets into one list ordered by date', async () => {
@@ -155,7 +175,7 @@ describe('ListContent with several datasets', () => {
     const view = result._unsafeUnwrap();
     expect(view.items).toHaveLength(1);
     expect(view.items[0]?.district).toBe('Nord');
-    expect(view.truncated).toBe(true);
+    expect(view.isTruncated).toBe(true);
   });
 
   it('fails a published page when any dataset cannot be read', async () => {
@@ -188,7 +208,7 @@ describe('ListContent with several datasets', () => {
       additionalDatasetIds: [SECOND],
     });
 
-    expect(result._unsafeUnwrap().origin).toEqual({ kind: 'live' });
+    expect(result._unsafeUnwrap().origin).toEqual({ kind: 'live', sources: [], rejected: 0 });
     expect(source.requested).toEqual([SECOND]);
   });
 
@@ -270,13 +290,193 @@ describe('ListContent window', () => {
   });
 
   it('says the list was cut when the dataset holds more than the window', async () => {
-    const source = new FakeContentSource();
-    source.hasMore = true;
-
     const view = (
-      await new ListContent(dependencies(source)).execute({ ...request, limit: 10 })
+      await new ListContent(dependencies(new FakeContentSource())).execute({ ...request, limit: 1 })
     )._unsafeUnwrap();
 
-    expect(view.truncated).toBe(true);
+    expect(view.isTruncated).toBe(true);
+  });
+});
+
+/** One collection a day from `firstDay` on, alternating between two districts. */
+function collections(count: number, firstDay: string): readonly WasteRecord[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `c-${String(index)}`,
+    date: addDays(firstDay, index).toISOString(),
+    wasteType: 'papier',
+    district: index % 2 === 0 ? 'Nord' : 'Süd',
+  }));
+}
+
+describe('ListContent beyond the first window', () => {
+  const request = {
+    kind: 'WasteCollectionEntry',
+    mode: 'published',
+    websiteId: WEBSITE_ID,
+    datasetId: FIRST,
+    limit: 2,
+  } as const;
+  const sourceWith = (records: readonly unknown[]) =>
+    new FakeContentSource(new Set(), { [FIRST]: records });
+
+  it('finds the coming collections behind a Limit full of past ones', async () => {
+    const source = sourceWith(collections(60, '2030-05-01T00:00:00.000Z'));
+
+    const view = (await new ListContent(dependencies(source)).execute(request))._unsafeUnwrap();
+
+    expect(view.items.map((item) => item.date)).toEqual([
+      '2030-06-01T00:00:00.000Z',
+      '2030-06-02T00:00:00.000Z',
+    ]);
+    expect(view.isTruncated).toBe(true);
+    expect(source.windows).toEqual([
+      { limit: 2, offset: 0 },
+      { limit: SELECTION_SCAN.window, offset: 2 },
+    ]);
+  });
+
+  it('finds a category that starts after the Limit', async () => {
+    const records = [
+      ...collections(4, '2030-06-02T00:00:00.000Z').map((entry) => ({
+        ...entry,
+        district: 'Nord',
+      })),
+      { id: 'late', date: '2030-06-20T00:00:00.000Z', wasteType: 'papier', district: 'West' },
+    ];
+
+    const view = (
+      await new ListContent(dependencies(sourceWith(records))).execute({
+        ...request,
+        category: ' West ',
+      })
+    )._unsafeUnwrap();
+
+    expect(view.items.map((item) => item.id)).toEqual(['late']);
+  });
+
+  it('shows the newest articles although the source lists them last', async () => {
+    const articles = Array.from({ length: 5 }, (_, index) => ({
+      id: `n-${String(index)}`,
+      title: `Article ${String(index)}`,
+      publishedAt: addDays('2030-01-01T09:00:00.000Z', index).toISOString(),
+    }));
+
+    const view = (
+      await new ListContent(dependencies(sourceWith(articles))).execute({
+        ...request,
+        kind: 'NewsItem',
+      })
+    )._unsafeUnwrap();
+
+    expect(view.items.map((item) => item.id)).toEqual(['n-4', 'n-3']);
+  });
+
+  it('stops at its budget and says that the list is not complete', async () => {
+    const source = sourceWith(collections(SELECTION_SCAN.records + 50, '2010-01-01T00:00:00.000Z'));
+
+    const view = (await new ListContent(dependencies(source)).execute(request))._unsafeUnwrap();
+
+    const read = source.windows.reduce((sum, window) => sum + window.limit, 0);
+    expect(read).toBe(SELECTION_SCAN.records);
+    expect(view.isTruncated).toBe(true);
+  });
+
+  it('never asks for more than the source allows in one read', async () => {
+    const source = sourceWith(collections(60, '2030-05-01T00:00:00.000Z'));
+    source.maxWindowRecords = 25;
+
+    await new ListContent(dependencies(source)).execute(request);
+
+    expect(source.windows).toEqual([
+      { limit: 2, offset: 0 },
+      { limit: 25, offset: 2 },
+      { limit: 25, offset: 27 },
+      { limit: 25, offset: 52 },
+    ]);
+  });
+
+  it('fails instead of showing a calendar that lacks its later part', async () => {
+    const source = sourceWith(collections(60, '2030-05-01T00:00:00.000Z'));
+    source.failsFrom = 2;
+
+    expect((await new ListContent(dependencies(source)).execute(request)).isErr()).toBe(true);
+  });
+
+  it('shows what it has when the source refuses to be read further', async () => {
+    const source = sourceWith(collections(60, '2030-06-02T00:00:00.000Z'));
+    source.failsFrom = 2;
+    source.lateError = contentDatasetNotFound();
+
+    const view = (await new ListContent(dependencies(source)).execute(request))._unsafeUnwrap();
+
+    expect(view.items).toHaveLength(2);
+    expect(view.isTruncated).toBe(true);
+  });
+
+  it('keeps a record once when it moved between two reads', async () => {
+    const [first, second] = collections(2, '2030-06-02T00:00:00.000Z');
+    const source = sourceWith([first, second, second]);
+
+    const view = (
+      await new ListContent(dependencies(source)).execute({ ...request, limit: 2 })
+    )._unsafeUnwrap();
+
+    expect(view.items.map((item) => item.id)).toEqual(['c-0', 'c-1']);
+    expect(view.isTruncated).toBe(false);
+  });
+
+  it('reads one window of a kind that is shown as a whole dataset', async () => {
+    const source = sourceWith(collections(60, '2030-05-01T00:00:00.000Z'));
+
+    await new ListContent(dependencies(source)).execute({ ...request, kind: 'GeoFeature' });
+
+    expect(source.windows).toEqual([{ limit: 2, offset: 0 }]);
+  });
+
+  it('offers the editor categories that only appear beyond the first window', async () => {
+    const records = collections(150, '2030-01-01T00:00:00.000Z').map((entry, index) => ({
+      ...entry,
+      district: index < 120 ? 'Nord' : 'West',
+    }));
+
+    const result = await new ListContentCategories(dependencies(sourceWith(records))).execute({
+      websiteId: WEBSITE_ID,
+      kinds: [],
+      datasets: [{ id: FIRST, kind: 'WasteCollectionEntry' }],
+    });
+
+    expect(result._unsafeUnwrap().byDataset).toEqual({ [FIRST]: ['Nord', 'West'] });
+  });
+});
+
+describe('ListContentCategories of a whole-dataset kind', () => {
+  it('reads only the window such a component can show', async () => {
+    const source = new FakeContentSource(new Set(), {
+      [FIRST]: Array.from({ length: 1_500 }, (_, index) => ({ id: String(index) })),
+    });
+
+    await new ListContentCategories(dependencies(source)).execute({
+      websiteId: WEBSITE_ID,
+      kinds: [],
+      datasets: [{ id: FIRST, kind: 'ServiceDetail' }],
+    });
+
+    expect(source.windows).toEqual([{ limit: LIST_LIMITS.dataset.max, offset: 0 }]);
+  });
+});
+
+describe('ListContent website', () => {
+  it('refuses a website id that is not a UUID before reading anything', async () => {
+    const source = new FakeContentSource();
+
+    const result = await new ListContent(dependencies(source)).execute({
+      kind: 'Event',
+      mode: 'published',
+      websiteId: 'website-1',
+      datasetId: FIRST,
+    });
+
+    expect(result.isErr()).toBe(true);
+    expect(source.requested).toEqual([]);
   });
 });

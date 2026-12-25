@@ -7,8 +7,6 @@ import {
   AccordionTrigger,
 } from '@components/ui/accordion';
 
-import { trimToNull } from '@lib/utils';
-
 import { Paragraphs } from '../shared/paragraphs';
 
 import type { ComponentProps } from '../../../application/contracts/component-platform-constraints';
@@ -22,7 +20,7 @@ export function AccordionBlock({ props }: AccordionBlockComponentProps) {
   if (props.items.length === 0) {
     return null;
   }
-  const heading = trimToNull(props.heading);
+  const { heading } = props;
 
   const accordion = (
     <div className="max-w-3xl">
@@ -45,7 +43,7 @@ export function AccordionBlock({ props }: AccordionBlockComponentProps) {
   return (
     <Section>
       <Container>
-        {heading === null ? accordion : <Rail heading={heading}>{accordion}</Rail>}
+        {heading === undefined ? accordion : <Rail heading={heading}>{accordion}</Rail>}
       </Container>
     </Section>
   );

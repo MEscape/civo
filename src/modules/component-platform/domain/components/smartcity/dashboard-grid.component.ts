@@ -11,12 +11,6 @@ const INITIAL_COLUMNS = 4;
  * KPI tiles, a trend chart and a distribution in one section. Each part reads
  * its own kind, so each has its own dataset prop; the trend and the
  * distribution are optional, and each of the three parts can be switched off.
- *
- * Version 3: the charts read as many records as the Limit allows, which the editor sets.
- *
- * Version 2: the parts became switchable and the tile columns configurable, and
- * the charts now stack by the width of their container (a phone-sized canvas
- * showed them squashed side by side).
  */
 export const dashboardGridDefinition = defineComponent({
   type: 'dashboardGrid',

@@ -77,7 +77,6 @@ export const CIVIC_IMPLEMENTATIONS = {
       <WasteCalendar props={props} context={context} loadContent={loadContent} />
     ),
   }),
-  // smartcity
   booking: implementComponent('booking', {
     render: ({ props, context, bookingSection }) => (
       <BookingBlock props={props} context={context} bookingSection={bookingSection} />

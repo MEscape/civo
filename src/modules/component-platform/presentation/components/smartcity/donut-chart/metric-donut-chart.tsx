@@ -3,8 +3,6 @@ import { Rail } from '@components/layout/rail';
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
-import { trimToNull } from '@lib/utils';
-
 import { pickDistribution } from '../../../../application/contracts/component-platform-constraints';
 import { ChartFigure } from '../../shared/chart-figure';
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
@@ -45,12 +43,12 @@ export async function MetricDonutChart({
       limit: props.limit,
     }),
   ]);
-  const heading = trimToNull(props.heading) ?? t('metricDonut.defaultHeading');
+  const heading = props.heading ?? t('metricDonut.defaultHeading');
 
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading} />;
   }
-  const distribution = pickDistribution(result.value.items, trimToNull(props.group));
+  const distribution = pickDistribution(result.value.items, props.group ?? null);
   const title =
     distribution?.group === undefined
       ? heading

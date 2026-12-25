@@ -1,11 +1,8 @@
-import { text, withFallback } from '../../models/field-schema';
-import { CONTENT_LIMITS } from '../content-limits';
+import { withFallback } from '../../models/field-schema';
+import { label } from '../shared-fields';
 
 /**
- * Fields the smart-city kinds have in common. Only what is genuinely the
- * same thing in every kind lives here; a field one kind needs and another
- * does not (a target, a series, a group) belongs to that kind alone.
+ * The source's own taxonomy, as opaque text. An unusable value leaves the
+ * record ungrouped instead of dropping it.
  */
-/** Source/config taxonomy is opaque text; missing grouping stays ungrouped. Legacy values remain valid. */
-export const smartCityCategory = () =>
-  withFallback(text({ max: CONTENT_LIMITS.label, trim: true }), '');
+export const smartCityCategory = () => withFallback(label(), undefined);

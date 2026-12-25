@@ -12,7 +12,6 @@ export const contactContent = defineContent({
     email: optionalField(email(LIMITS.label)),
     phone: optionalField(text({ max: LIMITS.phone })),
   },
-  rule: {},
 }).withSample(() => [
   {
     id: 'sample-contact-1',

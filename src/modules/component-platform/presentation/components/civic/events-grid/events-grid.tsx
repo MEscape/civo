@@ -2,8 +2,9 @@ import { Container, Grid, Section, SectionHeading } from '@components/layout/lay
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
-import { stripHtml, trimToNull } from '@lib/utils';
+import { isDefined, stripHtml, trimToNull } from '@lib/utils';
 
+import { isDateOnly } from '../../../../application/contracts/component-platform-constraints';
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
 import { EventCard } from '../../shared/event-card';
@@ -37,7 +38,7 @@ export async function EventsGrid({ props, context, loadContent }: EventsGridComp
       limit: props.limit,
     }),
   ]);
-  const heading = trimToNull(props.heading) ?? t('eventsGrid.defaultHeading');
+  const heading = props.heading ?? t('eventsGrid.defaultHeading');
 
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading} />;
@@ -53,12 +54,11 @@ export async function EventsGrid({ props, context, loadContent }: EventsGridComp
         <SectionHeading>{heading}</SectionHeading>
         <Grid as="ul" columns={props.columns}>
           {items.map((event) => {
-            const time = t('eventsGrid.time', {
-              time: fmt.date(event.startDate, TIME_FORMAT),
-            });
-            const meta = [event.category, time, event.location].filter(
-              (part): part is string => part !== undefined && part !== '',
-            );
+            // A source that gives only a date has no start time to show.
+            const time = isDateOnly(event.startDate)
+              ? undefined
+              : t('eventsGrid.time', { time: fmt.date(event.startDate, TIME_FORMAT) });
+            const meta = [event.category, time, event.location].filter(isDefined);
             const description =
               event.description !== undefined ? trimToNull(stripHtml(event.description)) : null;
 

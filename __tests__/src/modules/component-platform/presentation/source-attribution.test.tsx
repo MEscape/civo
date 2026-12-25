@@ -27,19 +27,25 @@ const SOURCE: ContentProvenance = {
 describe('source attribution', () => {
   it('keeps the last successful capture visible and identifies an overdue refresh', async () => {
     render(
-      await SourceAttribution({ sources: [{ ...SOURCE, validUntil: '2026-11-06T09:00:00.000Z' }] }),
+      await SourceAttribution({
+        sources: [{ ...SOURCE, validUntil: '2026-11-06T09:00:00.000Z' }],
+        rejected: 0,
+      }),
     );
     expect(screen.getByText('provenance.stale')).toBeVisible();
     expect(screen.getByText(SOURCE.fetchedAt)).toHaveAttribute('datetime', SOURCE.fetchedAt);
   });
   it('does not call an in-budget capture stale', async () => {
     render(
-      await SourceAttribution({ sources: [{ ...SOURCE, validUntil: '2026-11-06T13:00:00.000Z' }] }),
+      await SourceAttribution({
+        sources: [{ ...SOURCE, validUntil: '2026-11-06T13:00:00.000Z' }],
+        rejected: 0,
+      }),
     );
     expect(screen.queryByText('provenance.stale')).not.toBeInTheDocument();
   });
   it('shows an explicit snapshot date, source and license as usable links', async () => {
-    render(await SourceAttribution({ sources: [SOURCE] }));
+    render(await SourceAttribution({ sources: [SOURCE], rejected: 0 }));
     expect(screen.getByText('provenance.snapshot')).toBeInTheDocument();
     expect(screen.getByText(SOURCE.fetchedAt)).toHaveAttribute('datetime', SOURCE.fetchedAt);
     expect(screen.getByRole('link', { name: 'Publisher' })).toHaveAttribute(
@@ -50,13 +56,19 @@ describe('source attribution', () => {
   });
 
   it('names one capture once when several datasets of a block come from it', async () => {
-    render(await SourceAttribution({ sources: [SOURCE, SOURCE, { ...SOURCE }] }));
+    render(await SourceAttribution({ sources: [SOURCE, SOURCE, { ...SOURCE }], rejected: 0 }));
     expect(screen.getAllByText('provenance.snapshot')).toHaveLength(1);
   });
 
   it('does not hide a license when its URL is unavailable', async () => {
-    render(await SourceAttribution({ sources: [{ ...SOURCE, licenseUrl: null }] }));
+    render(await SourceAttribution({ sources: [{ ...SOURCE, licenseUrl: null }], rejected: 0 }));
     expect(screen.getByText('Data licence')).toBeInTheDocument();
+  });
+
+  it('names the publisher when the source has no public address', async () => {
+    render(await SourceAttribution({ sources: [{ ...SOURCE, sourceUrl: null }], rejected: 0 }));
+    expect(screen.getByText('Publisher')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Publisher' })).not.toBeInTheDocument();
   });
 
   it('labels synthetic content and partial results without relying on color', async () => {

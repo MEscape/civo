@@ -4,16 +4,7 @@ import { cn } from '@lib/utils';
 
 import { TrendIndicator } from './trend-indicator';
 
-import type { TrendDirection } from './trend-indicator';
-
-export interface MetricCardData {
-  readonly label: string;
-  readonly value: number;
-  readonly unit?: string | undefined;
-  readonly trend?: TrendDirection | undefined;
-  readonly changePercent?: number | undefined;
-  readonly observedAt?: string | undefined;
-}
+import type { ContentOf } from '../../../../application/contracts/component-platform-constraints';
 
 const SIZES = {
   regular: { value: 'text-4xl', unit: 'text-base', trend: 'mt-2' },
@@ -21,7 +12,7 @@ const SIZES = {
 } as const;
 
 export interface MetricCardProps {
-  readonly metric: MetricCardData;
+  readonly metric: ContentOf<'SmartCityMetric'>;
   readonly size?: keyof typeof SIZES;
 }
 

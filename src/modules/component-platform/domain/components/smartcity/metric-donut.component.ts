@@ -16,7 +16,7 @@ export const metricDonutDefinition = defineComponent({
       municipal: true,
     }),
     limit: prop.number(LIST_LIMITS.dataset, { group: 'content', municipal: true }),
-    group: prop.text(PROP_LIMITS.label, {
+    group: prop.text(PROP_LIMITS.category, {
       group: 'content',
       municipal: true,
       placeholder: true,

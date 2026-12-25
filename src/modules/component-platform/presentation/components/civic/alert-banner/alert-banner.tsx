@@ -4,7 +4,7 @@ import { ContentLink } from '@components/ui/content-link';
 
 import { getTranslations } from '@i18n/server';
 
-import { cn, stripHtml, trimToNull } from '@lib/utils';
+import { cn, stripHtml } from '@lib/utils';
 
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
@@ -65,7 +65,7 @@ export async function AlertBanner({ props, context, loadContent }: AlertBannerCo
       limit: props.limit,
     }),
   ]);
-  const heading = trimToNull(props.heading);
+  const { heading } = props;
 
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading ?? t('alertBanner.defaultHeading')} />;
@@ -79,7 +79,7 @@ export async function AlertBanner({ props, context, loadContent }: AlertBannerCo
     <div className="py-4">
       <Container className="flex flex-col gap-3">
         <ContentOriginBadge origin={origin} placement="inline" />
-        {heading !== null && <h2 className="font-heading text-lg text-copy">{heading}</h2>}
+        {heading !== undefined && <h2 className="font-heading text-lg text-copy">{heading}</h2>}
         {items.map((alert) => {
           const { Icon, surface, icon } = SEVERITY[alert.severity];
 

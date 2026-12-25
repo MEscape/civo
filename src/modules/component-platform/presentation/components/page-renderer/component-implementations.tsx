@@ -33,7 +33,7 @@ export const COMPONENT_IMPLEMENTATIONS = {
     render: ({ props }) => <AccordionBlock props={props} />,
   }),
   callToAction: implementComponent('callToAction', {
-    render: ({ props }) => <CallToAction props={props} />,
+    render: ({ props, context }) => <CallToAction props={props} context={context} />,
   }),
   cardGrid: implementComponent('cardGrid', {
     render: ({ props }) => <CardGrid props={props} />,

@@ -98,21 +98,20 @@ function validate<K extends ContentKind>(
     }
   }
 
-  if (rejected > 0 || view.skipped > 0 || view.truncated) {
-    sourceLogger.warn('Dataset records were dropped or truncated', {
+  if (rejected > 0 || view.skipped > 0) {
+    sourceLogger.warn('Dataset records were dropped', {
       datasetId,
       kind,
       rejected,
       skipped: view.skipped,
-      truncated: view.truncated,
     });
   }
   return {
     items,
-    ...(view.maxWindowRecords === undefined ? {} : { maxWindowRecords: view.maxWindowRecords }),
-    hasMore: view.truncated,
-    ...(rejected + view.skipped === 0 ? {} : { rejected: rejected + view.skipped }),
-    ...(view.provenance === undefined ? {} : { provenance: view.provenance }),
+    isTruncated: view.truncated,
+    rejected: rejected + view.skipped,
+    maxWindowRecords: view.maxWindowRecords ?? null,
+    provenance: view.provenance ?? null,
   };
 }
 

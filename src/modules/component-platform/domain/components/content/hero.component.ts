@@ -7,7 +7,6 @@ export const heroDefinition = defineComponent({
   type: 'hero',
   category: 'content',
   municipallyEditable: true,
-  // 2: the image can come from the media library (`image`); `imageUrl` stays as the fallback.
   version: 2,
   resolveLegalRequirements: (props) =>
     props.image === undefined && isExternalHttpUrl(props.imageUrl) ? ['external_media_load'] : [],

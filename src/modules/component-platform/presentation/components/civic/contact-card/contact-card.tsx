@@ -5,11 +5,10 @@ import { ContentLink } from '@components/ui/content-link';
 
 import { getTranslations } from '@i18n/server';
 
-import { trimToNull } from '@lib/utils';
-
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
 import { columnsForCount } from '../../shared/grid-columns';
+import { TruncationNotice } from '../../shared/truncation-notice';
 
 import type {
   ComponentProps,
@@ -40,7 +39,7 @@ export async function ContactCard({ props, context, loadContent }: ContactCardCo
       datasetId: props.datasetId,
     }),
   ]);
-  const heading = trimToNull(props.heading) ?? t('contactCard.defaultHeading');
+  const heading = props.heading ?? t('contactCard.defaultHeading');
 
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading} />;
@@ -84,6 +83,7 @@ export async function ContactCard({ props, context, loadContent }: ContactCardCo
           ))}
         </Grid>
       </Container>
+      {result.value.isTruncated && <TruncationNotice />}
       <ContentOriginBadge origin={origin} />
     </Section>
   );

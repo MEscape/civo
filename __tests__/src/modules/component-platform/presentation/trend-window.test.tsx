@@ -34,6 +34,7 @@ const INITIAL = {
     { date: '2026-11-06T08:05:00.000Z', value: 143 },
   ],
   unit: 'cm',
+  resolution: undefined,
   hasMore: true,
 };
 
@@ -93,8 +94,8 @@ describe('bounded trend windows', () => {
       Promise.resolve(
         ok({
           items: getContentDefinition(request.kind).sample(NOW),
-          origin: { kind: 'live' } as const,
-          truncated: false,
+          origin: { kind: 'live', sources: [], rejected: 0 } as const,
+          isTruncated: false,
           maxWindowRecords: 500,
         }),
       );
@@ -129,7 +130,10 @@ describe('bounded trend windows', () => {
   });
 
   it('retains the previous chart/table when a valid request returns no observations', async () => {
-    action.mockResolvedValue({ ok: true, data: { points: [], unit: 'cm', hasMore: false } });
+    action.mockResolvedValue({
+      ok: true,
+      data: { points: [], unit: 'cm', resolution: undefined, hasMore: false },
+    });
     const region = showWindow();
     expect(screen.getByRole('status')).toHaveTextContent('Measurements: 2');
     expect(screen.getByRole('status')).toHaveTextContent('cm');
@@ -146,8 +150,8 @@ describe('bounded trend windows', () => {
           items: getContentDefinition(request.kind)
             .sample(NOW)
             .map((item) => (isPlainObject(item) ? { ...item, series: 'Counter A' } : item)),
-          origin: { kind: 'live' } as const,
-          truncated: true,
+          origin: { kind: 'live', sources: [], rejected: 0 } as const,
+          isTruncated: true,
           maxWindowRecords: 50,
         }),
       );

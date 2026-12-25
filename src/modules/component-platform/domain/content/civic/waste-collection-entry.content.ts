@@ -4,8 +4,6 @@ import { defineContent } from '../define-content';
 import { sampleInstant } from '../sample-instant';
 import { compareText, label, recordId } from '../shared-fields';
 
-const DATE_LENGTH = 10;
-
 /**
  * One collection date. A date is relevant from the start of its day, so
  * today's collection still shows. The source defines the collection label:
@@ -21,7 +19,7 @@ export const wasteCollectionEntryContent = defineContent({
     district: label(),
   },
   rule: {
-    isRelevant: (entry, now) => entry.date.slice(0, DATE_LENGTH) >= now.slice(0, DATE_LENGTH),
+    isRelevant: (entry, at) => entry.date >= at.today,
     compare: (first, second) => compareText(first.date, second.date),
     categoryOf: (entry) => entry.district,
   },

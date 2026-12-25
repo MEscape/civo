@@ -4,8 +4,9 @@ import { PaginationButtons } from '@components/shared/pagination-buttons.client'
 
 import { useTranslations } from '@i18n/client';
 
+import { useChartTablePage } from '../../hooks/use-chart-table-page';
+
 import { ChartDataTable } from './chart-data-table';
-import { useChartTablePage } from './use-chart-table-page';
 
 import type { ChartTable } from './chart-data-table';
 

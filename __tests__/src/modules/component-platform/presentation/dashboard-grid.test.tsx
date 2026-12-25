@@ -56,8 +56,9 @@ function sourceWith(
               options.empty?.includes(request.kind) === true
                 ? []
                 : getContentDefinition(request.kind).sample(NOW),
-            origin: { kind: 'live' } as const,
-            truncated: false,
+            origin: { kind: 'live', sources: [], rejected: 0 } as const,
+            isTruncated: false,
+            maxWindowRecords: null,
           }),
     );
   };

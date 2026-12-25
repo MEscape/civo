@@ -2,7 +2,7 @@ import { Container, Section } from '@components/layout/layout-primitives';
 
 import { getTranslations } from '@i18n/server';
 
-import { cn, trimToNull } from '@lib/utils';
+import { cn } from '@lib/utils';
 
 import type {
   ComponentProps,
@@ -26,7 +26,7 @@ export function heroImageSource(
   mediaUrl: (websiteId: string, assetId: string) => string | null,
 ): string | null {
   const uploaded = props.image === undefined ? null : mediaUrl(context.websiteId, props.image);
-  return uploaded ?? trimToNull(props.imageUrl);
+  return uploaded ?? props.imageUrl ?? null;
 }
 
 /**
@@ -39,8 +39,7 @@ export function heroImageSource(
  */
 export async function Hero({ props, imageSrc }: HeroComponentProps) {
   const t = await getTranslations('componentPlatform');
-  const title = trimToNull(props.title) ?? t('hero.defaultTitle');
-  const subtitle = trimToNull(props.subtitle);
+  const title = props.title ?? t('hero.defaultTitle');
 
   return (
     <div className="@container relative overflow-hidden border-b border-border">
@@ -50,9 +49,9 @@ export async function Hero({ props, imageSrc }: HeroComponentProps) {
             <h1 className="max-w-3xl font-heading text-4xl leading-tight tracking-tight text-balance text-primary-copy sm:text-5xl">
               {title}
             </h1>
-            {subtitle !== null && (
+            {props.subtitle !== undefined && (
               <p className="mt-5 max-w-[var(--civo-measure)] text-lg text-copy-muted sm:text-xl">
-                {subtitle}
+                {props.subtitle}
               </p>
             )}
           </div>

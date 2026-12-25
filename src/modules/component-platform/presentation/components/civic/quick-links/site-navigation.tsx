@@ -37,9 +37,8 @@ export async function SiteNavigation({ props }: { readonly props: ComponentProps
       </header>
     );
   }
-  const Tag = props.placement === 'footer' ? 'footer' : 'header';
   return (
-    <Tag className="border-t border-border bg-surface py-10 print:hidden">
+    <footer className="border-t border-border bg-surface py-10 print:hidden">
       <Container>
         <div className="grid gap-8 md:grid-cols-3">
           <strong className="flex min-h-11 items-center self-start font-heading text-xl text-primary-copy [overflow-wrap:anywhere]">
@@ -61,6 +60,6 @@ export async function SiteNavigation({ props }: { readonly props: ComponentProps
           </nav>
         </div>
       </Container>
-    </Tag>
+    </footer>
   );
 }

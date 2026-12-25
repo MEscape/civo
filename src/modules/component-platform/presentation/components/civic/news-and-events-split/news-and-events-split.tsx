@@ -2,8 +2,6 @@ import { Container, Section, SectionHeading } from '@components/layout/layout-pr
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
-import { trimToNull } from '@lib/utils';
-
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 
 import { EventsColumn } from './events-column';
@@ -51,9 +49,7 @@ export async function NewsAndEventsSplit({
   return (
     <Section>
       <Container>
-        <SectionHeading>
-          {trimToNull(props.heading) ?? t('newsAndEventsSplit.defaultHeading')}
-        </SectionHeading>
+        <SectionHeading>{props.heading ?? t('newsAndEventsSplit.defaultHeading')}</SectionHeading>
         <div className="@container">
           <div className="grid grid-cols-1 gap-8 @3xl:grid-cols-2 @3xl:gap-12">
             <NewsColumn

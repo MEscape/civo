@@ -19,7 +19,7 @@ export const metricTrendChartDefinition = defineComponent({
       municipal: true,
     }),
     limit: prop.number(LIST_LIMITS.dataset, { group: 'content', municipal: true }),
-    series: prop.text(PROP_LIMITS.label, {
+    series: prop.text(PROP_LIMITS.series, {
       group: 'content',
       municipal: true,
       placeholder: true,

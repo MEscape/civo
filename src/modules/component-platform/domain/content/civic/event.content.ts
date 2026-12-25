@@ -1,6 +1,7 @@
 import { instant, optionalField } from '../../models/field-schema';
 import { defineContent } from '../define-content';
 import { sampleInstant } from '../sample-instant';
+import { isOver } from '../selection-moment';
 import {
   compareText,
   imageUrl,
@@ -11,7 +12,7 @@ import {
   title,
 } from '../shared-fields';
 
-/** An event on the municipal calendar. */
+/** An event on the municipal calendar. Without an end it stays listed through its own day. */
 export const eventContent = defineContent({
   shape: {
     id: recordId(),
@@ -25,7 +26,8 @@ export const eventContent = defineContent({
     href: optionalLinkTarget(),
   },
   rule: {
-    isRelevant: (event, now) => (event.endDate ?? event.startDate) >= now,
+    isRelevant: (event, at) =>
+      event.endDate === undefined ? event.startDate >= at.today : !isOver(event.endDate, at),
     compare: (first, second) => compareText(first.startDate, second.startDate),
     categoryOf: (event) => event.category,
   },

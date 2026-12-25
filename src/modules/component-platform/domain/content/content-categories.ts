@@ -20,8 +20,8 @@ export function categoriesOf<K extends ContentKind>(
   }
   const found = new Set<string>();
   for (const record of records) {
-    const category = categoryOf(record)?.trim();
-    if (category !== undefined && category !== '') {
+    const category = categoryOf(record);
+    if (category !== undefined) {
       found.add(category);
     }
   }

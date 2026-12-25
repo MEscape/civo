@@ -3,8 +3,6 @@ import { Badge } from '@components/ui/badge';
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
-import { trimToNull } from '@lib/utils';
-
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
 
@@ -33,7 +31,7 @@ export async function StatusBoard({ props, context, loadContent }: StatusBoardPr
       limit: props.limit,
     }),
   ]);
-  const heading = trimToNull(props.heading) ?? t('statusBoard.defaultHeading');
+  const heading = props.heading ?? t('statusBoard.defaultHeading');
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading} />;
   }
@@ -48,9 +46,7 @@ export async function StatusBoard({ props, context, loadContent }: StatusBoardPr
           {result.value.items.map((place) => (
             <li key={place.id} className="space-y-2 border-t border-border py-4">
               <h3 className="font-medium text-copy [overflow-wrap:anywhere]">{place.name}</h3>
-              <Badge variant="secondary">
-                {trimToNull(place.status) ?? t('statusBoard.unknownStatus')}
-              </Badge>
+              <Badge variant="secondary">{place.status ?? t('statusBoard.unknownStatus')}</Badge>
               <p className="text-sm text-copy-muted tabular-nums">
                 {place.observedAt === undefined ? (
                   t('statusBoard.unknownTime')

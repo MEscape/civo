@@ -29,6 +29,7 @@ import { DatasetContentSource } from './infrastructure/data-sources/dataset-cont
 import { createPageRenderer } from './presentation/components/page-renderer/create-page-renderer';
 import { createContentLoader } from './presentation/components/page-renderer/load-content';
 import { PublishedSitePage } from './presentation/components/page-renderer/published-site-page';
+import { DISPLAY_TIME_ZONE } from './presentation/loaders/display-time-zone';
 import { translateComponentLabels } from './presentation/loaders/translate-component-labels';
 
 import type { PublicComponentPlatformDependencies } from './application/component-platform-dependencies';
@@ -53,6 +54,7 @@ const getDependencies = once<PublicComponentPlatformDependencies>(() => ({
     dataSourceQueries.getMappedDatasetRecords.execute(request),
   ),
   clock: systemClock,
+  timeZone: DISPLAY_TIME_ZONE,
 }));
 
 /** Every query is public: the catalog and published content carry no actor. Rendering one counts visitors, not users. */

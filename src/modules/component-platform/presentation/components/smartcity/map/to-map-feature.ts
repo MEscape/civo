@@ -1,4 +1,4 @@
-import type { Attributes, MapFeatureInput, MapLayerInput } from '@modules/map';
+import type { Attributes, MapFeatureInput } from '@modules/map';
 
 import { stripHtml } from '@lib/utils';
 
@@ -37,12 +37,4 @@ export function geoFeatureToMapFeature(record: GeoFeatureRecord): MapFeatureInpu
       }),
     },
   };
-}
-
-export function toLayer(
-  id: string,
-  label: string,
-  features: readonly MapFeatureInput[],
-): MapLayerInput {
-  return { id, label, features };
 }

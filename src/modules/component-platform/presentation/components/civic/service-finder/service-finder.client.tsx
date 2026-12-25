@@ -13,19 +13,9 @@ import { cn } from '@lib/utils';
 
 import { useServiceFinder } from '../../../hooks/use-service-finder';
 
-const FALLBACK_ICON = 'arrowRight' as const;
+import type { ServiceDetail } from '../../../hooks/use-service-finder';
 
-export interface ServiceFinderItem {
-  readonly id: string;
-  readonly title: string;
-  readonly href: string;
-  readonly description?: string | undefined;
-  readonly keywords?: readonly string[] | undefined;
-  readonly category?: string | undefined;
-  readonly icon?: string | undefined;
-  readonly department?: string | undefined;
-  readonly processingNote?: string | undefined;
-}
+const FALLBACK_ICON = 'arrowRight' as const;
 
 export interface ServiceFinderLabels {
   readonly allCategories: string;
@@ -39,9 +29,9 @@ export interface ServiceFinderLabels {
 }
 
 export interface ServiceFinderClientProps {
-  readonly services: readonly ServiceFinderItem[];
+  readonly services: readonly ServiceDetail[];
   readonly placeholder: string;
-  readonly initialCategory: string;
+  readonly initialCategory: string | undefined;
   readonly labels: ServiceFinderLabels;
 }
 
@@ -110,9 +100,9 @@ export function ServiceFinderClient({
           <div role="group" aria-label={labels.categories} className="flex flex-wrap gap-2">
             <CategoryChip
               label={labels.allCategories}
-              active={category === ''}
+              active={category === null}
               onSelect={() => {
-                setCategory('');
+                setCategory(null);
               }}
             />
             {categories.map((value) => (

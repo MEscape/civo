@@ -10,7 +10,7 @@ import {
   text,
   url as urlField,
 } from './field-schema';
-import { ID_MAX_LENGTH } from './ids';
+import { DATASET_ID_MAX_LENGTH } from './ids';
 
 import type { FieldSchema, Infer, Shape } from './field-schema';
 import type { ContentKind } from '../content/content-definitions';
@@ -42,7 +42,13 @@ export const GRID_COLUMN_COUNTS = [1, 2, 3, 4] as const;
 export type GridColumnCount = (typeof GRID_COLUMN_COUNTS)[number];
 
 const NO_ITEMS = 0;
-const MEDIA_ID_LENGTH = 36;
+const UUID_LENGTH = 36;
+
+/** An id this product mints (a map, an upload, a booking service). */
+const uuidText = () => text({ max: UUID_LENGTH, min: UUID_LENGTH, pattern: UUID_PATTERN });
+
+/** Dataset ids are opaque text owned by data-sources. */
+const datasetIdText = () => text({ min: 1, max: DATASET_ID_MAX_LENGTH, trim: true });
 
 /** Controls that read the datasets of the component's data binding, and so need a content kind. */
 export const DATASET_CONTROLS: readonly PropControl[] = ['dataset', 'datasets', 'category'];
@@ -121,9 +127,7 @@ export const prop = {
   map(meta?: PropMeta): PropField<string | undefined> {
     return propField({
       control: 'map',
-      schema: optionalField(
-        text({ max: MEDIA_ID_LENGTH, min: MEDIA_ID_LENGTH, pattern: UUID_PATTERN }),
-      ),
+      schema: optionalField(uuidText()),
       fallback: undefined,
       meta,
     });
@@ -164,9 +168,7 @@ export const prop = {
   media(meta?: PropMeta): PropField<string | undefined> {
     return propField({
       control: 'media',
-      schema: optionalField(
-        text({ max: MEDIA_ID_LENGTH, min: MEDIA_ID_LENGTH, pattern: UUID_PATTERN }),
-      ),
+      schema: optionalField(uuidText()),
       fallback: undefined,
       meta,
     });
@@ -263,7 +265,7 @@ export const prop = {
   dataset(kind?: ContentKind): PropField<string | undefined> {
     return propField({
       control: 'dataset',
-      schema: optionalField(text({ min: 1, max: ID_MAX_LENGTH, trim: true })),
+      schema: optionalField(datasetIdText()),
       fallback: undefined,
       meta: { group: 'data' },
       datasetKind: kind,
@@ -278,7 +280,7 @@ export const prop = {
   datasets(max: number, kind?: ContentKind): PropField<readonly string[]> {
     return propField({
       control: 'datasets',
-      schema: list(text({ min: 1, max: ID_MAX_LENGTH, trim: true }), max),
+      schema: list(datasetIdText(), max),
       fallback: [],
       meta: { group: 'data' },
       bounds: { min: NO_ITEMS, max },
@@ -301,14 +303,14 @@ export const prop = {
   },
 
   /**
-   * One booking service of the same website, chosen from those it has. Stored as the service's id
-   * (plain text), so a page keeps working when the service is renamed; the booking module decides
+   * One booking service of the same website, chosen from those it has. Stored as the service's id,
+   * so a page keeps working when the service is renamed; the booking module decides
    * at render time whether it can still be booked.
    */
   bookingService(meta?: PropMeta): PropField<string | undefined> {
     return propField({
       control: 'booking-service',
-      schema: optionalField(text({ min: 1, max: ID_MAX_LENGTH, trim: true })),
+      schema: optionalField(uuidText()),
       fallback: undefined,
       meta,
     });

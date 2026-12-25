@@ -3,6 +3,8 @@ import { Fragment } from 'react';
 import { Card, CardDescription, CardHeader, CardTitle } from '@components/ui/card';
 import { ContentLink } from '@components/ui/content-link';
 
+import { CardImage } from './card-image';
+
 import type { ContentListView } from '../../../application/contracts/content-views';
 
 export type EventView = ContentListView<'Event'>['items'][number];
@@ -30,16 +32,7 @@ export function EventCard({
 }: EventCardProps) {
   return (
     <Card className="h-full overflow-hidden">
-      {showImage && event.imageUrl !== undefined && (
-        // eslint-disable-next-line @next/next/no-img-element -- the URL comes from municipal content on any host; next/image would need each host allow-listed
-        <img
-          src={event.imageUrl}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="h-40 w-full bg-canvas object-cover"
-        />
-      )}
+      {showImage && event.imageUrl !== undefined && <CardImage src={event.imageUrl} />}
       <CardHeader>
         <div className="flex items-start gap-3">
           <time

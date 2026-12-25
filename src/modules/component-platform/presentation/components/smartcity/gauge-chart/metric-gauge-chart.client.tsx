@@ -11,6 +11,7 @@ import { clamp } from '@lib/utils';
 const MAX_PERCENT = 100;
 
 export interface MetricGaugeChartClientProps {
+  /** May pass 100: the arc stops at full, the number tells the truth. */
   readonly percent: number;
   /** Caption below the percentage, e.g. "of target". */
   readonly caption: string;
@@ -19,8 +20,9 @@ export interface MetricGaugeChartClientProps {
 /** Progress-to-target gauge, e.g. "62 % of the 2030 CO₂ goal". */
 export function MetricGaugeChartClient({ percent, caption }: MetricGaugeChartClientProps) {
   const fmt = useAppFormatters();
-  const clamped = clamp(percent, 0, MAX_PERCENT);
-  const data = [{ name: 'progress', value: clamped, fill: CHART_COLORS.primary }];
+  const data = [
+    { name: 'progress', value: clamp(percent, 0, MAX_PERCENT), fill: CHART_COLORS.primary },
+  ];
 
   return (
     <div className="relative h-56 w-56">
@@ -47,7 +49,7 @@ export function MetricGaugeChartClient({ percent, caption }: MetricGaugeChartCli
       </div>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
         <span className="font-heading text-3xl text-primary-copy">
-          {fmt.percent(clamped / MAX_PERCENT, 0)}
+          {fmt.percent(percent / MAX_PERCENT, 0)}
         </span>
         <span className="text-sm text-copy-muted">{caption}</span>
       </div>

@@ -17,17 +17,24 @@ import type {
   RenderableNode,
 } from '../../../application/contracts/component-platform-constraints';
 
-export interface PageNodeRendererProps {
+/** A block without content renders nothing; on the canvas it keeps an outline, so it can still be selected. */
+const EMPTY_NODE = 'empty:min-h-16 empty:border empty:border-dashed empty:border-border-strong';
+
+interface PageNodeRendererProps {
   readonly node: RenderableNode;
   readonly context: RenderContext;
   readonly services: RenderServices;
   /** How much vertical room the node's sections take; set by `nodeDensities` for its sibling list. */
-  readonly density?: SectionDensity | undefined;
+  readonly density: SectionDensity;
+}
+
+function isHidden(node: RenderableNode): boolean {
+  return node.props['visible'] === false;
 }
 
 /** Whether a published page would show this node at all. The canvas rhythm follows the same rule. */
 function isShown(node: RenderableNode): boolean {
-  return node.props['visible'] !== false && findImplementation(node.type) !== undefined;
+  return !isHidden(node) && findImplementation(node.type) !== undefined;
 }
 
 /**
@@ -35,24 +42,25 @@ function isShown(node: RenderableNode): boolean {
  * section). Nodes a published page would drop are skipped, so the canvas and
  * the published page space their blocks the same way.
  */
-export function nodeDensities(nodes: readonly RenderableNode[]): SectionDensity[] {
+function nodeDensities(nodes: readonly RenderableNode[]): SectionDensity[] {
   return densitiesFor(nodes.map((node) => (isShown(node) ? node.type : null)));
 }
 
-function renderChildNodes(
+/** Renders sibling nodes: a page's own blocks, or the children of a section. */
+export function renderNodeList(
   nodes: readonly RenderableNode[],
   context: RenderContext,
   services: RenderServices,
 ): ReactNode {
   const densities = nodeDensities(nodes);
 
-  return nodes.map((child, index) => (
+  return nodes.map((node, index) => (
     <PageNodeRenderer
-      key={child.id}
-      node={child}
+      key={node.id}
+      node={node}
       context={context}
       services={services}
-      density={densities[index]}
+      density={densities[index] ?? 'default'}
     />
   ));
 }
@@ -76,7 +84,7 @@ function renderContent(
   return implementation.render({
     rawProps: node.props,
     context,
-    children: renderChildNodes(node.children ?? [], context, services),
+    children: renderNodeList(node.children ?? [], context, services),
     ...services,
   });
 }
@@ -95,12 +103,7 @@ function renderContent(
  * on a published page a wrapper is added only when the density is not the
  * default, so most blocks add no DOM.
  */
-export function PageNodeRenderer({
-  node,
-  context,
-  services,
-  density = 'default',
-}: PageNodeRendererProps) {
+function PageNodeRenderer({ node, context, services, density }: PageNodeRendererProps) {
   const isDraft = context.mode === 'draft';
   if (!isDraft && !isShown(node)) {
     return null;
@@ -122,11 +125,9 @@ export function PageNodeRenderer({
     <div
       data-civo-node-id={node.id}
       data-civo-node-type={node.type}
-      aria-hidden={node.props['visible'] === false ? true : undefined}
-      className={cn(
-        node.props['visible'] === false && 'pointer-events-none opacity-35',
-        densityClass,
-      )}
+      // Dimmed and out of reach of pointer, keyboard and assistive technology alike.
+      inert={isHidden(node)}
+      className={cn(EMPTY_NODE, isHidden(node) && 'opacity-35', densityClass)}
     >
       {guarded}
     </div>

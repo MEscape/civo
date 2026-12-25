@@ -21,7 +21,6 @@ export const departmentContent = defineContent({
       ),
     ),
   },
-  rule: {},
 }).withSample(() => [
   {
     id: 'sample-department-1',

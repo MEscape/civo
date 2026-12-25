@@ -2,12 +2,12 @@ import { Container, Section, SectionHeading } from '@components/layout/layout-pr
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
-import { groupBy, trimToNull } from '@lib/utils';
+import { groupBy } from '@lib/utils';
 
 import { ChartFigure } from '../../shared/chart-figure';
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
-import { categoryFilter } from '../support/category-filter';
+import { TruncationNotice } from '../../shared/truncation-notice';
 import { metricRows } from '../support/chart-tables';
 
 import { MetricChartClient } from './metric-chart.client';
@@ -34,10 +34,10 @@ export async function MetricChart({ props, context, loadContent }: MetricChartCo
       mode: context.mode,
       websiteId: context.websiteId,
       datasetId: props.datasetId,
-      category: categoryFilter(props.category),
+      category: props.category,
     }),
   ]);
-  const heading = trimToNull(props.heading) ?? t('metricChart.defaultHeading');
+  const heading = props.heading ?? t('metricChart.defaultHeading');
 
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading} />;
@@ -55,10 +55,10 @@ export async function MetricChart({ props, context, loadContent }: MetricChartCo
           {Array.from(
             groupBy(items, (metric) => metric.unit),
             ([unit, metrics]) => {
-              const title = trimToNull(unit) === null ? heading : `${heading} (${unit})`;
+              const title = unit === undefined ? heading : `${heading} (${unit})`;
               return (
-                <div key={unit === undefined ? 'missing-unit' : `unit:${unit}`}>
-                  {trimToNull(unit) !== null && (
+                <div key={unit ?? ''}>
+                  {unit !== undefined && (
                     <h3 className="mb-3 font-heading text-lg font-semibold text-copy">{title}</h3>
                   )}
                   <ChartFigure
@@ -83,6 +83,7 @@ export async function MetricChart({ props, context, loadContent }: MetricChartCo
           )}
         </div>
       </Container>
+      {result.value.isTruncated && <TruncationNotice />}
       <ContentOriginBadge origin={origin} />
     </Section>
   );

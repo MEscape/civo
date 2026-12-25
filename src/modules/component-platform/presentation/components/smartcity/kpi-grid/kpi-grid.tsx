@@ -2,11 +2,9 @@ import { Container, Grid, Section, SectionHeading } from '@components/layout/lay
 
 import { getTranslations } from '@i18n/server';
 
-import { trimToNull } from '@lib/utils';
-
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
-import { categoryFilter } from '../support/category-filter';
+import { TruncationNotice } from '../../shared/truncation-notice';
 import { MetricCard } from '../support/metric-card';
 
 import type {
@@ -30,10 +28,10 @@ export async function KpiGrid({ props, context, loadContent }: KpiGridComponentP
       mode: context.mode,
       websiteId: context.websiteId,
       datasetId: props.datasetId,
-      category: categoryFilter(props.category),
+      category: props.category,
     }),
   ]);
-  const heading = trimToNull(props.heading) ?? t('kpiGrid.defaultHeading');
+  const heading = props.heading ?? t('kpiGrid.defaultHeading');
 
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading} />;
@@ -55,6 +53,7 @@ export async function KpiGrid({ props, context, loadContent }: KpiGridComponentP
           ))}
         </Grid>
       </Container>
+      {result.value.isTruncated && <TruncationNotice />}
       <ContentOriginBadge origin={origin} />
     </Section>
   );

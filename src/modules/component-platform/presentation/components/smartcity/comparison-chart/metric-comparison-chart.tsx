@@ -2,12 +2,10 @@ import { Container, Section, SectionHeading } from '@components/layout/layout-pr
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
-import { trimToNull } from '@lib/utils';
-
 import { ChartFigure } from '../../shared/chart-figure';
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
-import { categoryFilter } from '../support/category-filter';
+import { TruncationNotice } from '../../shared/truncation-notice';
 import { comparisonRows } from '../support/chart-tables';
 
 import { MetricComparisonChartClient } from './metric-comparison-chart.client';
@@ -38,10 +36,10 @@ export async function MetricComparisonChart({
       mode: context.mode,
       websiteId: context.websiteId,
       datasetId: props.datasetId,
-      category: categoryFilter(props.category),
+      category: props.category,
     }),
   ]);
-  const heading = trimToNull(props.heading) ?? t('metricComparisonChart.defaultHeading');
+  const heading = props.heading ?? t('metricComparisonChart.defaultHeading');
 
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading} />;
@@ -82,6 +80,7 @@ export async function MetricComparisonChart({
           />
         </ChartFigure>
       </Container>
+      {result.value.isTruncated && <TruncationNotice />}
       <ContentOriginBadge origin={result.value.origin} />
     </Section>
   );
