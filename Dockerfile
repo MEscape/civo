@@ -110,6 +110,21 @@ RUN --mount=type=cache,target=/app/.next/cache \
     STORAGE_S3_ACCESS_KEY_ID="build-placeholder" \
     STORAGE_S3_SECRET_ACCESS_KEY="build-placeholder-not-a-secret" \
     STORAGE_S3_PRIVATE_BUCKET="build-placeholder" \
+    LEGAL_HOSTING_PROVIDER="build-placeholder" \
+    LEGAL_HOSTING_REGION="build-placeholder" \
+    LEGAL_HOSTING_COUNTRY="DE" \
+    LEGAL_HOSTING_SAFEGUARDS="build-placeholder" \
+    LEGAL_CDN_PROVIDER="build-placeholder" \
+    LEGAL_CDN_REGION="build-placeholder" \
+    LEGAL_CDN_SAFEGUARDS="build-placeholder" \
+    LEGAL_DATABASE_PROVIDER="build-placeholder" \
+    LEGAL_DATABASE_REGION="build-placeholder" \
+    LEGAL_STORAGE_PROVIDER="build-placeholder" \
+    LEGAL_STORAGE_REGION="build-placeholder" \
+    LEGAL_REDIS_PROVIDER="build-placeholder" \
+    LEGAL_REDIS_REGION="build-placeholder" \
+    LEGAL_MAIL_PROVIDER_NAME="build-placeholder" \
+    LEGAL_MAIL_REGION="build-placeholder" \
     npm run build
 
 # ------------------------------------------------------------------------------
