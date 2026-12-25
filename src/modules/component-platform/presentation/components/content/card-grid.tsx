@@ -2,11 +2,11 @@ import { Container, Grid, Section, SectionHeading } from '@components/layout/lay
 import { Card, CardDescription, CardHeader, CardTitle } from '@components/ui/card';
 import { ContentLink } from '@components/ui/content-link';
 
-import { stripHtml } from '@lib/utils';
+import { plainTextOf } from '../shared/plain-text';
 
 import type { ComponentProps } from '../../../application/contracts/component-platform-constraints';
 
-export interface CardGridComponentProps {
+interface CardGridComponentProps {
   readonly props: ComponentProps<'cardGrid'>;
 }
 
@@ -22,26 +22,27 @@ export function CardGrid({ props }: CardGridComponentProps) {
       <Container>
         {heading !== undefined && <SectionHeading>{heading}</SectionHeading>}
         <Grid as="ul" columns={props.columns}>
-          {props.cards.map((card, index) => (
-            <li key={`${String(index)}-${card.title}`}>
-              <Card className="h-full">
-                <CardHeader>
-                  <CardTitle>
-                    {card.href !== undefined ? (
-                      <ContentLink href={card.href} className="hover:text-primary-copy">
-                        {card.title}
-                      </ContentLink>
-                    ) : (
-                      card.title
-                    )}
-                  </CardTitle>
-                  {card.description !== undefined && (
-                    <CardDescription>{stripHtml(card.description)}</CardDescription>
-                  )}
-                </CardHeader>
-              </Card>
-            </li>
-          ))}
+          {props.cards.map((card, index) => {
+            const description = plainTextOf(card.description);
+            return (
+              <li key={`${String(index)}-${card.title}`}>
+                <Card className="h-full">
+                  <CardHeader>
+                    <CardTitle>
+                      {card.href !== undefined ? (
+                        <ContentLink href={card.href} className="hover:text-primary-copy">
+                          {card.title}
+                        </ContentLink>
+                      ) : (
+                        card.title
+                      )}
+                    </CardTitle>
+                    {description !== undefined && <CardDescription>{description}</CardDescription>}
+                  </CardHeader>
+                </Card>
+              </li>
+            );
+          })}
         </Grid>
       </Container>
     </Section>

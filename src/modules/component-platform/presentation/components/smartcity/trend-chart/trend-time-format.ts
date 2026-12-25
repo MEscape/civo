@@ -30,6 +30,9 @@ export function trendAxisFormat(
       ...(span >= YEAR_DAYS * MS_PER_DAY ? { year: 'numeric' } : {}),
     };
   }
+  if (instants.length < 2) {
+    return { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' };
+  }
   if (span < MS_PER_DAY) {
     return {
       hour: '2-digit',

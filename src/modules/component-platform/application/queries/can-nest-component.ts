@@ -3,7 +3,7 @@ import type { AppResult } from '@lib/result';
 
 import type { PublicComponentPlatformDependencies } from '../component-platform-dependencies';
 
-export interface CanNestComponentInput {
+interface CanNestComponentInput {
   /** `null`: directly on the page. */
   readonly parentType: string | null;
   readonly childType: string;

@@ -21,6 +21,7 @@ vi.mock('@i18n/server', () => ({
   getAppFormatters: () =>
     Promise.resolve({
       date: (value: string) => value,
+      calendarDate: (value: string) => value,
       number: (value: number) => String(value),
       percent: (value: number) => String(value),
     }),

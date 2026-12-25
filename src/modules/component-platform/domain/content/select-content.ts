@@ -10,7 +10,7 @@ export interface ContentSelectionOptions {
   readonly limit: number;
 }
 
-export interface ContentSelection<K extends ContentKind> {
+interface ContentSelection<K extends ContentKind> {
   readonly items: ReadonlyArray<ContentOf<K>>;
   /** More relevant records existed than `limit` allowed. */
   readonly isTruncated: boolean;

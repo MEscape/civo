@@ -55,21 +55,16 @@ export type ComponentPlatformErrorCode =
 export type ComponentPlatformValidationCode =
   (typeof COMPONENT_PLATFORM_VALIDATION_CODES)[keyof typeof COMPONENT_PLATFORM_VALIDATION_CODES];
 
-/** One visitor asked for too many windows of a chart in a short time. */
-export function rateLimited(retryAfterSeconds: number): RateLimitedAppError {
-  return rateLimitedError(
-    COMPONENT_PLATFORM_ERROR_CODES.rateLimited,
-    'Too many requests. Please wait a moment and try again.',
-    retryAfterSeconds,
-  );
-}
-
 /** A refusal of the shared limiter, in this module's own codes, so its message table stays complete. */
 export function fromRateLimitFailure(
   failure: RateLimitFailure,
 ): RateLimitedAppError | InfrastructureAppError {
   return failure.kind === 'rate_limited'
-    ? rateLimited(failure.retryAfterSeconds)
+    ? rateLimitedError(
+        COMPONENT_PLATFORM_ERROR_CODES.rateLimited,
+        'Too many requests. Please wait a moment and try again.',
+        failure.retryAfterSeconds,
+      )
     : infrastructureError(
         COMPONENT_PLATFORM_ERROR_CODES.rateLimiterFailed,
         'The request limit could not be checked.',
@@ -108,7 +103,7 @@ export function contentSourceFailed(cause: unknown): InfrastructureAppError {
   );
 }
 
-export function contentRecordInvalid(fieldErrors: Record<string, string[]>): ValidationAppError {
+function contentRecordInvalid(fieldErrors: Record<string, string[]>): ValidationAppError {
   return validationError(
     COMPONENT_PLATFORM_ERROR_CODES.recordInvalid,
     'The record does not satisfy its content contract.',

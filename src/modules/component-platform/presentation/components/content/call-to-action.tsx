@@ -14,7 +14,7 @@ import type {
 /** On the canvas the button shows before it has a target; a published page has no dead link. */
 const CANVAS_HREF = '#';
 
-export interface CallToActionComponentProps {
+interface CallToActionComponentProps {
   readonly props: ComponentProps<'callToAction'>;
   readonly context: RenderContext;
 }

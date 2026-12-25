@@ -7,7 +7,7 @@ import { SplitList } from './split-list';
 
 import type { ContentListView } from '../../../../application/contracts/content-views';
 
-export interface EventsColumnProps {
+interface EventsColumnProps {
   readonly heading: string;
   /** What replaces the list while its source is unavailable. */
   readonly unavailableText: string;

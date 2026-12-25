@@ -2,7 +2,7 @@ import { Container } from '@components/layout/layout-primitives';
 
 import { getTranslations } from '@i18n/server';
 
-export interface ComponentErrorFallbackProps {
+interface ComponentErrorFallbackProps {
   /** Shown to editors on the canvas only; `null` on published pages. */
   readonly componentType: string | null;
 }

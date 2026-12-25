@@ -1,8 +1,9 @@
 import { combine, combineAsync, errAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
-import { isDefined, startOfDay, trimToNull, unique } from '@lib/utils';
+import { isDefined, trimToNull, unique } from '@lib/utils';
 
 import { needsWiderRead } from '../../domain/content/select-content';
+import { selectionMomentAt } from '../../domain/content/selection-moment';
 import { contentDatasetNotFound } from '../../domain/errors/component-platform-errors';
 import { parseDatasetId, parseWebsiteId } from '../../domain/models/ids';
 import { resolveListLimit, resolveListOffset } from '../component-platform-limits';
@@ -58,10 +59,8 @@ export class ListContent {
       return errAsync(website.error);
     }
 
-    // Canonical instants compare chronologically as text, which is how content is selected.
-    const now = clock.now();
     const selection: ContentSelectionOptions = {
-      at: { now: now.toISOString(), today: startOfDay(now, timeZone).toISOString() },
+      at: selectionMomentAt(clock.now(), timeZone),
       category: trimToNull(request.category),
       limit: resolveListLimit(kind, request.limit),
     };

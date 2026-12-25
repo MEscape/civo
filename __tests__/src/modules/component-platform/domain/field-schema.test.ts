@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { openingHoursEntryContent } from '@modules/component-platform/domain/content/civic/opening-hours-entry.content';
 import { COMPONENT_PLATFORM_VALIDATION_CODES as CODES } from '@modules/component-platform/domain/errors/component-platform-errors';
 import {
   boolean,
@@ -10,19 +11,20 @@ import {
   number,
   object,
   oneOfValues,
+  opaqueId,
   opaqueRecord,
   optionalField,
   parseRecord,
-  parseShape,
   scalarMap,
   text,
   url,
+  uuid,
   withDefault,
   withFallback,
 } from '@modules/component-platform/domain/models/field-schema';
 
 describe('field-schema domain validation engine', () => {
-  describe('text and email schema', () => {
+  describe('text, email, uuid, and opaqueId schemas', () => {
     it('validates required and length limits', () => {
       const schema = text({ min: 1, max: 10, trim: true });
       expect(schema.parse('  hello  ')).toEqual({ ok: true, value: 'hello' });
@@ -57,20 +59,52 @@ describe('field-schema domain validation engine', () => {
       });
     });
 
-    it('validates email addresses', () => {
+    it('trims and validates email addresses', () => {
       const schema = email(50);
-      expect(schema.parse('user@example.com')).toEqual({ ok: true, value: 'user@example.com' });
+      expect(schema.parse('  user@example.com  ')).toEqual({
+        ok: true,
+        value: 'user@example.com',
+      });
       expect(schema.parse('invalid-email')).toEqual({
         ok: false,
         failures: [{ code: CODES.formatInvalid, path: '' }],
       });
     });
+
+    it('validates canonical hex UUIDs and normalizes to lowercase', () => {
+      const schema = uuid();
+      expect(schema.parse('  00000000-0000-0000-0000-0000000000AB  ')).toEqual({
+        ok: true,
+        value: '00000000-0000-0000-0000-0000000000ab',
+      });
+      expect(schema.parse('not-a-uuid')).toEqual({
+        ok: false,
+        failures: [{ code: CODES.formatInvalid, path: '' }],
+      });
+      expect(schema.parse(42)).toEqual({
+        ok: false,
+        failures: [{ code: CODES.typeInvalid, path: '' }],
+      });
+    });
+
+    it('trims and bounds opaque identifiers', () => {
+      const schema = opaqueId(20);
+      expect(schema.parse('  dataset-1  ')).toEqual({ ok: true, value: 'dataset-1' });
+      expect(schema.parse('   ')).toEqual({
+        ok: false,
+        failures: [{ code: CODES.required, path: '' }],
+      });
+      expect(schema.parse('a'.repeat(21))).toEqual({
+        ok: false,
+        failures: [{ code: CODES.tooLong, path: '' }],
+      });
+    });
   });
 
   describe('url schema', () => {
-    it('validates absolute http(s) URLs', () => {
+    it('trims and validates absolute http(s) URLs', () => {
       const schema = url({ max: 100, allowRelative: false });
-      expect(schema.parse('https://example.com/api')).toEqual({
+      expect(schema.parse('  https://example.com/api  ')).toEqual({
         ok: true,
         value: 'https://example.com/api',
       });
@@ -86,7 +120,7 @@ describe('field-schema domain validation engine', () => {
 
     it('validates relative URLs when allowed', () => {
       const schema = url({ max: 100, allowRelative: true });
-      expect(schema.parse('/services/passport')).toEqual({
+      expect(schema.parse(' /services/passport ')).toEqual({
         ok: true,
         value: '/services/passport',
       });
@@ -94,12 +128,24 @@ describe('field-schema domain validation engine', () => {
   });
 
   describe('instant schema', () => {
-    it('validates ISO 8601 UTC with ms precision', () => {
+    it('validates real ISO 8601 UTC instants with ms precision and rejects rolled-over calendar dates', () => {
       const schema = instant();
       expect(schema.isInstant).toBe(true);
       expect(schema.parse('2026-10-27T12:00:00.000Z')).toEqual({
         ok: true,
         value: '2026-10-27T12:00:00.000Z',
+      });
+      expect(schema.parse('2024-02-29T00:00:00.000Z')).toEqual({
+        ok: true,
+        value: '2024-02-29T00:00:00.000Z',
+      });
+      expect(schema.parse('2026-02-31T00:00:00.000Z')).toEqual({
+        ok: false,
+        failures: [{ code: CODES.instantInvalid, path: '' }],
+      });
+      expect(schema.parse('2025-02-29T00:00:00.000Z')).toEqual({
+        ok: false,
+        failures: [{ code: CODES.instantInvalid, path: '' }],
       });
       expect(schema.parse('2026-10-27T12:00:00Z')).toEqual({
         ok: false,
@@ -170,7 +216,7 @@ describe('field-schema domain validation engine', () => {
       });
     });
 
-    it('validates opaqueRecord node limits', () => {
+    it('validates opaqueRecord node limits, JSON values, and safe keys', () => {
       const schema = opaqueRecord({ maxNodes: 5 });
       expect(schema.parse({ a: 1, b: { c: 2 } })).toEqual({
         ok: true,
@@ -179,6 +225,22 @@ describe('field-schema domain validation engine', () => {
       expect(schema.parse({ a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 })).toEqual({
         ok: false,
         failures: [{ code: CODES.tooMany, path: '' }],
+      });
+      expect(schema.parse({ a: Number.NaN })).toEqual({
+        ok: false,
+        failures: [{ code: CODES.typeInvalid, path: '' }],
+      });
+      expect(schema.parse({ a: () => 1 })).toEqual({
+        ok: false,
+        failures: [{ code: CODES.typeInvalid, path: '' }],
+      });
+      expect(schema.parse(JSON.parse('{"__proto__":{"polluted":true}}'))).toEqual({
+        ok: false,
+        failures: [{ code: CODES.typeInvalid, path: '' }],
+      });
+      expect(schema.parse({ constructor: 'evil' })).toEqual({
+        ok: false,
+        failures: [{ code: CODES.typeInvalid, path: '' }],
       });
     });
 
@@ -200,6 +262,51 @@ describe('field-schema domain validation engine', () => {
           boolKey: true,
         },
       });
+    });
+  });
+
+  describe('openingHoursEntryContent clock validation', () => {
+    it('accepts valid 24-hour times including 24:00 closing and rejects invalid clock values', () => {
+      expect(
+        openingHoursEntryContent
+          .parse({
+            id: 'oh-1',
+            day: 'mon',
+            opensAt: ' 08:00 ',
+            closesAt: ' 24:00 ',
+          })
+          .isOk(),
+      ).toBe(true);
+      expect(
+        openingHoursEntryContent
+          .parse({
+            id: 'oh-2',
+            day: 'mon',
+            opensAt: '24:00',
+            closesAt: '24:00',
+          })
+          .isErr(),
+      ).toBe(true);
+      expect(
+        openingHoursEntryContent
+          .parse({
+            id: 'oh-3',
+            day: 'mon',
+            opensAt: '99:99',
+            closesAt: '17:00',
+          })
+          .isErr(),
+      ).toBe(true);
+      expect(
+        openingHoursEntryContent
+          .parse({
+            id: 'oh-4',
+            day: 'mon',
+            opensAt: '08:00',
+            closesAt: '24:01',
+          })
+          .isErr(),
+      ).toBe(true);
     });
   });
 
@@ -234,11 +341,11 @@ describe('field-schema domain validation engine', () => {
         }),
       };
 
-      const outcome = parseShape(shape, {
+      const valid = parseRecord(shape, {
         name: 'Alice',
         address: { city: 'Munich' },
       });
-      expect(outcome.ok).toBe(true);
+      expect(valid.isOk()).toBe(true);
 
       const recordRes = parseRecord(shape, {
         name: '',

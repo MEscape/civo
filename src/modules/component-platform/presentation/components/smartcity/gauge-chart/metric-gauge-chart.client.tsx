@@ -10,7 +10,7 @@ import { clamp } from '@lib/utils';
 
 const MAX_PERCENT = 100;
 
-export interface MetricGaugeChartClientProps {
+interface MetricGaugeChartClientProps {
   /** May pass 100: the arc stops at full, the number tells the truth. */
   readonly percent: number;
   /** Caption below the percentage, e.g. "of target". */

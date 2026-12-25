@@ -17,8 +17,8 @@ export const accordionDefinition = defineComponent({
     }),
     items: prop.items(
       {
-        question: text({ min: 1, max: QUESTION_MAX_LENGTH }),
-        answer: text({ min: 1, max: PROP_LIMITS.longText }),
+        question: text({ min: 1, max: QUESTION_MAX_LENGTH, trim: true }),
+        answer: text({ min: 1, max: PROP_LIMITS.longText, trim: true }),
       },
       MAX_ITEMS,
       { group: 'content', municipal: true, multiline: ['answer'] },

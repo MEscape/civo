@@ -16,7 +16,7 @@ export type LoadContent = <K extends ContentKind>(
 ) => Promise<AppResult<ContentListView<K>, ContentLoadError>>;
 
 /** The query a loader is built from; the module's `listContent` use case satisfies it. */
-export interface ListContentQuery {
+interface ListContentQuery {
   execute<K extends ContentKind>(
     request: ContentListRequest<K>,
   ): AppResultAsync<ContentListView<K>, ContentLoadError>;

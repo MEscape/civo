@@ -18,7 +18,7 @@ import type { LoadContent } from '../../page-renderer/load-content';
 
 const PERCENT = 100;
 
-export interface MetricGaugeChartComponentProps {
+interface MetricGaugeChartComponentProps {
   readonly props: ComponentProps<'metricGauge'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;

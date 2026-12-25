@@ -4,18 +4,20 @@ import { ContentLink } from '@components/ui/content-link';
 
 import { getTranslations } from '@i18n/server';
 
-import { cn, stripHtml } from '@lib/utils';
+import { cn } from '@lib/utils';
 
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
+import { plainTextOf } from '../../shared/plain-text';
 
 import type {
   ComponentProps,
+  ContentOf,
   RenderContext,
 } from '../../../../application/contracts/component-platform-constraints';
 import type { LoadContent } from '../../page-renderer/load-content';
 
-type AlertSeverity = 'info' | 'warning' | 'urgent';
+type AlertSeverity = ContentOf<'Alert'>['severity'];
 
 interface SeverityStyle {
   readonly Icon: typeof Info;
@@ -41,7 +43,7 @@ const SEVERITY = {
   },
 } as const satisfies Record<AlertSeverity, SeverityStyle>;
 
-export interface AlertBannerComponentProps {
+interface AlertBannerComponentProps {
   readonly props: ComponentProps<'alertBanner'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;
@@ -82,6 +84,7 @@ export async function AlertBanner({ props, context, loadContent }: AlertBannerCo
         {heading !== undefined && <h2 className="font-heading text-lg text-copy">{heading}</h2>}
         {items.map((alert) => {
           const { Icon, surface, icon } = SEVERITY[alert.severity];
+          const message = plainTextOf(alert.message);
 
           return (
             <div
@@ -107,8 +110,8 @@ export async function AlertBanner({ props, context, loadContent }: AlertBannerCo
                     alert.title
                   )}
                 </p>
-                {alert.message !== undefined && (
-                  <p className="mt-0.5 text-sm text-copy-muted">{stripHtml(alert.message)}</p>
+                {message !== undefined && (
+                  <p className="mt-0.5 text-sm text-copy-muted">{message}</p>
                 )}
               </div>
             </div>

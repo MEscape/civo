@@ -2,12 +2,14 @@ import { Container, Grid, Section, SectionHeading } from '@components/layout/lay
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
-import { isDefined, stripHtml, trimToNull } from '@lib/utils';
+import { isDefined } from '@lib/utils';
 
 import { isDateOnly } from '../../../../application/contracts/component-platform-constraints';
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
 import { EventCard } from '../../shared/event-card';
+import { formatContentDate } from '../../shared/format-content-date';
+import { plainTextOf } from '../../shared/plain-text';
 
 import type {
   ComponentProps,
@@ -18,7 +20,7 @@ import type { LoadContent } from '../../page-renderer/load-content';
 const DAY_FORMAT = { day: '2-digit', month: 'short' } as const;
 const TIME_FORMAT = { timeStyle: 'short' } as const;
 
-export interface EventsGridComponentProps {
+interface EventsGridComponentProps {
   readonly props: ComponentProps<'eventsGrid'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;
@@ -59,14 +61,13 @@ export async function EventsGrid({ props, context, loadContent }: EventsGridComp
               ? undefined
               : t('eventsGrid.time', { time: fmt.date(event.startDate, TIME_FORMAT) });
             const meta = [event.category, time, event.location].filter(isDefined);
-            const description =
-              event.description !== undefined ? trimToNull(stripHtml(event.description)) : null;
+            const description = plainTextOf(event.description) ?? null;
 
             return (
               <li key={event.id}>
                 <EventCard
                   event={event}
-                  dayLabel={fmt.date(event.startDate, DAY_FORMAT)}
+                  dayLabel={formatContentDate(event.startDate, fmt, DAY_FORMAT)}
                   meta={meta}
                   description={description}
                   showImage

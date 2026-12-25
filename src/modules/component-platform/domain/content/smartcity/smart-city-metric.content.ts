@@ -10,7 +10,7 @@ import { label, recordId, title } from '../shared-fields';
 
 import { smartCityCategory } from './smart-city-fields';
 
-export const METRIC_TRENDS = ['up', 'down', 'flat'] as const;
+const METRIC_TRENDS = ['up', 'down', 'flat'] as const;
 
 /**
  * A current reading shown as a figure: a KPI card, a bar, a table row.

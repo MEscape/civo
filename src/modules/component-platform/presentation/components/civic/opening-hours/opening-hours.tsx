@@ -15,7 +15,7 @@ import type {
 } from '../../../../application/contracts/component-platform-constraints';
 import type { LoadContent } from '../../page-renderer/load-content';
 
-export interface OpeningHoursComponentProps {
+interface OpeningHoursComponentProps {
   readonly props: ComponentProps<'openingHours'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;
@@ -25,7 +25,12 @@ export interface OpeningHoursComponentProps {
 function byDay<T extends { readonly day: string }>(items: readonly T[]): Map<T['day'], T[]> {
   const days = new Map<T['day'], T[]>();
   for (const entry of items) {
-    days.set(entry.day, [...(days.get(entry.day) ?? []), entry]);
+    const existing = days.get(entry.day);
+    if (existing === undefined) {
+      days.set(entry.day, [entry]);
+    } else {
+      existing.push(entry);
+    }
   }
   return days;
 }
@@ -74,8 +79,8 @@ export async function OpeningHours({ props, context, loadContent }: OpeningHours
                   >
                     {ranges.length === 0
                       ? t('openingHours.closed')
-                      : ranges.map((range) => (
-                          <span key={range} className="block">
+                      : ranges.map((range, index) => (
+                          <span key={`${String(index)}-${range}`} className="block">
                             {range}
                           </span>
                         ))}

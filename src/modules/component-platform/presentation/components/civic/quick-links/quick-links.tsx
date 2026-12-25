@@ -9,7 +9,7 @@ import { SiteNavigation } from './site-navigation';
 
 import type { ComponentProps } from '../../../../application/contracts/component-platform-constraints';
 
-export interface QuickLinksComponentProps {
+interface QuickLinksComponentProps {
   readonly props: ComponentProps<'quickLinks'>;
 }
 

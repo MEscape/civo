@@ -55,6 +55,14 @@ describe('trend time precision', () => {
       trendAxisFormat([{ date: '2024-01-01T00:00:00Z' }, { date: '2026-01-01T00:00:00Z' }]),
     ).toMatchObject({ year: 'numeric' });
   });
+  it('keeps date and time context when a non-bucket series has only a single point', () => {
+    expect(trendAxisFormat([{ date: '2026-11-06T08:00:00.000Z' }])).toEqual({
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  });
   it('retains complete, distinct measurement instants in the table alternative', () => {
     const rows = trendRows({ points, unit: 'cm' }, fmt);
     expect(rows[0]?.[0]).toContain('09:00:00');

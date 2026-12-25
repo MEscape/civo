@@ -22,10 +22,16 @@ const MAX_COLUMNS = 3;
 const CHANNEL_LINK =
   'flex min-h-11 items-center gap-2 text-primary-copy underline decoration-1 underline-offset-4 [overflow-wrap:anywhere] hover:decoration-2';
 
-export interface ContactCardComponentProps {
+interface ContactCardComponentProps {
   readonly props: ComponentProps<'contactCard'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;
+}
+
+/** Keeps dialable tel-URI characters only; returns `null` if no digits remain. */
+function telHrefOf(phone: string): string | null {
+  const dialable = phone.replace(/[^\d+*#]/g, '');
+  return /\d/.test(dialable) ? `tel:${dialable}` : null;
 }
 
 /** Contact persons of a bound dataset. */
@@ -54,33 +60,42 @@ export async function ContactCard({ props, context, loadContent }: ContactCardCo
       <Container>
         <SectionHeading>{heading}</SectionHeading>
         <Grid as="ul" columns={columnsForCount(items.length, MAX_COLUMNS)}>
-          {items.map((contact) => (
-            <li key={contact.id}>
-              <Card className="h-full">
-                <CardHeader>
-                  <CardTitle>{contact.name}</CardTitle>
-                  {contact.role !== undefined && <CardDescription>{contact.role}</CardDescription>}
-                  <div className="mt-3 flex flex-col text-sm">
-                    {contact.email !== undefined && (
-                      <ContentLink href={`mailto:${contact.email}`} className={CHANNEL_LINK}>
-                        <Mail className="size-4 shrink-0" aria-hidden="true" />
-                        {contact.email}
-                      </ContentLink>
+          {items.map((contact) => {
+            const telHref = contact.phone === undefined ? null : telHrefOf(contact.phone);
+
+            return (
+              <li key={contact.id}>
+                <Card className="h-full">
+                  <CardHeader>
+                    <CardTitle>{contact.name}</CardTitle>
+                    {contact.role !== undefined && (
+                      <CardDescription>{contact.role}</CardDescription>
                     )}
-                    {contact.phone !== undefined && (
-                      <ContentLink
-                        href={`tel:${contact.phone.replace(/\s+/g, '')}`}
-                        className={`${CHANNEL_LINK} tabular-nums`}
-                      >
-                        <Phone className="size-4 shrink-0" aria-hidden="true" />
-                        {contact.phone}
-                      </ContentLink>
-                    )}
-                  </div>
-                </CardHeader>
-              </Card>
-            </li>
-          ))}
+                    <div className="mt-3 flex flex-col text-sm">
+                      {contact.email !== undefined && (
+                        <ContentLink href={`mailto:${contact.email}`} className={CHANNEL_LINK}>
+                          <Mail className="size-4 shrink-0" aria-hidden="true" />
+                          {contact.email}
+                        </ContentLink>
+                      )}
+                      {contact.phone !== undefined &&
+                        (telHref !== null ? (
+                          <ContentLink href={telHref} className={`${CHANNEL_LINK} tabular-nums`}>
+                            <Phone className="size-4 shrink-0" aria-hidden="true" />
+                            {contact.phone}
+                          </ContentLink>
+                        ) : (
+                          <span className="flex min-h-11 items-center gap-2 text-copy tabular-nums">
+                            <Phone className="size-4 shrink-0" aria-hidden="true" />
+                            {contact.phone}
+                          </span>
+                        ))}
+                    </div>
+                  </CardHeader>
+                </Card>
+              </li>
+            );
+          })}
         </Grid>
       </Container>
       {result.value.isTruncated && <TruncationNotice />}

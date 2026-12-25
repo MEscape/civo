@@ -6,7 +6,7 @@ import { PaginatedChartTable } from './paginated-chart-table.client';
 
 import type { ChartTable } from './chart-data-table';
 
-export interface ChartFigureProps {
+interface ChartFigureProps {
   /** What the chart shows, in a sentence; its accessible name. */
   readonly label: string;
   readonly showDataLabel: string;
@@ -31,7 +31,7 @@ export function ChartFigure({ label, showDataLabel, table, children }: ChartFigu
         </summary>
         <div className="mt-2">
           <PaginatedChartTable
-            key={`${table.caption}:${String(table.rows.length)}:${table.rows[0]?.[0] ?? ''}`}
+            key={`${table.caption}:${String(table.rows.length)}:${table.rows[0]?.[0] ?? ''}:${table.rows.at(-1)?.[0] ?? ''}`}
             table={table}
           />
         </div>

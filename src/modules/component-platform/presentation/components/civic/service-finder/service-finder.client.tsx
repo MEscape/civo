@@ -9,6 +9,8 @@ import { Button } from '@components/ui/button';
 import { ContentLink } from '@components/ui/content-link';
 import { Input, Label } from '@components/ui/input';
 
+import { useAppFormatters } from '@i18n/client';
+
 import { cn } from '@lib/utils';
 
 import { useServiceFinder } from '../../../hooks/use-service-finder';
@@ -17,7 +19,7 @@ import type { ServiceDetail } from '../../../hooks/use-service-finder';
 
 const FALLBACK_ICON = 'arrowRight' as const;
 
-export interface ServiceFinderLabels {
+interface ServiceFinderLabels {
   readonly allCategories: string;
   readonly noResults: string;
   /** The visible label of the search field. */
@@ -28,7 +30,7 @@ export interface ServiceFinderLabels {
   readonly resultCount: string;
 }
 
-export interface ServiceFinderClientProps {
+interface ServiceFinderClientProps {
   readonly services: readonly ServiceDetail[];
   readonly placeholder: string;
   readonly initialCategory: string | undefined;
@@ -65,6 +67,7 @@ export function ServiceFinderClient({
   labels,
 }: ServiceFinderClientProps) {
   const searchId = useId();
+  const fmt = useAppFormatters();
   const { query, setQuery, category, setCategory, categories, filtered } = useServiceFinder({
     services,
     initialCategory,
@@ -72,7 +75,7 @@ export function ServiceFinderClient({
   const status =
     filtered.length === 0
       ? labels.noResults
-      : labels.resultCount.replace('{count}', String(filtered.length));
+      : labels.resultCount.replace('{count}', fmt.number(filtered.length));
 
   return (
     <div className="flex flex-col gap-6">

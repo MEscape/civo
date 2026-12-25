@@ -4,11 +4,13 @@ import { ContentLink } from '@components/ui/content-link';
 
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
-import { cn, stripHtml, trimToNull } from '@lib/utils';
+import { cn } from '@lib/utils';
 
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
+import { formatContentDate } from '../../shared/format-content-date';
 import { NewsCard } from '../../shared/news-card';
+import { plainTextOf } from '../../shared/plain-text';
 
 import type {
   ComponentProps,
@@ -22,15 +24,10 @@ const DATE_FORMAT = { day: '2-digit', month: 'short', year: 'numeric' } as const
 /** The first story leads only when enough follow it for the contrast to mean something. */
 const LEAD_MIN_ITEMS = 3;
 
-export interface NewsGridComponentProps {
+interface NewsGridComponentProps {
   readonly props: ComponentProps<'newsGrid'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;
-}
-
-function descriptionOf(item: NewsItemView): string | undefined {
-  const rawText = item.excerpt ?? item.content;
-  return rawText !== undefined ? (trimToNull(stripHtml(rawText)) ?? undefined) : undefined;
 }
 
 interface LeadStoryProps {
@@ -123,19 +120,19 @@ export async function NewsGrid({ props, context, loadContent }: NewsGridComponen
           {lead !== undefined && (
             <LeadStory
               item={lead}
-              description={descriptionOf(lead)}
-              dateLabel={fmt.date(lead.publishedAt, DATE_FORMAT)}
+              description={plainTextOf(lead.excerpt) ?? plainTextOf(lead.content)}
+              dateLabel={formatContentDate(lead.publishedAt, fmt, DATE_FORMAT)}
             />
           )}
           <Grid as="ul" columns={props.columns}>
             {(lead === undefined ? result.value.items : result.value.items.slice(1)).map((item) => {
-              const description = descriptionOf(item);
+              const description = plainTextOf(item.excerpt) ?? plainTextOf(item.content);
 
               return (
                 <li key={item.id}>
                   <NewsCard
                     item={item}
-                    dateLabel={fmt.date(item.publishedAt, DATE_FORMAT)}
+                    dateLabel={formatContentDate(item.publishedAt, fmt, DATE_FORMAT)}
                     description={
                       description !== undefined ? (
                         <CardDescription>{description}</CardDescription>

@@ -1,17 +1,22 @@
 import { Container, Section } from '@components/layout/layout-primitives';
 import { Rail } from '@components/layout/rail';
 
+import { isBlank } from '@lib/utils';
+
 import { Paragraphs } from '../shared/paragraphs';
 
 import type { ComponentProps } from '../../../application/contracts/component-platform-constraints';
 
-export interface RichTextComponentProps {
+interface RichTextComponentProps {
   readonly props: ComponentProps<'richText'>;
 }
 
 /** A heading with running text, set to a readable measure. */
 export function RichText({ props }: RichTextComponentProps) {
   const { heading } = props;
+  if (heading === undefined && isBlank(props.body ?? '')) {
+    return null;
+  }
   const body = (
     <Paragraphs
       text={props.body ?? ''}

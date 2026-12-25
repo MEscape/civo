@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 
 import { restoreStoredPageConfig } from '@modules/builder';
 import { renderPageNodes } from '@modules/component-platform';
+import { restoreStoredLegalSnapshot } from '@modules/legal';
 import { restorePublishedMaps } from '@modules/map';
 import { ReleasePreview } from '@modules/release';
 import type { PublishedPageView, PublishedSnapshotView } from '@modules/release';
@@ -40,12 +41,17 @@ function renderFrozenPage(page: PublishedPageView, snapshot: PublishedSnapshotVi
   if (restored.isErr()) {
     return null;
   }
+  const legal = restoreStoredLegalSnapshot(snapshot.legal);
+  const externalMapsEnabled =
+    legal.isOk() && legal.value.documentContext.profile.externalMapsEnabled;
   return (
     <ThemeProvider theme={restoreStoredWebsiteTheme(snapshot.theme)} className="min-h-96">
+      {/* Uses `renderPageNodes` rather than `renderPublishedSitePage` because the preview sits inside `<AdminPage>`'s own `<main>` landmark. */}
       {renderPageNodes(restored.value.children, {
         mode: 'published',
         websiteId: snapshot.website.id,
         publishedMaps: restorePublishedMaps(snapshot.maps),
+        externalMapsEnabled,
       })}
     </ThemeProvider>
   );

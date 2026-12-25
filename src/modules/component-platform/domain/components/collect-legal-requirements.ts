@@ -14,6 +14,10 @@ export function collectNodesLegalRequirements(
   const found = new Set<ComponentLegalRequirementId>();
 
   const visit = (node: RenderableNode): void => {
+    // Hidden nodes (and their subtrees) are omitted on published pages and must not trigger statutory disclosures.
+    if (node.props['visible'] === false) {
+      return;
+    }
     const definition = registry.find(node.type);
     if (definition !== undefined) {
       const parsed = definition.parseProps(node.props);

@@ -1,20 +1,24 @@
 import { boolean, oneOfValues, optionalField, text, withDefault } from '../../models/field-schema';
 import { defineContent } from '../define-content';
 
-export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 
-const TIME_PATTERN = /^\d{2}:\d{2}$/;
+const OPEN_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const CLOSE_TIME_PATTERN = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
 const TIME_LENGTH = 5;
 
-const time = () => optionalField(text({ max: TIME_LENGTH, pattern: TIME_PATTERN }));
+const openTime = () =>
+  optionalField(text({ max: TIME_LENGTH, pattern: OPEN_TIME_PATTERN, trim: true }));
+const closeTime = () =>
+  optionalField(text({ max: TIME_LENGTH, pattern: CLOSE_TIME_PATTERN, trim: true }));
 
 /** The opening hours of one weekday, Monday first. */
 export const openingHoursEntryContent = defineContent({
   shape: {
     day: oneOfValues(WEEKDAYS),
     closed: withDefault(boolean(), false),
-    opensAt: time(),
-    closesAt: time(),
+    opensAt: openTime(),
+    closesAt: closeTime(),
   },
   rule: {
     compare: (first, second) => WEEKDAYS.indexOf(first.day) - WEEKDAYS.indexOf(second.day),

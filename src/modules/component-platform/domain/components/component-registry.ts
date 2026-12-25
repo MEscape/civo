@@ -5,7 +5,7 @@ import { DATASET_CONTROLS } from '../models/prop-field';
 import type { ComponentDefinition } from '../models/component-definition';
 
 /** Pseudo-parent for "directly on the page". */
-export const ROOT_PARENT = null;
+const ROOT_PARENT = null;
 
 export interface ComponentRegistry {
   list(): readonly ComponentDefinition[];

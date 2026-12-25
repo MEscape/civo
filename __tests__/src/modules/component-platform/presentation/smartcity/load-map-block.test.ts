@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadMapBlock } from '@modules/component-platform/presentation/components/smartcity/map/load-map-block';
 import type { SavedMapDraft } from '@modules/map/client';
 
-vi.mock('@modules/map/client', () => ({ DEFAULT_MAP_BOUNDS: [-180, -85, 180, 85] }));
+vi.mock('@modules/map/client', () => ({
+  DEFAULT_MAP_BOUNDS: [-180, -85, 180, 85],
+  SAVED_MAP_LIMITS: { layers: 8, maxFeatures: 1_000 },
+}));
 
 const WEBSITE = '00000000-0000-4000-8000-000000000001';
 const MAP = '00000000-0000-4000-8000-000000000002';
@@ -32,10 +35,11 @@ const PROPS = {
   showFilters: true,
   showLegend: true,
   height: 'standard',
+  limit: 200,
 } as never;
 
-const request = (context: Parameters<typeof loadMapBlock>[0]['context']) => ({
-  props: PROPS,
+const request = (context: Parameters<typeof loadMapBlock>[0]['context'], props = PROPS) => ({
+  props,
   context,
   loadContent: vi.fn(),
   heading: 'Map',
@@ -81,5 +85,27 @@ describe('loadMapBlock: saved maps', () => {
     expect(block.savedMap).toBeUndefined();
     expect(block.inlineMap).toBeUndefined();
     expect(loadContent).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadMapBlock: inline maps', () => {
+  it('deduplicates identical primary and secondary datasets and clamps featureLimit to SAVED_MAP_LIMITS', async () => {
+    const block = await loadMapBlock(
+      request({ mode: 'published', websiteId: WEBSITE }, {
+        primaryDatasetId: 'parks',
+        secondaryDatasetId: 'parks',
+        pointStyle: 'markers',
+        interaction: 'details',
+        showFilters: true,
+        showLegend: true,
+        height: 'standard',
+        limit: 5_000,
+      } as never),
+    );
+
+    expect(block.inlineMap?.draft.settings.layers).toEqual([
+      { datasetId: 'parks', label: 'Primary' },
+    ]);
+    expect(block.inlineMap?.draft.settings.featureLimit).toBe(1_000);
   });
 });

@@ -5,7 +5,7 @@ import { addDays } from '@lib/utils';
  * string form the contracts require. Sample data is relative to the clock
  * so "upcoming" stays upcoming.
  */
-export interface SamplePoint {
+interface SamplePoint {
   readonly days: number;
   readonly hour: number;
 }

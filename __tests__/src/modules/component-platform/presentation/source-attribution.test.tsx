@@ -60,6 +60,16 @@ describe('source attribution', () => {
     expect(screen.getAllByText('provenance.snapshot')).toHaveLength(1);
   });
 
+  it('keeps distinct licenses separate even when sourceId and fetchedAt match', async () => {
+    render(
+      await SourceAttribution({
+        sources: [SOURCE, { ...SOURCE, license: 'CC BY 4.0' }],
+        rejected: 0,
+      }),
+    );
+    expect(screen.getAllByText('provenance.snapshot')).toHaveLength(2);
+  });
+
   it('does not hide a license when its URL is unavailable', async () => {
     render(await SourceAttribution({ sources: [{ ...SOURCE, licenseUrl: null }], rejected: 0 }));
     expect(screen.getByText('Data licence')).toBeInTheDocument();

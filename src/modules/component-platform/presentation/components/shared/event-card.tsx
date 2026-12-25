@@ -7,9 +7,9 @@ import { CardImage } from './card-image';
 
 import type { ContentListView } from '../../../application/contracts/content-views';
 
-export type EventView = ContentListView<'Event'>['items'][number];
+type EventView = ContentListView<'Event'>['items'][number];
 
-export interface EventCardProps {
+interface EventCardProps {
   readonly event: EventView;
   /** The day box text, formatted for the request's locale by the caller. */
   readonly dayLabel: string;

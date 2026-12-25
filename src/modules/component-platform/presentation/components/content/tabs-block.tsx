@@ -7,7 +7,7 @@ import type { ComponentProps } from '../../../application/contracts/component-pl
 
 const FIRST_TAB = 'tab-0';
 
-export interface TabsBlockComponentProps {
+interface TabsBlockComponentProps {
   readonly props: ComponentProps<'tabs'>;
 }
 

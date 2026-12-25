@@ -11,7 +11,7 @@ import type {
   RenderContext,
 } from '../../../../application/contracts/component-platform-constraints';
 
-export interface BookingBlockProps {
+interface BookingBlockProps {
   readonly props: ComponentProps<'booking'>;
   readonly context: RenderContext;
   /** The booking module's section, handed in by `composition.ts`. */

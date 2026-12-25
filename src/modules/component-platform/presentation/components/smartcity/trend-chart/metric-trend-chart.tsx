@@ -21,7 +21,7 @@ import type {
 } from '../../../../application/contracts/component-platform-constraints';
 import type { LoadContent } from '../../page-renderer/load-content';
 
-export interface MetricTrendChartComponentProps {
+interface MetricTrendChartComponentProps {
   readonly props: ComponentProps<'metricTrendChart'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;

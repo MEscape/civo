@@ -1,5 +1,5 @@
 import { createIdParser } from '@lib/result';
-import { isUuid } from '@lib/utils';
+import { isOpaqueId, isUuid } from '@lib/utils';
 import type { Brand } from '@lib/utils';
 
 import {
@@ -21,12 +21,8 @@ export type WebsiteId = Brand<string, 'WebsiteId'>;
  */
 export type DatasetId = Brand<string, 'DatasetId'>;
 
-/** Bound for a dataset id: data-sources treats it as opaque text, and so does this module. */
+/** Bound for a dataset id: data-sources treats it as an opaque identifier without whitespace or control chars. */
 export const DATASET_ID_MAX_LENGTH = 128;
-
-function isValidDatasetId(raw: string): boolean {
-  return raw.length > 0 && raw.length <= DATASET_ID_MAX_LENGTH;
-}
 
 /*
  * Brand constructors: the casts are only permitted here.
@@ -53,10 +49,10 @@ export const parseWebsiteId = createIdParser({
 
 /**
  * Parses and brands a dataset id that arrived from an external/request
- * boundary.
+ * boundary. Rejects blank strings, whitespace, and control characters.
  */
 export const parseDatasetId = createIdParser({
-  isValid: isValidDatasetId,
+  isValid: (raw) => isOpaqueId(raw, DATASET_ID_MAX_LENGTH),
   brand: toDatasetId,
   mapError: () => fieldValidationFailed('datasetId', CODES.idInvalid),
 });

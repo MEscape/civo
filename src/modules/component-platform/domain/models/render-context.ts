@@ -1,7 +1,6 @@
 import type { SavedMapDraft } from '@modules/map';
 
-export const RENDER_MODES = ['published', 'draft'] as const;
-export type RenderMode = (typeof RENDER_MODES)[number];
+export type RenderMode = 'published' | 'draft';
 
 /**
  * What the server knows about the page being rendered. Components read the

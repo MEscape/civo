@@ -24,7 +24,7 @@ import type {
 import type { ContentLoadError } from '../../../../application/contracts/content-views';
 import type { LoadContent } from '../../page-renderer/load-content';
 
-export interface DashboardGridComponentProps {
+interface DashboardGridComponentProps {
   readonly props: ComponentProps<'dashboardGrid'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;
@@ -137,11 +137,12 @@ async function DashboardCharts({
                   t('charts.columns.value'),
                   t('charts.columns.share'),
                 ],
-                rows: distributionRows(distribution.parts, fmt),
+                rows: distributionRows(distribution.parts, fmt, distribution.unit),
               }}
             >
               <MetricDonutChartClient
                 data={distribution.parts}
+                unit={distribution.unit}
                 othersLabel={t('metricDonut.others')}
               />
             </ChartFigure>

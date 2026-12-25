@@ -9,7 +9,11 @@ import {
   TOOLTIP_STYLE,
 } from '@components/ui/chart-theme';
 
-export interface DonutDatum {
+import { useAppFormatters } from '@i18n/client';
+
+import { withUnit } from '../support/chart-tables';
+
+interface DonutDatum {
   readonly label: string;
   readonly value: number;
 }
@@ -24,7 +28,7 @@ export function donutSlices(
   othersLabel: string,
   colors: number = CHART_SERIES_COLORS.length,
 ): DonutDatum[] {
-  if (data.length <= colors) {
+  if (colors < 2 || data.length <= colors) {
     return [...data];
   }
   const sorted = [...data].sort((first, second) => second.value - first.value);
@@ -37,11 +41,15 @@ export function donutSlices(
 
 export function MetricDonutChartClient({
   data,
+  unit,
   othersLabel,
 }: {
   readonly data: readonly DonutDatum[];
+  readonly unit?: string | undefined;
   readonly othersLabel: string;
 }) {
+  const fmt = useAppFormatters();
+
   return (
     <div className="h-72 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -60,7 +68,13 @@ export function MetricDonutChartClient({
             stroke={CHART_COLORS.background}
             strokeWidth={2}
           />
-          <Tooltip contentStyle={TOOLTIP_STYLE} />
+          <Tooltip
+            formatter={(value, name) => [
+              typeof value === 'number' ? withUnit(fmt.number(value), unit) : String(value),
+              name,
+            ]}
+            contentStyle={TOOLTIP_STYLE}
+          />
           {/* The swatch carries the colour; pale series colours as text would fail contrast. */}
           <Legend
             wrapperStyle={{ fontSize: AXIS_FONT_SIZE }}

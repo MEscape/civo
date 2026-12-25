@@ -57,8 +57,8 @@ export async function SiteNavigation({ props }: { readonly props: ComponentProps
           )}
           <nav className="md:col-span-2" aria-label={t('quickLinks.footerNavigation')}>
             <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
-              {props.links.map((link) => (
-                <li key={link.href}>
+              {props.links.map((link, index) => (
+                <li key={`${String(index)}-${link.href}`}>
                   <ContentLink
                     href={link.href}
                     className="inline-flex min-h-11 items-center text-sm text-copy underline-offset-4 hover:underline [overflow-wrap:anywhere]"

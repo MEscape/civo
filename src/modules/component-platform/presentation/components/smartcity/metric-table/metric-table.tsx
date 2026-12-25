@@ -24,7 +24,7 @@ import type {
 } from '../../../../application/contracts/component-platform-constraints';
 import type { LoadContent } from '../../page-renderer/load-content';
 
-export interface MetricTableComponentProps {
+interface MetricTableComponentProps {
   readonly props: ComponentProps<'metricTable'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;

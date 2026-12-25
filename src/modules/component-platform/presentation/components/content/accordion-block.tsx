@@ -11,7 +11,7 @@ import { Paragraphs } from '../shared/paragraphs';
 
 import type { ComponentProps } from '../../../application/contracts/component-platform-constraints';
 
-export interface AccordionBlockComponentProps {
+interface AccordionBlockComponentProps {
   readonly props: ComponentProps<'accordion'>;
 }
 

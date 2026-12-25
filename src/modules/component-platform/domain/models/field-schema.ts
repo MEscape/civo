@@ -3,10 +3,11 @@ import { err, ok } from '@lib/result';
 import type { AppResult } from '@lib/result';
 import {
   isBlank,
+  isOpaqueId,
   isPlainObject,
   isRelativePath,
-  isUnsafePathSegment,
   isValidUrl,
+  normalizeUuid,
 } from '@lib/utils';
 
 import {
@@ -26,13 +27,13 @@ import type { ComponentPlatformValidationCode } from '../errors/component-platfo
  * props) the editor control.
  */
 
-export interface FieldFailure {
+interface FieldFailure {
   readonly code: ComponentPlatformValidationCode;
   /** Dotted path below the validated value; empty for the value itself. */
   readonly path: string;
 }
 
-export type FieldOutcome<T> =
+type FieldOutcome<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly failures: readonly FieldFailure[] };
 
@@ -72,7 +73,15 @@ function schema<T>(parse: (raw: unknown) => FieldOutcome<T>, isInstant = false):
   return { isInstant, parse };
 }
 
-export interface TextOptions {
+function isCanonicalInstant(value: string): boolean {
+  if (!INSTANT_PATTERN.test(value)) {
+    return false;
+  }
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value;
+}
+
+interface TextOptions {
   readonly max: number;
   /** `1` makes the value required; the default accepts an empty string. */
   readonly min?: number;
@@ -101,10 +110,38 @@ export function text(options: TextOptions): FieldSchema<string> {
 }
 
 export function email(max: number): FieldSchema<string> {
-  return text({ max, pattern: EMAIL_PATTERN });
+  return text({ max, pattern: EMAIL_PATTERN, trim: true });
 }
 
-export interface UrlOptions {
+/** Canonical 36-character UUID, trimmed and normalized to lowercase. */
+export function uuid(): FieldSchema<string> {
+  return schema((raw) => {
+    if (typeof raw !== 'string') {
+      return fail(CODES.typeInvalid);
+    }
+    const normalized = normalizeUuid(raw.trim());
+    return normalized === null ? fail(CODES.formatInvalid) : pass(normalized);
+  });
+}
+
+/** Opaque non-empty identifier without ASCII whitespace or control characters. */
+export function opaqueId(max: number): FieldSchema<string> {
+  return schema((raw) => {
+    if (typeof raw !== 'string') {
+      return fail(CODES.typeInvalid);
+    }
+    const trimmed = raw.trim();
+    if (trimmed.length === 0) {
+      return fail(CODES.required);
+    }
+    if (trimmed.length > max) {
+      return fail(CODES.tooLong);
+    }
+    return isOpaqueId(trimmed, max) ? pass(trimmed) : fail(CODES.formatInvalid);
+  });
+}
+
+interface UrlOptions {
   readonly max: number;
   /** A same-origin path such as `/leistungen/x` is accepted next to http(s). */
   readonly allowRelative: boolean;
@@ -121,29 +158,29 @@ export function url(options: UrlOptions): FieldSchema<string> {
     if (typeof raw !== 'string') {
       return fail(CODES.typeInvalid);
     }
-    if (raw.length > max) {
+    const value = raw.trim();
+    if (value.length > max) {
       return fail(CODES.tooLong);
     }
-    const safe = isValidUrl(raw) || (allowRelative && isRelativePath(raw));
-    return safe ? pass(raw) : fail(CODES.urlUnsafe);
+    const safe = isValidUrl(value) || (allowRelative && isRelativePath(value));
+    return safe ? pass(value) : fail(CODES.urlUnsafe);
   });
 }
 
 /**
- * Canonical point in time: ISO 8601, UTC, millisecond precision. One exact
- * shape makes plain string comparison equal to chronological comparison, so
- * the domain needs no date arithmetic. Anything else is converted at the
- * infrastructure boundary before it reaches this schema.
+ * Canonical point in time: valid ISO 8601 UTC calendar date and time with millisecond precision.
+ * One exact shape makes plain string comparison equal to chronological comparison and prevents
+ * downstream `RangeError` during formatting.
  */
 export function instant(): FieldSchema<string> {
   return schema(
     (raw) =>
-      typeof raw === 'string' && INSTANT_PATTERN.test(raw) ? pass(raw) : fail(CODES.instantInvalid),
+      typeof raw === 'string' && isCanonicalInstant(raw) ? pass(raw) : fail(CODES.instantInvalid),
     true,
   );
 }
 
-export interface NumberOptions {
+interface NumberOptions {
   readonly min?: number;
   readonly max?: number;
   readonly integer?: boolean;
@@ -207,79 +244,7 @@ export function list<T>(item: FieldSchema<T>, max: number): FieldSchema<readonly
   });
 }
 
-export interface OpaqueRecordOptions {
-  /** Upper bound on every nested value, so one record cannot carry an unbounded payload. */
-  readonly maxNodes: number;
-}
-
-/**
- * A nested JSON object whose inner shape another module owns (a GeoJSON
- * geometry, validated by the map). Only "a plain object of JSON values, no
- * larger than `maxNodes`" is checked here.
- */
-export function opaqueRecord(
-  options: OpaqueRecordOptions,
-): FieldSchema<Readonly<Record<string, unknown>>> {
-  return schema((raw) => {
-    if (!isPlainObject(raw)) {
-      return fail(CODES.typeInvalid);
-    }
-    let remaining = options.maxNodes;
-    const pending: unknown[] = [raw];
-    while (pending.length > 0) {
-      const node = pending.pop();
-      remaining -= 1;
-      if (remaining < 0) {
-        return fail(CODES.tooMany);
-      }
-      if (Array.isArray(node)) {
-        pending.push(...(node as unknown[]));
-      } else if (isPlainObject(node)) {
-        pending.push(...Object.values(node));
-      }
-    }
-    return pass(raw);
-  });
-}
-
-export interface ScalarMapOptions {
-  readonly maxEntries: number;
-  readonly maxKeyLength: number;
-  readonly maxTextLength: number;
-}
-
-/**
- * Free-form record properties (a municipality's own fields). Only text,
- * finite numbers and booleans survive: nested values, nulls and oversized
- * entries are dropped one by one, so a single odd field never costs the
- * whole record. Not an object at all is a type error.
- */
-export function scalarMap(
-  options: ScalarMapOptions,
-): FieldSchema<Readonly<Record<string, string | number | boolean>>> {
-  const { maxEntries, maxKeyLength, maxTextLength } = options;
-  return schema((raw) => {
-    if (!isPlainObject(raw)) {
-      return fail(CODES.typeInvalid);
-    }
-    const kept: Record<string, string | number | boolean> = {};
-    let count = 0;
-    for (const [key, value] of Object.entries(raw)) {
-      const isUsable =
-        key.length > 0 &&
-        key.length <= maxKeyLength &&
-        !isUnsafePathSegment(key) &&
-        (typeof value === 'boolean' ||
-          (typeof value === 'number' && Number.isFinite(value)) ||
-          (typeof value === 'string' && value.length <= maxTextLength));
-      if (isUsable && count < maxEntries) {
-        kept[key] = value;
-        count += 1;
-      }
-    }
-    return pass(kept);
-  });
-}
+export { opaqueRecord, scalarMap } from './untrusted-record-schemas';
 
 /** APIs and cleared editor inputs write "no value" as an empty string as often as `null`. */
 function isAbsent(raw: unknown): boolean {
@@ -318,7 +283,7 @@ export function withFallback<T>(inner: FieldSchema<T>, value: T): FieldSchema<T>
  * Validates every field of `shape` and collects all failures in one pass.
  * Unknown keys are dropped; a missing optional key stays missing.
  */
-export function parseShape<S extends Shape>(shape: S, raw: unknown): FieldOutcome<Infer<S>> {
+function parseShape<S extends Shape>(shape: S, raw: unknown): FieldOutcome<Infer<S>> {
   if (!isPlainObject(raw)) {
     return fail(CODES.typeInvalid);
   }
@@ -339,7 +304,6 @@ export function parseShape<S extends Shape>(shape: S, raw: unknown): FieldOutcom
 
   // `value` holds exactly the keys `Infer<S>` describes; TypeScript cannot
   // follow a mapped type through a runtime loop.
-
   return pass(value as Infer<S>);
 }
 

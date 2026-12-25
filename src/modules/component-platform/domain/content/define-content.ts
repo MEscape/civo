@@ -6,7 +6,7 @@ import type { Infer, Shape } from '../models/field-schema';
 
 const INITIAL_VERSION = 1;
 
-export interface ContentSpec<S extends Shape> {
+interface ContentSpec<S extends Shape> {
   readonly version?: number;
   /** `dataset` for kinds shown whole (a map, a chart); cards otherwise. */
   readonly scale?: ListScale;
@@ -20,7 +20,7 @@ export interface ContentSpec<S extends Shape> {
  * checked against it instead of widening to `string`. A definition cannot be
  * finished without them.
  */
-export interface ContentBuilder<S extends Shape> {
+interface ContentBuilder<S extends Shape> {
   withSample(sample: (now: string) => ReadonlyArray<Infer<S>>): ContentDefinition<Infer<S>>;
 }
 

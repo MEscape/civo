@@ -3,10 +3,9 @@ import { Badge } from '@components/ui/badge';
 
 import { getTranslations } from '@i18n/server';
 
-import { stripHtml } from '@lib/utils';
-
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
+import { plainTextOf } from '../../shared/plain-text';
 import { TruncationNotice } from '../../shared/truncation-notice';
 
 import type {
@@ -15,7 +14,7 @@ import type {
 } from '../../../../application/contracts/component-platform-constraints';
 import type { LoadContent } from '../../page-renderer/load-content';
 
-export interface CouncilBlockComponentProps {
+interface CouncilBlockComponentProps {
   readonly props: ComponentProps<'councilBlock'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;
@@ -47,38 +46,42 @@ export async function CouncilBlock({ props, context, loadContent }: CouncilBlock
       <Container>
         <SectionHeading>{heading}</SectionHeading>
         <ul className="flex flex-col gap-10">
-          {items.map((body) => (
-            <li key={body.id} className="@container border-t border-border pt-6">
-              <h3 className="font-heading text-xl font-semibold text-copy">{body.name}</h3>
-              {body.description !== undefined && (
-                <p className="mt-1 max-w-[var(--civo-measure)] text-sm text-copy-muted">
-                  {stripHtml(body.description)}
-                </p>
-              )}
-              {body.members !== undefined && body.members.length > 0 && (
-                <ul className="mt-5 gap-x-10 @xl:columns-2 @4xl:columns-3">
-                  {body.members.map((member) => (
-                    <li
-                      key={member.id}
-                      className="flex break-inside-avoid items-start justify-between gap-3 border-b border-border py-3"
-                    >
-                      <div className="min-w-0 [overflow-wrap:anywhere]">
-                        <p className="text-base font-medium text-copy">{member.name}</p>
-                        {member.role !== undefined && (
-                          <p className="text-sm text-copy-muted">{member.role}</p>
+          {items.map((body) => {
+            const description = plainTextOf(body.description);
+
+            return (
+              <li key={body.id} className="@container border-t border-border pt-6">
+                <h3 className="font-heading text-xl font-semibold text-copy">{body.name}</h3>
+                {description !== undefined && (
+                  <p className="mt-1 max-w-[var(--civo-measure)] text-sm text-copy-muted">
+                    {description}
+                  </p>
+                )}
+                {body.members !== undefined && body.members.length > 0 && (
+                  <ul className="mt-5 gap-x-10 @xl:columns-2 @4xl:columns-3">
+                    {body.members.map((member) => (
+                      <li
+                        key={member.id}
+                        className="flex break-inside-avoid items-start justify-between gap-3 border-b border-border py-3"
+                      >
+                        <div className="min-w-0 [overflow-wrap:anywhere]">
+                          <p className="text-base font-medium text-copy">{member.name}</p>
+                          {member.role !== undefined && (
+                            <p className="text-sm text-copy-muted">{member.role}</p>
+                          )}
+                        </div>
+                        {member.party !== undefined && (
+                          <Badge variant="muted" className="shrink-0">
+                            {member.party}
+                          </Badge>
                         )}
-                      </div>
-                      {member.party !== undefined && (
-                        <Badge variant="muted" className="shrink-0">
-                          {member.party}
-                        </Badge>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </Container>
       {result.value.isTruncated && <TruncationNotice />}

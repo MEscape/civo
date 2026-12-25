@@ -46,15 +46,21 @@ function nodeDensities(nodes: readonly RenderableNode[]): SectionDensity[] {
   return densitiesFor(nodes.map((node) => (isShown(node) ? node.type : null)));
 }
 
-/** Renders sibling nodes: a page's own blocks, or the children of a section. */
+/**
+ * Renders sibling nodes: a page's own blocks, or the children of a section.
+ * On published pages, hidden and unregistered nodes are dropped before
+ * constructing elements so layout containers (`SectionBlock`) never wrap
+ * empty slots.
+ */
 export function renderNodeList(
   nodes: readonly RenderableNode[],
   context: RenderContext,
   services: RenderServices,
 ): ReactNode {
-  const densities = nodeDensities(nodes);
+  const rendered = context.mode === 'draft' ? nodes : nodes.filter(isShown);
+  const densities = nodeDensities(rendered);
 
-  return nodes.map((node, index) => (
+  return rendered.map((node, index) => (
     <PageNodeRenderer
       key={node.id}
       node={node}
@@ -93,11 +99,6 @@ function renderContent(
  * Renders one node: resolves its component, isolates its failures, and on
  * the canvas marks it for the builder's hit testing.
  *
- * A node with `visible: false` is dropped from a published page. On the
- * canvas it stays, dimmed, so the editor can switch it back on. A stale
- * node (an unregistered type) is invisible to visitors: it simply is not
- * there.
- *
  * Density is a CSS variable that the sections inside read through
  * `py-section`. On the canvas it rides on the wrapper that already exists;
  * on a published page a wrapper is added only when the density is not the
@@ -105,10 +106,6 @@ function renderContent(
  */
 function PageNodeRenderer({ node, context, services, density }: PageNodeRendererProps) {
   const isDraft = context.mode === 'draft';
-  if (!isDraft && !isShown(node)) {
-    return null;
-  }
-
   const densityClass = sectionDensityClass(density);
   const guarded = (
     <ComponentErrorBoundary

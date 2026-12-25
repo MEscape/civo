@@ -6,7 +6,7 @@ import { componentNotRegistered } from '../../domain/errors/component-platform-e
 
 import type { PublicComponentPlatformDependencies } from '../component-platform-dependencies';
 
-export interface GetComponentDefaultPropsInput {
+interface GetComponentDefaultPropsInput {
   readonly type: string;
   readonly version: number;
 }

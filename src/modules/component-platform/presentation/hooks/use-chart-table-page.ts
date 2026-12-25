@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react';
 
+import { offsetOf, pageCountOf } from '@lib/pagination';
+
 import type { ChartTable } from '../components/shared/chart-data-table';
 
 const PAGE_SIZE = 20;
@@ -10,9 +12,9 @@ const PAGE_SIZE = 20;
 export function useChartTablePage(table: ChartTable) {
   const [requestedPage, setPage] = useState(1);
   const region = useRef<HTMLDivElement>(null);
-  const pageCount = Math.max(1, Math.ceil(table.rows.length / PAGE_SIZE));
+  const pageCount = pageCountOf(table.rows.length, PAGE_SIZE);
   const page = Math.min(requestedPage, pageCount);
-  const offset = (page - 1) * PAGE_SIZE;
+  const offset = offsetOf({ page, pageSize: PAGE_SIZE });
   const rows = table.rows.slice(offset, offset + PAGE_SIZE);
   const onPage = (next: number) => {
     setPage(next);

@@ -46,4 +46,44 @@ describe('props and requests that name a value of a record', () => {
     expect(readTrendWindowSchema.safeParse(request).success).toBe(true);
     expect(readTrendWindowSchema.safeParse({ ...request, websiteId: 'city' }).success).toBe(false);
   });
+
+  it('aligns UUID validation and whitespace trimming across schemas and UUID props', () => {
+    const nonRfcUuid = '00000000-0000-0000-0000-0000000000AB';
+    const parsedRequest = readTrendWindowSchema.safeParse({
+      websiteId: nonRfcUuid,
+      datasetId: '  dataset-1  ',
+      series: '   ',
+      category: '  Luft  ',
+      limit: 10,
+      offset: 0,
+    });
+    expect(parsedRequest.success).toBe(true);
+    if (parsedRequest.success) {
+      expect(parsedRequest.data.datasetId).toBe('dataset-1');
+      expect(parsedRequest.data.series).toBeNull();
+      expect(parsedRequest.data.category).toBe('Luft');
+    }
+    expect(
+      readTrendWindowSchema.safeParse({
+        websiteId: nonRfcUuid,
+        datasetId: '   ',
+        series: null,
+        limit: 10,
+        offset: 0,
+      }).success,
+    ).toBe(false);
+
+    expect(getComponentDefinition('hero').parseProps({ image: nonRfcUuid }).image).toBe(
+      nonRfcUuid.toLowerCase(),
+    );
+    expect(
+      getComponentDefinition('hero').parseProps({ image: 'not-a-uuid' }).image,
+    ).toBeUndefined();
+    expect(getComponentDefinition('map').parseProps({ savedMapId: nonRfcUuid }).savedMapId).toBe(
+      nonRfcUuid.toLowerCase(),
+    );
+    expect(getComponentDefinition('booking').parseProps({ serviceId: nonRfcUuid }).serviceId).toBe(
+      nonRfcUuid.toLowerCase(),
+    );
+  });
 });

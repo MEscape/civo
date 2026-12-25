@@ -18,7 +18,7 @@ import type { RegisteredComponentName } from '../../../application/contracts/com
  * two lists together: a definition without an entry here, or an entry for a
  * type that is not registered, does not compile.
  */
-export const COMPONENT_IMPLEMENTATIONS = {
+const COMPONENT_IMPLEMENTATIONS = {
   // layout
   section: implementComponent('section', {
     render: ({ props, children }) => (

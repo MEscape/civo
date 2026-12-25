@@ -3,6 +3,7 @@ import { Container, Section, SectionHeading } from '@components/layout/layout-pr
 import { getAppFormatters, getTranslations } from '@i18n/server';
 
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
+import { formatContentDate } from '../../shared/format-content-date';
 
 import { EventsColumn } from './events-column';
 import { NewsColumn } from './news-column';
@@ -15,7 +16,7 @@ import type { LoadContent } from '../../page-renderer/load-content';
 
 const DAY_FORMAT = { day: '2-digit', month: 'short' } as const;
 
-export interface NewsAndEventsSplitComponentProps {
+interface NewsAndEventsSplitComponentProps {
   readonly props: ComponentProps<'newsAndEventsSplit'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;
@@ -59,7 +60,7 @@ export async function NewsAndEventsSplit({
               showMoreLabel={t('render.showMore')}
               showLessLabel={t('render.showLess')}
               list={news.isOk() ? news.value : null}
-              formatDay={(instant) => format.date(instant, DAY_FORMAT)}
+              formatDay={(instant) => formatContentDate(instant, format, DAY_FORMAT)}
               badge={
                 news.isOk() ? (
                   <ContentOriginBadge origin={news.value.origin} placement="inline" />
@@ -71,7 +72,7 @@ export async function NewsAndEventsSplit({
               unavailableText={t('render.sectionUnavailable')}
               emptyText={t('states.empty')}
               list={events.isOk() ? events.value : null}
-              formatDay={(instant) => format.date(instant, DAY_FORMAT)}
+              formatDay={(instant) => formatContentDate(instant, format, DAY_FORMAT)}
               badge={
                 events.isOk() ? (
                   <ContentOriginBadge origin={events.value.origin} placement="inline" />

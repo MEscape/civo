@@ -4,7 +4,7 @@ import { cn } from '@lib/utils';
 const PARAGRAPH_BREAK = /\r?\n\s*\r?\n/;
 const KEY_PREFIX_LENGTH = 24;
 
-export interface ParagraphsProps {
+interface ParagraphsProps {
   readonly text: string;
   /** Type size, colour and measure belong to the caller. */
   readonly className?: string;

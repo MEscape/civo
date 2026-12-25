@@ -13,7 +13,11 @@ import { resolveServerComponents } from '../../../support/server-components';
 
 vi.mock('@i18n/server', () => ({
   getTranslations: () => Promise.resolve((key: string) => key),
-  getAppFormatters: () => Promise.resolve({ dateTime: (value: string) => value }),
+  getAppFormatters: () =>
+    Promise.resolve({
+      dateTime: (value: string) => value,
+      calendarDate: (value: string) => `calendar:${value}`,
+    }),
 }));
 
 const NOW = '2026-11-06T19:00:00.000Z';
@@ -52,5 +56,10 @@ describe('source-defined place statuses', () => {
     expect(screen.getByText('statusBoard.unknownStatus')).toBeVisible();
     expect(screen.getByText('statusBoard.unknownTime')).toBeVisible();
     expect(screen.queryByText(NOW)).not.toBeInTheDocument();
+  });
+
+  it('formats date-only observations as calendar dates without inventing a time', async () => {
+    await display('open', '2026-11-06T00:00:00.000Z');
+    expect(screen.getByText('calendar:2026-11-06')).toBeVisible();
   });
 });

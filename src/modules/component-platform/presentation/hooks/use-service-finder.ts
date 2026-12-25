@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 
-import { isDefined, stripHtml, unique } from '@lib/utils';
+import { isDefined, unique } from '@lib/utils';
+
+import { plainTextOf } from '../components/shared/plain-text';
 
 import type { ContentOf } from '../../application/contracts/component-platform-constraints';
 
@@ -18,8 +20,7 @@ interface IndexedService {
 
 function indexServices(services: readonly ServiceDetail[]): readonly IndexedService[] {
   return services.map((service) => {
-    const description =
-      service.description === undefined ? undefined : stripHtml(service.description);
+    const description = plainTextOf(service.description);
     const haystack = [service.title, description, ...(service.keywords ?? [])]
       .filter(isDefined)
       .join('\n')

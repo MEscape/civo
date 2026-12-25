@@ -19,24 +19,36 @@ import {
   TOOLTIP_STYLE,
 } from '@components/ui/chart-theme';
 
-export interface ComparisonDatum {
+import { useAppFormatters } from '@i18n/client';
+
+import { withUnit } from '../support/chart-tables';
+
+interface ComparisonDatum {
   readonly label: string;
   readonly value: number;
   readonly target: number;
 }
 
-export interface ComparisonChartLabels {
+interface ComparisonChartLabels {
   readonly actual: string;
   readonly target: string;
 }
 
-export interface MetricComparisonChartClientProps {
+interface MetricComparisonChartClientProps {
   readonly data: readonly ComparisonDatum[];
+  readonly unit?: string | undefined;
   readonly labels: ComparisonChartLabels;
 }
 
 /** Grouped bars: current value against target for several goals. */
-export function MetricComparisonChartClient({ data, labels }: MetricComparisonChartClientProps) {
+export function MetricComparisonChartClient({
+  data,
+  unit,
+  labels,
+}: MetricComparisonChartClientProps) {
+  const fmt = useAppFormatters();
+  const formatTick = (value: number): string => fmt.number(value);
+
   return (
     <div className="h-80 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -54,6 +66,7 @@ export function MetricComparisonChartClient({ data, labels }: MetricComparisonCh
             axisLine={{ stroke: CHART_COLORS.border }}
           />
           <YAxis
+            tickFormatter={formatTick}
             stroke={CHART_COLORS.muted}
             fontSize={AXIS_FONT_SIZE}
             tickLine={false}
@@ -61,7 +74,14 @@ export function MetricComparisonChartClient({ data, labels }: MetricComparisonCh
             // Measured from the tick labels, so six-digit values are not clipped.
             width="auto"
           />
-          <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: CHART_COLORS.background }} />
+          <Tooltip
+            formatter={(value, name) => [
+              typeof value === 'number' ? withUnit(formatTick(value), unit) : String(value),
+              name,
+            ]}
+            contentStyle={TOOLTIP_STYLE}
+            cursor={{ fill: CHART_COLORS.background }}
+          />
           <Legend wrapperStyle={{ fontSize: AXIS_FONT_SIZE }} />
           <Bar
             dataKey="value"

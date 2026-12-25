@@ -1,8 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getComponentDefinition } from '@modules/component-platform/application/contracts/component-platform-constraints';
+import {
+  getComponentDefinition,
+  MAX_LIST_OFFSET,
+} from '@modules/component-platform/application/contracts/component-platform-constraints';
 import { getContentDefinition } from '@modules/component-platform/domain/content/content-definitions';
 import type { LoadContent } from '@modules/component-platform/presentation/components/page-renderer/load-content';
 import { MetricTrendChart } from '@modules/component-platform/presentation/components/smartcity/trend-chart/metric-trend-chart';
@@ -57,14 +60,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function showWindow() {
+function showWindow(initialLimit = 50) {
   render(
     <NextIntlClientProvider locale="en" messages={{ app: appMessages }} timeZone="UTC">
       <MetricTrendChartWindow
         initial={INITIAL}
         source={{ websiteId: 'city', datasetId: 'gauge', series: 'Main', category: undefined }}
-        initialLimit={50}
-        bounds={{ min: 1, max: 50 }}
+        initialLimit={initialLimit}
+        bounds={{ min: 1, max: Math.max(50, initialLimit) }}
         labels={{
           group: 'Range',
           zoomIn: 'Zoom in',
@@ -119,10 +122,10 @@ describe('bounded trend windows', () => {
       'true',
     );
     action.mockResolvedValue({ ok: true, data: INITIAL });
-    fireEvent.click(screen.getByRole('button', { name: 'metricTrendChart.window.zoomIn' }));
-    await vi.waitFor(() => {
-      expect(action).toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'metricTrendChart.window.zoomIn' }));
     });
+    expect(action).toHaveBeenCalledTimes(1);
     expect(action.mock.calls[0]?.[0]).toMatchObject({
       limit: Math.floor(recordCount / 2),
       offset: 0,
@@ -137,10 +140,30 @@ describe('bounded trend windows', () => {
     const region = showWindow();
     expect(screen.getByRole('status')).toHaveTextContent('Measurements: 2');
     expect(screen.getByRole('status')).toHaveTextContent('cm');
-    fireEvent.click(screen.getByRole('button', { name: 'Earlier' }));
-    expect(await screen.findByText(FAILED)).toBeVisible();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Earlier' }));
+    });
+    expect(screen.getByText(FAILED)).toBeVisible();
     expect(within(region).getByRole('cell', { name: '142 cm' })).toBeVisible();
     expect(within(region).getByRole('cell', { name: '143 cm' })).toBeVisible();
+  });
+
+  it('handles transport errors without losing the visible chart or table', async () => {
+    action.mockRejectedValue(new Error('network down'));
+    const region = showWindow();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Earlier' }));
+    });
+    expect(screen.getByText(FAILED)).toBeVisible();
+    expect(within(region).getByRole('cell', { name: '142 cm' })).toBeVisible();
+  });
+
+  it('blocks panning earlier when the next offset would exceed MAX_LIST_OFFSET', () => {
+    showWindow(MAX_LIST_OFFSET + 1);
+    const earlier = screen.getByRole('button', { name: 'Earlier' });
+    expect(earlier).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(earlier);
+    expect(action).not.toHaveBeenCalled();
   });
 
   it('pins the initially selected series and refuses zoom beyond the contributing source budget', async () => {
@@ -174,10 +197,10 @@ describe('bounded trend windows', () => {
     fireEvent.click(zoomOut);
     expect(action).not.toHaveBeenCalled();
     action.mockResolvedValue({ ok: true, data: INITIAL });
-    fireEvent.click(screen.getByRole('button', { name: 'metricTrendChart.window.zoomIn' }));
-    await vi.waitFor(() => {
-      expect(action).toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'metricTrendChart.window.zoomIn' }));
     });
+    expect(action).toHaveBeenCalledTimes(1);
     expect(action.mock.calls[0]?.[0]).toMatchObject({ series: 'Counter A', limit: 25, offset: 0 });
   });
 });

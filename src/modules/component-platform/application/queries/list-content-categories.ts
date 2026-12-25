@@ -1,5 +1,6 @@
 import { combineAsync, okAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
+import { trimToNull, unique } from '@lib/utils';
 
 import { categoriesOf, sampleCategoriesOf } from '../../domain/content/content-categories';
 import { getContentDefinition, isContentKind } from '../../domain/content/content-definitions';
@@ -30,7 +31,7 @@ function readCategories(
   const limit = maxListLimit(kind);
   const batch =
     getContentDefinition(kind).scale === 'dataset'
-      ? live.list({ ...dataset, window: { limit, offset: 0 } })
+      ? live.list({ ...dataset, window: { limit, offset: 0 }, shouldFitSourceBudget: true })
       : readCandidates(live, dataset, limit);
   return batch
     .map(({ items }): DatasetCategories => [rawId, categoriesOf(kind, items)])
@@ -54,22 +55,28 @@ export class ListContentCategories {
   execute(request: ContentCategoriesRequest): AppResultAsync<ContentCategoriesView, never> {
     const { live } = this.deps;
     const sampleByKind = Object.fromEntries(
-      request.kinds.filter(isContentKind).map((kind) => [kind, sampleCategoriesOf(kind)]),
+      unique(request.kinds.filter(isContentKind)).map((kind) => [kind, sampleCategoriesOf(kind)]),
     );
     const parsedWebsite = parseWebsiteId(request.websiteId);
     if (parsedWebsite.isErr()) {
       return okAsync({ byDataset: {}, sampleByKind });
     }
 
+    const seenDatasets = new Set<string>();
     const reads = request.datasets.flatMap((dataset) => {
-      const parsedDataset = parseDatasetId(dataset.id);
-      if (!isContentKind(dataset.kind) || parsedDataset.isErr()) {
+      const trimmedId = trimToNull(dataset.id);
+      if (trimmedId === null || seenDatasets.has(trimmedId) || !isContentKind(dataset.kind)) {
         return [];
       }
+      const parsedDataset = parseDatasetId(trimmedId);
+      if (parsedDataset.isErr()) {
+        return [];
+      }
+      seenDatasets.add(trimmedId);
       return [
         readCategories(live, {
           kind: dataset.kind,
-          rawId: dataset.id,
+          rawId: trimmedId,
           datasetId: parsedDataset.value,
           websiteId: parsedWebsite.value,
         }),

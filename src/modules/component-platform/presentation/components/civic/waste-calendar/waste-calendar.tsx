@@ -8,6 +8,7 @@ import { hasOwnKey } from '@lib/utils';
 
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
+import { formatContentDate } from '../../shared/format-content-date';
 
 import type {
   ComponentProps,
@@ -27,39 +28,44 @@ const BADGE_VARIANTS = {
   sperrmuell: 'accent',
 } as const satisfies Record<string, BadgeProps['variant']>;
 
+const DAY_KEY_FORMAT = { year: 'numeric', month: '2-digit', day: '2-digit' } as const;
 const LEAD_DATE_FORMAT = { weekday: 'long', day: 'numeric', month: 'long' } as const;
 const ROW_DATE_FORMAT = { weekday: 'short', day: '2-digit', month: 'short' } as const;
 
 /** Historical stored keys stay translated; source-defined collection labels remain unchanged. */
-async function WasteTypeBadge({ type }: { readonly type: string }) {
-  const t = await getTranslations('componentPlatform');
+function WasteTypeBadge({
+  type,
+  resolveLabel,
+}: {
+  readonly type: string;
+  readonly resolveLabel: (known: keyof typeof BADGE_VARIANTS) => string;
+}) {
+  const isKnown = hasOwnKey(BADGE_VARIANTS, type);
   return (
-    <Badge
-      variant={hasOwnKey(BADGE_VARIANTS, type) ? BADGE_VARIANTS[type] : 'secondary'}
-      className="whitespace-normal"
-    >
-      {hasOwnKey(BADGE_VARIANTS, type) ? t(`wasteCalendar.types.${type}`) : type}
+    <Badge variant={isKnown ? BADGE_VARIANTS[type] : 'secondary'} className="whitespace-normal">
+      {isKnown ? resolveLabel(type) : type}
     </Badge>
   );
 }
 
-export interface WasteCalendarComponentProps {
+interface WasteCalendarComponentProps {
   readonly props: ComponentProps<'wasteCalendar'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;
 }
 
-/** The earliest day (with every bin collected that day) and the days after it. */
-function groupByNext(entries: readonly CollectionEntry[]) {
-  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+/** The earliest calendar day (with every bin collected that day) and the days after it. */
+function groupByNext(entries: readonly CollectionEntry[], dayKey: (instant: string) => string) {
+  const sorted = [...entries].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
   const first = sorted[0];
   if (first === undefined) {
     return null;
   }
+  const firstDay = dayKey(first.date);
   return {
     date: first.date,
-    next: sorted.filter((entry) => entry.date === first.date),
-    later: sorted.filter((entry) => entry.date !== first.date),
+    next: sorted.filter((entry) => dayKey(entry.date) === firstDay),
+    later: sorted.filter((entry) => dayKey(entry.date) !== firstDay),
   };
 }
 
@@ -83,7 +89,9 @@ export async function WasteCalendar({ props, context, loadContent }: WasteCalend
   if (result.isErr()) {
     return <ContentState kind="error" heading={heading} />;
   }
-  const groups = groupByNext(result.value.items);
+  const groups = groupByNext(result.value.items, (instant) =>
+    formatContentDate(instant, format, DAY_KEY_FORMAT),
+  );
   if (groups === null) {
     return <ContentState kind="empty" heading={heading} />;
   }
@@ -99,12 +107,15 @@ export async function WasteCalendar({ props, context, loadContent }: WasteCalend
               dateTime={groups.date}
               className="mt-1 block font-heading text-2xl text-copy tabular-nums sm:text-3xl"
             >
-              {format.date(groups.date, LEAD_DATE_FORMAT)}
+              {formatContentDate(groups.date, format, LEAD_DATE_FORMAT)}
             </time>
             <ul className="mt-3 flex flex-col gap-2">
               {groups.next.map((entry) => (
                 <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <WasteTypeBadge type={entry.wasteType} />
+                  <WasteTypeBadge
+                    type={entry.wasteType}
+                    resolveLabel={(known) => t(`wasteCalendar.types.${known}`)}
+                  />
                   {entry.district !== undefined && (
                     <span className="text-sm text-copy-muted">{entry.district}</span>
                   )}
@@ -121,13 +132,16 @@ export async function WasteCalendar({ props, context, loadContent }: WasteCalend
                       dateTime={entry.date}
                       className="text-base font-medium text-copy tabular-nums"
                     >
-                      {format.date(entry.date, ROW_DATE_FORMAT)}
+                      {formatContentDate(entry.date, format, ROW_DATE_FORMAT)}
                     </time>
                     {entry.district !== undefined && (
                       <p className="text-sm text-copy-muted">{entry.district}</p>
                     )}
                   </div>
-                  <WasteTypeBadge type={entry.wasteType} />
+                  <WasteTypeBadge
+                    type={entry.wasteType}
+                    resolveLabel={(known) => t(`wasteCalendar.types.${known}`)}
+                  />
                 </li>
               ))}
             </ul>

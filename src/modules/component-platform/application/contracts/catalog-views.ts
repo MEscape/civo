@@ -9,7 +9,7 @@ import type {
 } from './component-platform-constraints';
 
 /** Text is referenced by translation key: the catalog is plain data and carries no locale. */
-export interface CatalogOptionView {
+interface CatalogOptionView {
   readonly value: string | number;
   /**
    * `null` when the value is its own label: the numbers of a `columns`
@@ -25,7 +25,7 @@ export interface CatalogBoundsView {
 }
 
 /** One field of an `items` entry. */
-export interface CatalogItemFieldView {
+interface CatalogItemFieldView {
   readonly key: string;
   readonly labelKey: string;
   readonly multiline: boolean;
@@ -52,7 +52,7 @@ export interface CatalogFieldView {
   readonly itemFields: readonly CatalogItemFieldView[];
 }
 
-export interface CatalogContractView {
+interface CatalogContractView {
   readonly contract: ContentKind;
   readonly minVersion: number;
 }
@@ -90,7 +90,7 @@ export interface ComponentCatalogView {
   readonly components: readonly ComponentCatalogEntry[];
 }
 
-export interface ReleaseContractView extends CatalogContractView {
+interface ReleaseContractView extends CatalogContractView {
   /** The version in force right now; a release is blocked when it is below `minVersion`. */
   readonly currentVersion: number;
 }

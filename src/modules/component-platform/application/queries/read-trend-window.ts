@@ -1,6 +1,7 @@
 import type { InfrastructureAppError, RateLimitedAppError } from '@lib/errors';
 import { ResultAsync } from '@lib/result';
 import type { AppResultAsync } from '@lib/result';
+import { trimToNull } from '@lib/utils';
 
 import { pickSeries } from '../../domain/content/smartcity/pick-smart-city-series';
 import { fromRateLimitFailure } from '../../domain/errors/component-platform-errors';
@@ -10,7 +11,7 @@ import type { TrendWindowDependencies } from '../component-platform-dependencies
 import type { ContentLoadError } from '../contracts/content-views';
 
 /** What a visitor asks for when moving a published chart: one series of one dataset, one window of it. */
-export interface TrendWindowRequest {
+interface TrendWindowRequest {
   readonly websiteId: string;
   readonly datasetId: string;
   /** `null` takes the series of the newest observation. */
@@ -20,7 +21,7 @@ export interface TrendWindowRequest {
   readonly offset: number;
 }
 
-export interface TrendWindowView {
+interface TrendWindowView {
   readonly resolution: string | undefined;
   readonly points: ReadonlyArray<{ readonly date: string; readonly value: number }>;
   readonly unit: string | undefined;
@@ -28,7 +29,7 @@ export interface TrendWindowView {
   readonly hasMore: boolean;
 }
 
-export type ReadTrendWindowError = ContentLoadError | RateLimitedAppError | InfrastructureAppError;
+type ReadTrendWindowError = ContentLoadError | RateLimitedAppError | InfrastructureAppError;
 
 /**
  * The part of a published trend chart a visitor moved or zoomed to. Only ever the published view,
@@ -58,7 +59,7 @@ export class ReadTrendWindow {
         listContent.execute({ ...request, kind: 'SmartCityObservation', mode: 'published' }),
       )
       .map((view): TrendWindowView => {
-        const picked = pickSeries(view.items, series);
+        const picked = pickSeries(view.items, trimToNull(series));
         return {
           points: picked?.points ?? [],
           unit: picked?.unit,

@@ -4,7 +4,9 @@ import { getAppFormatters, getTranslations } from '@i18n/server';
 
 import { cn } from '@lib/utils';
 
-export type TrendDirection = 'up' | 'down' | 'flat';
+import type { ContentOf } from '../../../../application/contracts/component-platform-constraints';
+
+type TrendDirection = NonNullable<ContentOf<'SmartCityMetric'>['trend']>;
 
 const TREND_ICONS = {
   up: TrendingUp,
@@ -14,7 +16,7 @@ const TREND_ICONS = {
 
 const PERCENT = 100;
 
-export interface TrendIndicatorProps {
+interface TrendIndicatorProps {
   readonly trend: TrendDirection;
   /** In percent points, e.g. 3.2 for 3.2 %. */
   readonly changePercent: number;

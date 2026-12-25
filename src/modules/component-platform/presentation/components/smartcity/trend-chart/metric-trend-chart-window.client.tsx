@@ -1,6 +1,5 @@
 'use client';
 
-import { useState, useTransition } from 'react';
 import type { ReactNode } from 'react';
 
 import { Button } from '@components/ui/button';
@@ -9,7 +8,7 @@ import { useAppFormatters } from '@i18n/client';
 
 import { cn } from '@lib/utils';
 
-import { readTrendWindowAction } from '../../../actions/read-trend-window-action';
+import { useTrendWindow } from '../../../hooks/use-trend-window';
 import { ChartFigure } from '../../shared/chart-figure';
 import { trendRows } from '../support/chart-tables';
 
@@ -19,7 +18,7 @@ import { formatTrendDate } from './trend-time-format';
 import type { TrendWindowDto } from '../../../dto/trend-window-dto';
 
 /** What the chart's table and accessible name say; translated on the server. */
-export interface TrendFigureLabels {
+interface TrendFigureLabels {
   /** The chart's accessible name. */
   readonly label: string;
   /** The table's accessible name. */
@@ -29,7 +28,7 @@ export interface TrendFigureLabels {
   readonly valueColumn: string;
 }
 
-export interface TrendWindowLabels {
+interface TrendWindowLabels {
   readonly group: string;
   readonly zoomIn: string;
   readonly zoomOut: string;
@@ -41,7 +40,7 @@ export interface TrendWindowLabels {
   readonly figure: TrendFigureLabels;
 }
 
-export interface MetricTrendChartWindowProps {
+interface MetricTrendChartWindowProps {
   readonly initial: TrendWindowDto;
   /** Which part of which dataset the chart shows; scoped to the website by the use case. */
   readonly source: {
@@ -57,22 +56,20 @@ export interface MetricTrendChartWindowProps {
   readonly labels: TrendWindowLabels;
 }
 
-interface TrendView {
-  readonly limit: number;
-  readonly offset: number;
-}
-
 function describe(
   template: string,
   data: TrendWindowDto,
-  format: (instant: string) => string,
+  formatters: {
+    readonly count: (value: number) => string;
+    readonly instant: (value: string) => string;
+  },
 ): string {
   const first = data.points[0]?.date;
   const last = data.points.at(-1)?.date;
   const period = template
-    .replaceAll('{count}', String(data.points.length))
-    .replaceAll('{from}', first === undefined ? '' : format(first))
-    .replaceAll('{to}', last === undefined ? '' : format(last));
+    .replaceAll('{count}', formatters.count(data.points.length))
+    .replaceAll('{from}', first === undefined ? '' : formatters.instant(first))
+    .replaceAll('{to}', last === undefined ? '' : formatters.instant(last));
   return data.unit === undefined ? period : `${period} · ${data.unit}`;
 }
 
@@ -119,67 +116,45 @@ export function MetricTrendChartWindow({
   labels,
 }: MetricTrendChartWindowProps) {
   const fmt = useAppFormatters();
-  const [isPending, startTransition] = useTransition();
-  const [view, setView] = useState<TrendView>({ limit: initialLimit, offset: 0 });
-  const [data, setData] = useState<TrendWindowDto>(initial);
-  const [hasFailed, setHasFailed] = useState(false);
-
-  function moveTo(next: TrendView) {
-    setHasFailed(false);
-    startTransition(async () => {
-      const result = await readTrendWindowAction({ ...source, ...next });
-      if (!result.ok || result.data.points.length === 0) {
-        setHasFailed(true);
-        return;
-      }
-      setView(next);
-      setData(result.data);
-    });
-  }
+  const {
+    isPending,
+    data,
+    hasFailed,
+    isZoomInBlocked,
+    isZoomOutBlocked,
+    isEarlierBlocked,
+    isLaterBlocked,
+    onZoomIn,
+    onZoomOut,
+    onEarlier,
+    onLater,
+  } = useTrendWindow({ initial, source, initialLimit, bounds });
 
   const { figure } = labels;
 
   return (
     <div className="space-y-3">
       <div role="group" aria-label={labels.group} className="flex flex-wrap items-center gap-2">
-        <WindowButton
-          isBlocked={isPending || view.limit <= bounds.min}
-          onPress={() => {
-            moveTo({ ...view, limit: Math.max(bounds.min, Math.floor(view.limit / 2)) });
-          }}
-        >
+        <WindowButton isBlocked={isZoomInBlocked} onPress={onZoomIn}>
           {labels.zoomIn}
         </WindowButton>
-        <WindowButton
-          isBlocked={isPending || view.limit >= bounds.max}
-          onPress={() => {
-            moveTo({ ...view, limit: Math.min(bounds.max, view.limit * 2) });
-          }}
-        >
+        <WindowButton isBlocked={isZoomOutBlocked} onPress={onZoomOut}>
           {labels.zoomOut}
         </WindowButton>
-        <WindowButton
-          isBlocked={isPending || !data.hasMore}
-          onPress={() => {
-            moveTo({ ...view, offset: view.offset + view.limit });
-          }}
-        >
+        <WindowButton isBlocked={isEarlierBlocked} onPress={onEarlier}>
           {labels.earlier}
         </WindowButton>
-        <WindowButton
-          isBlocked={isPending || view.offset === 0}
-          onPress={() => {
-            moveTo({ ...view, offset: Math.max(0, view.offset - view.limit) });
-          }}
-        >
+        <WindowButton isBlocked={isLaterBlocked} onPress={onLater}>
           {labels.later}
         </WindowButton>
         <p role="status" className="text-sm text-copy-muted tabular-nums">
           {hasFailed
             ? labels.failed
-            : describe(labels.status, data, (instant) =>
-                formatTrendDate(instant, fmt, { resolution: data.resolution }),
-              )}
+            : describe(labels.status, data, {
+                count: (value) => fmt.number(value),
+                instant: (instant) =>
+                  formatTrendDate(instant, fmt, { resolution: data.resolution }),
+              })}
         </p>
       </div>
       <div aria-busy={isPending}>

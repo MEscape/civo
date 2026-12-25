@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  componentDescriptionKey,
-  componentLabelKey,
-  fieldLabelKey,
-  fieldOptionKey,
-  fieldPlaceholderKey,
-  itemFieldLabelKey,
-  toCatalogEntry,
-} from '@modules/component-platform/application/component-platform-view-mappers';
+import { toCatalogEntry } from '@modules/component-platform/application/component-platform-view-mappers';
 import { bookingDefinition } from '@modules/component-platform/domain/components/civic/booking.component';
 import { COMPONENT_DEFINITIONS } from '@modules/component-platform/domain/components/component-definitions';
 import deComponentPlatform from '@modules/component-platform/presentation/i18n/de.json';
@@ -20,17 +12,15 @@ const CATALOGS = { en: enComponentPlatform, de: deComponentPlatform } as const;
 
 /** Every text key one registered component needs: its names, its fields, their options and placeholders. */
 function keysOf(definition: (typeof COMPONENT_DEFINITIONS)[number]): string[] {
-  const { type } = definition;
+  const entry = toCatalogEntry(definition);
   return [
-    componentLabelKey(type),
-    componentDescriptionKey(type),
-    ...definition.fields.flatMap((field) => [
-      fieldLabelKey(type, field.key),
-      ...(field.hasPlaceholder ? [fieldPlaceholderKey(type, field.key)] : []),
-      ...(field.control === 'select'
-        ? field.options.map((value) => fieldOptionKey(type, field.key, value))
-        : []),
-      ...field.itemFields.map((item) => itemFieldLabelKey(type, field.key, item.key)),
+    entry.labelKey,
+    entry.descriptionKey,
+    ...entry.fields.flatMap((field) => [
+      field.labelKey,
+      ...(field.placeholderKey !== null ? [field.placeholderKey] : []),
+      ...field.options.flatMap((option) => (option.labelKey !== null ? [option.labelKey] : [])),
+      ...field.itemFields.map((item) => item.labelKey),
     ]),
   ];
 }

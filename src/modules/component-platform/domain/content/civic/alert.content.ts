@@ -1,10 +1,10 @@
 import { instant, oneOfValues, optionalField, withFallback } from '../../models/field-schema';
 import { defineContent } from '../define-content';
 import { sampleInstant } from '../sample-instant';
-import { isOver } from '../selection-moment';
+import { hasStarted, isOver } from '../selection-moment';
 import { optionalLinkTarget, recordId, shortText, title } from '../shared-fields';
 
-export const ALERT_SEVERITIES = ['info', 'warning', 'urgent'] as const;
+const ALERT_SEVERITIES = ['info', 'warning', 'urgent'] as const;
 
 const SEVERITY_ORDER: Readonly<Record<(typeof ALERT_SEVERITIES)[number], number>> = {
   urgent: 0,
@@ -29,7 +29,7 @@ export const alertContent = defineContent({
   },
   rule: {
     isRelevant: (alert, at) =>
-      (alert.startsAt === undefined || alert.startsAt <= at.now) &&
+      (alert.startsAt === undefined || hasStarted(alert.startsAt, at)) &&
       (alert.endsAt === undefined || !isOver(alert.endsAt, at)),
     compare: (first, second) => SEVERITY_ORDER[first.severity] - SEVERITY_ORDER[second.severity],
   },

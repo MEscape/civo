@@ -12,8 +12,8 @@ export const tabsDefinition = defineComponent({
   props: {
     tabs: prop.items(
       {
-        label: text({ min: 1, max: PROP_LIMITS.label }),
-        body: text({ min: 1, max: PROP_LIMITS.longText }),
+        label: text({ min: 1, max: PROP_LIMITS.label, trim: true }),
+        body: text({ min: 1, max: PROP_LIMITS.longText, trim: true }),
       },
       MAX_TABS,
       { group: 'content', municipal: true, multiline: ['body'] },

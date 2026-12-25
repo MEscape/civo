@@ -15,7 +15,11 @@ import { err, ok } from '@lib/result';
 
 vi.mock('@i18n/server', () => ({
   getTranslations: () => Promise.resolve((key: string) => key),
-  getAppFormatters: () => Promise.resolve({ date: (value: string) => value }),
+  getAppFormatters: () =>
+    Promise.resolve({
+      date: (value: string) => value,
+      calendarDate: (value: string) => value,
+    }),
 }));
 
 const NOW = '2030-06-01T08:00:00.000Z';

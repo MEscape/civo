@@ -9,7 +9,7 @@ import type { ContentListView } from '../../../application/contracts/content-vie
 
 export type NewsItemView = ContentListView<'NewsItem'>['items'][number];
 
-export interface NewsCardProps {
+interface NewsCardProps {
   readonly item: NewsItemView;
   /** The date as text, formatted for the request's locale by the caller; without it no date is shown. */
   readonly dateLabel?: string | undefined;

@@ -9,24 +9,25 @@ import type {
   RenderContext,
 } from '../../../application/contracts/component-platform-constraints';
 
-export interface HeroComponentProps {
+interface HeroComponentProps {
   readonly props: ComponentProps<'hero'>;
   /** The resolved image address, if any. Resolution happens in the renderer, which knows the website. */
   readonly imageSrc: string | null;
 }
 
 /**
- * Which image the hero shows: the uploaded one if the page names one the website really has,
- * else the external address older pages carry. An uploaded image that cannot be resolved (storage
- * off, or a file that is not this website's) falls back rather than leaving a broken image.
+ * Resolves the hero image source in lockstep with `heroDefinition.resolveLegalRequirements`:
+ * when an uploaded `image` is configured, only that first-party upload is used so an
+ * unresolved asset never silently loads an undeclared external `imageUrl`.
  */
 export function heroImageSource(
   props: ComponentProps<'hero'>,
   context: RenderContext,
   mediaUrl: (websiteId: string, assetId: string) => string | null,
 ): string | null {
-  const uploaded = props.image === undefined ? null : mediaUrl(context.websiteId, props.image);
-  return uploaded ?? props.imageUrl ?? null;
+  return props.image !== undefined
+    ? mediaUrl(context.websiteId, props.image)
+    : (props.imageUrl ?? null);
 }
 
 /**

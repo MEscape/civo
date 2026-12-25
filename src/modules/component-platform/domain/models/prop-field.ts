@@ -1,37 +1,35 @@
-import { UUID_PATTERN } from '@lib/utils';
-
 import {
   boolean,
   list,
   number as numberField,
   object,
   oneOfValues,
+  opaqueId,
   optionalField,
   text,
   url as urlField,
+  uuid as uuidField,
 } from './field-schema';
 import { DATASET_ID_MAX_LENGTH } from './ids';
 
 import type { FieldSchema, Infer, Shape } from './field-schema';
 import type { ContentKind } from '../content/content-definitions';
 
-export const PROP_CONTROLS = [
-  'text',
-  'textarea',
-  'number',
-  'select',
-  'columns',
-  'switch',
-  'dataset',
-  'datasets',
-  'category',
-  'items',
-  'media',
-  'map',
-  'booking-service',
-  'booking-category',
-] as const;
-export type PropControl = (typeof PROP_CONTROLS)[number];
+export type PropControl =
+  | 'text'
+  | 'textarea'
+  | 'number'
+  | 'select'
+  | 'columns'
+  | 'switch'
+  | 'dataset'
+  | 'datasets'
+  | 'category'
+  | 'items'
+  | 'media'
+  | 'map'
+  | 'booking-service'
+  | 'booking-category';
 
 /** Properties-panel sections, in the order they are shown. */
 export const PROP_GROUPS = ['data', 'content', 'appearance'] as const;
@@ -39,16 +37,12 @@ export type PropGroup = (typeof PROP_GROUPS)[number];
 
 // eslint-disable-next-line no-magic-numbers -- the allowed column counts are the definition itself
 export const GRID_COLUMN_COUNTS = [1, 2, 3, 4] as const;
-export type GridColumnCount = (typeof GRID_COLUMN_COUNTS)[number];
+type GridColumnCount = (typeof GRID_COLUMN_COUNTS)[number];
 
 const NO_ITEMS = 0;
-const UUID_LENGTH = 36;
 
-/** An id this product mints (a map, an upload, a booking service). */
-const uuidText = () => text({ max: UUID_LENGTH, min: UUID_LENGTH, pattern: UUID_PATTERN });
-
-/** Dataset ids are opaque text owned by data-sources. */
-const datasetIdText = () => text({ min: 1, max: DATASET_ID_MAX_LENGTH, trim: true });
+/** Dataset ids are opaque identifiers owned by data-sources. */
+const datasetIdText = () => opaqueId(DATASET_ID_MAX_LENGTH);
 
 /** Controls that read the datasets of the component's data binding, and so need a content kind. */
 export const DATASET_CONTROLS: readonly PropControl[] = ['dataset', 'datasets', 'category'];
@@ -89,7 +83,7 @@ export interface PropField<T> {
   readonly fallback: T;
 }
 
-export interface PropMeta {
+interface PropMeta {
   readonly group?: PropGroup;
   readonly municipal?: boolean;
 }
@@ -127,7 +121,7 @@ export const prop = {
   map(meta?: PropMeta): PropField<string | undefined> {
     return propField({
       control: 'map',
-      schema: optionalField(uuidText()),
+      schema: optionalField(uuidField()),
       fallback: undefined,
       meta,
     });
@@ -168,7 +162,7 @@ export const prop = {
   media(meta?: PropMeta): PropField<string | undefined> {
     return propField({
       control: 'media',
-      schema: optionalField(uuidText()),
+      schema: optionalField(uuidField()),
       fallback: undefined,
       meta,
     });
@@ -310,7 +304,7 @@ export const prop = {
   bookingService(meta?: PropMeta): PropField<string | undefined> {
     return propField({
       control: 'booking-service',
-      schema: optionalField(uuidText()),
+      schema: optionalField(uuidField()),
       fallback: undefined,
       meta,
     });

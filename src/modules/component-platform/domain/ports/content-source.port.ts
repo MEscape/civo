@@ -8,6 +8,12 @@ import type { DatasetId, WebsiteId } from '../models/ids';
 /** Why a source could not deliver: all three are outcomes callers can tell apart. */
 export type ContentSourceError = NotFoundAppError | ConflictAppError | InfrastructureAppError;
 
+/** Which records of the dataset are wanted: `limit` from `offset`. */
+interface ContentWindow {
+  readonly limit: number;
+  readonly offset: number;
+}
+
 export interface ContentRequest<K extends ContentKind> {
   readonly kind: K;
   readonly datasetId: DatasetId;
@@ -16,12 +22,6 @@ export interface ContentRequest<K extends ContentKind> {
   readonly window: ContentWindow;
   /** Take as many records as the source allows in one read instead of failing when `limit` is more. */
   readonly shouldFitSourceBudget?: boolean;
-}
-
-/** Which records of the dataset are wanted: `limit` from `offset`. */
-export interface ContentWindow {
-  readonly limit: number;
-  readonly offset: number;
 }
 
 export interface ContentBatch<K extends ContentKind> {

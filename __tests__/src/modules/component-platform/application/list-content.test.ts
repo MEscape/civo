@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PublicComponentPlatformDependencies } from '@modules/component-platform/application/component-platform-dependencies';
 import { ListContent } from '@modules/component-platform/application/queries/list-content';
 import { ListContentCategories } from '@modules/component-platform/application/queries/list-content-categories';
+import { ReadTrendWindow } from '@modules/component-platform/application/queries/read-trend-window';
 import { COMPONENT_REGISTRY } from '@modules/component-platform/domain/components/platform-registry';
 import type { ContentKind } from '@modules/component-platform/domain/content/content-definitions';
 import { LIST_LIMITS, SELECTION_SCAN } from '@modules/component-platform/domain/content/list-scale';
@@ -498,6 +499,75 @@ describe('ListContentCategories of a whole-dataset kind', () => {
     });
 
     expect(source.windows).toEqual([{ limit: LIST_LIMITS.dataset.max, offset: 0 }]);
+  });
+
+  it('fits a tight source budget and deduplicates repeated dataset entries', async () => {
+    const source = new FakeContentSource(new Set(), {
+      [FIRST]: [
+        { id: 's-1', title: 'Passport', href: '/a', category: 'Citizens' },
+        { id: 's-2', title: 'Permit', href: '/b', category: 'Building' },
+      ],
+    });
+    source.maxWindowRecords = 2;
+
+    const result = await new ListContentCategories(dependencies(source)).execute({
+      websiteId: WEBSITE_ID,
+      kinds: ['ServiceDetail', 'ServiceDetail'],
+      datasets: [
+        { id: ` ${FIRST} `, kind: 'ServiceDetail' },
+        { id: FIRST, kind: 'ServiceDetail' },
+      ],
+    });
+
+    expect(result._unsafeUnwrap().byDataset).toEqual({ [FIRST]: ['Building', 'Citizens'] });
+    expect(source.requested).toEqual([FIRST]);
+  });
+});
+
+describe('readCandidates page budget safeguards', () => {
+  it('caps total pages fetched when a source advertises a tiny window budget', async () => {
+    const source = new FakeContentSource(new Set(), {
+      [FIRST]: collections(100, '2010-01-01T00:00:00.000Z'),
+    });
+    source.maxWindowRecords = 1;
+
+    const view = (
+      await new ListContent(dependencies(source)).execute({
+        kind: 'WasteCollectionEntry',
+        mode: 'published',
+        websiteId: WEBSITE_ID,
+        datasetId: FIRST,
+        limit: 1,
+      })
+    )._unsafeUnwrap();
+
+    expect(source.windows).toHaveLength(SELECTION_SCAN.maxPages);
+    expect(view.isTruncated).toBe(true);
+  });
+});
+
+describe('ReadTrendWindow series normalization', () => {
+  it('treats whitespace-only series as unselected instead of filtering everything out', async () => {
+    const source = new FakeContentSource(new Set(), {
+      [FIRST]: [{ id: 'o-1', series: 'Water', observedAt: '2030-06-01T08:00:00.000Z', value: 12 }],
+    });
+    const result = await new ReadTrendWindow({
+      listContent: new ListContent(dependencies(source)),
+      rateLimiter: {
+        enforce: () =>
+          okAsync({ limit: 60, remaining: 59, resetAfterSeconds: 60, degraded: false }),
+        enforceAll: () => okAsync([]),
+      },
+      clientAddress: { current: () => Promise.resolve({ kind: 'unresolved-client' }) },
+    }).execute({
+      websiteId: WEBSITE_ID,
+      datasetId: FIRST,
+      series: '   ',
+      limit: 10,
+      offset: 0,
+    });
+
+    expect(result._unsafeUnwrap().points).toHaveLength(1);
   });
 });
 

@@ -17,7 +17,7 @@ import type {
 } from '../../../../application/contracts/component-platform-constraints';
 import type { LoadContent } from '../../page-renderer/load-content';
 
-export interface MetricDonutChartComponentProps {
+interface MetricDonutChartComponentProps {
   readonly props: ComponentProps<'metricDonut'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;
@@ -70,11 +70,12 @@ export async function MetricDonutChart({
                 t('charts.columns.value'),
                 t('charts.columns.share'),
               ],
-              rows: distributionRows(distribution.parts, fmt),
+              rows: distributionRows(distribution.parts, fmt, distribution.unit),
             }}
           >
             <MetricDonutChartClient
               data={distribution.parts}
+              unit={distribution.unit}
               othersLabel={t('metricDonut.others')}
             />
           </ChartFigure>

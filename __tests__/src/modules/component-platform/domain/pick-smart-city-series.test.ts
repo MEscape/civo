@@ -55,6 +55,30 @@ describe('pick-smart-city-series domain logic', () => {
       expect(pickSeries(observations, 'non-existent')).toBeNull();
       expect(pickSeries([], null)).toBeNull();
     });
+
+    it('recovers unit and resolution from sibling rows when the newest observation omits them', () => {
+      const series = pickSeries(
+        [
+          {
+            id: 'o-new',
+            series: 'pm10',
+            observedAt: '2026-10-13T00:00:00.000Z',
+            value: 14,
+          },
+          {
+            id: 'o-old',
+            series: 'pm10',
+            observedAt: '2026-10-12T00:00:00.000Z',
+            value: 18,
+            unit: 'µg/m³',
+            resolution: 'P1D',
+          },
+        ],
+        'pm10',
+      );
+      expect(series?.unit).toBe('µg/m³');
+      expect(series?.resolution).toBe('P1D');
+    });
   });
 
   describe('pickDistribution', () => {
@@ -85,6 +109,17 @@ describe('pick-smart-city-series domain logic', () => {
     it('returns null when group not found or entries empty', () => {
       expect(pickDistribution(breakdown, 'unknown')).toBeNull();
       expect(pickDistribution([], null)).toBeNull();
+    });
+
+    it('recovers unit from a sibling row when the first entry omits it', () => {
+      const dist = pickDistribution(
+        [
+          { id: 'b1', label: 'A', value: 60, group: 'energy' },
+          { id: 'b2', label: 'B', value: 40, group: 'energy', unit: 'MWh' },
+        ],
+        'energy',
+      );
+      expect(dist?.unit).toBe('MWh');
     });
   });
 });

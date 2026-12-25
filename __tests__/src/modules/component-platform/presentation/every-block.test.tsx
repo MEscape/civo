@@ -206,7 +206,7 @@ describe('a page', () => {
 
   it('leaves out static blocks an editor has not filled', async () => {
     const page = await showPage(
-      ['accordion', 'tabs', 'cardGrid', 'quickLinks'].map((type) => node(type)),
+      ['accordion', 'tabs', 'cardGrid', 'quickLinks', 'richText'].map((type) => node(type)),
     );
 
     expect(page.textContent).toBe('');
@@ -246,10 +246,26 @@ describe('a page', () => {
     node('constructor'),
   ];
 
-  it('drops hidden and unregistered blocks for visitors', async () => {
+  it('drops hidden and unregistered blocks for visitors, including inside split sections', async () => {
     await showPage(LEFTOVERS);
 
     expect(screen.getByRole('main')).toBeEmptyDOMElement();
+
+    const splitPage = await showPage([
+      {
+        ...node('section', { layout: 'split' }),
+        children: [
+          node('richText', { body: 'Visible child' }),
+          node('richText', { body: 'Hidden child', visible: false }),
+          node('retiredBlock'),
+        ],
+      },
+    ]);
+
+    expect(splitPage).toHaveTextContent('Visible child');
+    expect(splitPage).not.toHaveTextContent('Hidden child');
+    const grid = splitPage.querySelector('.grid');
+    expect(grid?.children).toHaveLength(1);
   });
 
   it('keeps them on the canvas, hidden ones out of reach', async () => {

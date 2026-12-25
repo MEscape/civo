@@ -53,9 +53,9 @@ export const MESSAGE_KEY_BY_CODE = {
 export const GENERIC_ERROR_MESSAGE_KEY = fieldPath('origin', 'sourceFailed');
 
 /** Shown when nothing is bound yet: there is no error, so no code. */
-export const UNBOUND_MESSAGE_KEY = fieldPath('origin', 'sampleUnbound');
+const UNBOUND_MESSAGE_KEY = fieldPath('origin', 'sampleUnbound');
 
-export type MessageKey =
+type MessageKey =
   | (typeof MESSAGE_KEY_BY_CODE)[ComponentPlatformCode]
   | typeof GENERIC_ERROR_MESSAGE_KEY
   | typeof UNBOUND_MESSAGE_KEY;

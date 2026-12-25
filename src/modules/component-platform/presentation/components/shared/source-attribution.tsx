@@ -22,7 +22,12 @@ export async function SourceAttribution({
   const [t, format] = await Promise.all([getTranslations('componentPlatform'), getAppFormatters()]);
   // A block reading several datasets of one capture (a dashboard) names that capture once.
   const distinct = [
-    ...new Map(sources.map((source) => [`${source.sourceId}@${source.fetchedAt}`, source])),
+    ...new Map(
+      sources.map((source) => [
+        `${source.kind}|${source.sourceId}|${source.fetchedAt}|${source.sourceUrl ?? ''}|${source.license ?? ''}`,
+        source,
+      ]),
+    ),
   ];
   const now = sources.some((source) => source.validUntil !== null) ? await getNow() : null;
   return (

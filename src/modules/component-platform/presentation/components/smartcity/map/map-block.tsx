@@ -6,8 +6,11 @@ import { Container, Section, SectionHeading } from '@components/layout/layout-pr
 
 import { getTranslations } from '@i18n/server';
 
+import { unique } from '@lib/utils';
+
 import { ContentOriginBadge } from '../../shared/content-origin-badge';
 import { ContentState } from '../../shared/content-state';
+import { mergeContentOrigins } from '../../shared/merge-content-origins';
 
 import { loadMapBlock } from './load-map-block';
 
@@ -17,7 +20,7 @@ import type {
 } from '../../../../application/contracts/component-platform-constraints';
 import type { LoadContent } from '../../page-renderer/load-content';
 
-export interface MapBlockProps {
+interface MapBlockProps {
   readonly props: ComponentProps<'map'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;
@@ -83,10 +86,10 @@ interface MapAttributionProps extends Pick<MapBlockProps, 'context' | 'loadConte
   readonly datasetIds: readonly string[];
 }
 
-/** Licence and freshness of the datasets a map draws: a one-record read each; the features stay the map module's. */
+/** Licence and freshness of the datasets a map draws: a one-record read each, merged into a single badge. */
 async function MapAttribution({ datasetIds, context, loadContent }: MapAttributionProps) {
   const results = await Promise.all(
-    datasetIds.map((datasetId) =>
+    unique(datasetIds).map((datasetId) =>
       loadContent({
         kind: 'GeoFeature',
         mode: context.mode,
@@ -96,13 +99,10 @@ async function MapAttribution({ datasetIds, context, loadContent }: MapAttributi
       }),
     ),
   );
-  return (
-    <>
-      {results.map((result, index) =>
-        result.isOk() && result.value.origin.kind === 'live' ? (
-          <ContentOriginBadge key={datasetIds[index]} origin={result.value.origin} />
-        ) : null,
-      )}
-    </>
+  const origin = mergeContentOrigins(
+    results.flatMap((result) =>
+      result.isOk() && result.value.origin.kind === 'live' ? [result.value.origin] : [],
+    ),
   );
+  return <ContentOriginBadge origin={origin} />;
 }

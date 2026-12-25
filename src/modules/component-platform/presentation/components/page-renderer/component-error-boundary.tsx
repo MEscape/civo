@@ -3,7 +3,7 @@
 import { Component } from 'react';
 import type { ReactNode } from 'react';
 
-export interface ComponentErrorBoundaryProps {
+interface ComponentErrorBoundaryProps {
   /** Rendered on the server, so it can be translated; shown in place of the broken component. */
   readonly fallback: ReactNode;
   readonly children: ReactNode;

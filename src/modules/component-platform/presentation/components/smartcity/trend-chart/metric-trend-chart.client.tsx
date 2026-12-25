@@ -16,14 +16,16 @@ import { AXIS_FONT_SIZE, CHART_COLORS, TOOLTIP_STYLE } from '@components/ui/char
 
 import { useAppFormatters } from '@i18n/client';
 
+import { withUnit } from '../support/chart-tables';
+
 import { formatTrendDate, trendAxisFormat } from './trend-time-format';
 
-export interface TrendDatum {
+interface TrendDatum {
   readonly date: string;
   readonly value: number;
 }
 
-export interface MetricTrendChartClientProps {
+interface MetricTrendChartClientProps {
   readonly resolution?: string | undefined;
   readonly data: readonly TrendDatum[];
   readonly unit?: string | undefined;
@@ -42,10 +44,8 @@ export function MetricTrendChartClient({ data, unit, resolution }: MetricTrendCh
   const formatInstant = (value: string): string =>
     formatTrendDate(value, fmt, { resolution, format: axisFormat });
 
-  const formatValue = (value: unknown): string => {
-    const text = typeof value === 'number' ? fmt.number(value) : String(value);
-    return unit === undefined ? text : `${text} ${unit}`;
-  };
+  const formatValue = (value: unknown): string =>
+    withUnit(typeof value === 'number' ? fmt.number(value) : String(value), unit);
 
   return (
     <div className="h-72 w-full">

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { isUuid } from '@lib/utils';
+
 import {
   GEO_LIMITS,
   EXTERNAL_MAP_ID_MAX_LENGTH,
@@ -10,7 +12,7 @@ import { safeContentHref } from '../hooks/content-href';
 
 const INVALID_INPUT = 'map.invalid_input';
 const LINK_INVALID = 'map.invalid_link';
-const id = z.uuid();
+const id = z.string().refine(isUuid, INVALID_INPUT);
 const externalId = z.string().min(1).max(EXTERNAL_MAP_ID_MAX_LENGTH);
 const label = z.string().trim().min(1).max(SAVED_MAP_LIMITS.label);
 

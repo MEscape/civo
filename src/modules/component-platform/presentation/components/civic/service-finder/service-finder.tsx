@@ -14,7 +14,7 @@ import type {
 } from '../../../../application/contracts/component-platform-constraints';
 import type { LoadContent } from '../../page-renderer/load-content';
 
-export interface ServiceFinderComponentProps {
+interface ServiceFinderComponentProps {
   readonly props: ComponentProps<'serviceFinder'>;
   readonly context: RenderContext;
   readonly loadContent: LoadContent;

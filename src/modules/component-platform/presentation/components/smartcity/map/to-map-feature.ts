@@ -1,6 +1,6 @@
 import type { Attributes, MapFeatureInput } from '@modules/map';
 
-import { stripHtml } from '@lib/utils';
+import { plainTextOf } from '../../shared/plain-text';
 
 import type { ContentOf } from '../../../../application/contracts/component-platform-constraints';
 
@@ -24,7 +24,7 @@ export function geoFeatureToMapFeature(record: GeoFeatureRecord): MapFeatureInpu
     ...(record.geometry === undefined ? {} : { geometry: record.geometry }),
     latitude: record.latitude,
     longitude: record.longitude,
-    description: record.description !== undefined ? stripHtml(record.description) : undefined,
+    description: plainTextOf(record.description),
     href: record.href,
     attributes: {
       ...record.properties,

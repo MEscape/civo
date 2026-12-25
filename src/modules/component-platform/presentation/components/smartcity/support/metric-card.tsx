@@ -2,6 +2,8 @@ import { getAppFormatters, getTranslations } from '@i18n/server';
 
 import { cn } from '@lib/utils';
 
+import { formatContentDateTime } from '../../shared/format-content-date';
+
 import { TrendIndicator } from './trend-indicator';
 
 import type { ContentOf } from '../../../../application/contracts/component-platform-constraints';
@@ -11,7 +13,7 @@ const SIZES = {
   compact: { value: 'text-3xl', unit: 'text-sm', trend: 'mt-1' },
 } as const;
 
-export interface MetricCardProps {
+interface MetricCardProps {
   readonly metric: ContentOf<'SmartCityMetric'>;
   readonly size?: keyof typeof SIZES;
 }
@@ -35,7 +37,7 @@ export async function MetricCard({ metric, size = 'regular' }: MetricCardProps) 
       {metric.observedAt !== undefined && (
         <dd className="mt-2 text-sm text-copy-muted">
           {t('provenance.measuredAt')}{' '}
-          <time dateTime={metric.observedAt}>{fmt.dateTime(metric.observedAt)}</time>
+          <time dateTime={metric.observedAt}>{formatContentDateTime(metric.observedAt, fmt)}</time>
         </dd>
       )}
       {metric.trend !== undefined && metric.changePercent !== undefined && (

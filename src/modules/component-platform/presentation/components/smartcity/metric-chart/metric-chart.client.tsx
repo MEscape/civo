@@ -11,7 +11,7 @@ import {
 
 import { useAppFormatters } from '@i18n/client';
 
-export interface MetricChartDatum {
+interface MetricChartDatum {
   readonly label: string;
   readonly value: number;
 }

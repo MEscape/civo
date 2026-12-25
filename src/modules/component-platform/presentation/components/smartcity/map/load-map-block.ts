@@ -1,5 +1,5 @@
 import type { MapSectionProps } from '@modules/map';
-import { DEFAULT_MAP_BOUNDS } from '@modules/map/client';
+import { DEFAULT_MAP_BOUNDS, SAVED_MAP_LIMITS } from '@modules/map/client';
 
 import { clamp } from '@lib/utils';
 
@@ -21,8 +21,6 @@ interface MapBlockRequest {
 
 /** A bound map brings its own content; this block adds none. */
 const NO_CONTENT = { origin: { kind: 'unbound' }, layers: [] } as const;
-
-const INLINE_FEATURE_LIMIT = { min: 8, max: 1_000 } as const;
 
 interface InlineDraftRequest {
   readonly props: ComponentProps<'map'>;
@@ -64,7 +62,7 @@ function inlineDraftOf({
         height: props.height,
         isPublic: context.mode === 'published',
         initialBounds: DEFAULT_MAP_BOUNDS,
-        featureLimit: clamp(props.limit, INLINE_FEATURE_LIMIT.min, INLINE_FEATURE_LIMIT.max),
+        featureLimit: clamp(props.limit, SAVED_MAP_LIMITS.layers, SAVED_MAP_LIMITS.maxFeatures),
       },
     },
   };
@@ -116,7 +114,13 @@ export async function loadMapBlock(request: MapBlockRequest) {
   const layers = [
     { datasetId: props.primaryDatasetId, label: labels.primary },
     { datasetId: props.secondaryDatasetId, label: labels.secondary },
-  ].flatMap(({ datasetId, label }) => (datasetId === undefined ? [] : [{ datasetId, label }]));
+  ].flatMap(({ datasetId, label }, index, all) => {
+    if (datasetId === undefined) {
+      return [];
+    }
+    const isDuplicate = all.slice(0, index).some((prev) => prev.datasetId === datasetId);
+    return isDuplicate ? [] : [{ datasetId, label }];
+  });
   return layers.length > 0
     ? {
         config,

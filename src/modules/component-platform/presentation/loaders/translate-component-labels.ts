@@ -8,10 +8,11 @@ export async function translateComponentLabels(
   types: readonly string[],
   catalog: ReadonlyArray<{ readonly type: string; readonly labelKey: string }>,
 ): Promise<Readonly<Record<string, string>>> {
+  const wanted = new Set(types);
   const t = await getTranslations({ locale, namespace: 'componentPlatform' });
   return Object.fromEntries(
     catalog
-      .filter((entry) => types.includes(entry.type))
+      .filter((entry) => wanted.has(entry.type))
       .map((entry) => {
         const key = entry.labelKey.replace(/^componentPlatform\./, '') as Parameters<typeof t>[0];
         return [entry.type, t.has(key) ? t(key) : entry.type];

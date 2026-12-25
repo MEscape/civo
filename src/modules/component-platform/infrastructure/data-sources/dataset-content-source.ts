@@ -29,9 +29,7 @@ import type {
  * that view changes, this adapter stops compiling instead of silently drifting.
  * `composition.ts` passes the real function in.
  */
-export type FetchMappedRecords = (
-  request: MappedRecordsRequest,
-) => AppResultAsync<MappedRecordsView>;
+type FetchMappedRecords = (request: MappedRecordsRequest) => AppResultAsync<MappedRecordsView>;
 
 const sourceLogger = logger.withContext({ module: 'component-platform.dataset-source' });
 

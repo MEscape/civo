@@ -14,14 +14,14 @@ const INITIAL_VERSION = 1;
 const INITIAL_CONTRACT_VERSION = 1;
 
 /** The props of one component, keyed by prop name. Key order is the order the panel shows. */
-export type PropSet = Readonly<Record<string, PropField<unknown>>>;
+type PropSet = Readonly<Record<string, PropField<unknown>>>;
 
 /** The parsed props a component's render function receives. */
-export type PropsOf<P extends PropSet> = {
+type PropsOf<P extends PropSet> = {
   readonly [K in keyof P]: P[K] extends PropField<infer T> ? T : never;
 };
 
-export interface ComponentSpec<TType extends string, P extends PropSet> {
+interface ComponentSpec<TType extends string, P extends PropSet> {
   readonly type: TType;
   readonly version?: number;
   readonly category: ComponentCategory;

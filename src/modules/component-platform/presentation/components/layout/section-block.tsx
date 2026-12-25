@@ -6,7 +6,7 @@ import type { SectionDensity, SectionTone } from '@components/layout/layout-prim
 
 import { cn } from '@lib/utils';
 
-export interface SectionBlockProps {
+interface SectionBlockProps {
   readonly tone: SectionTone;
   /** How much vertical room the sections inside take; they all follow it. */
   readonly density?: SectionDensity;

@@ -2,7 +2,7 @@ import { compareText } from '../shared-fields';
 
 import type { ContentOf } from '../content-definitions';
 
-export interface SeriesPoint {
+interface SeriesPoint {
   readonly date: string;
   readonly value: number;
 }
@@ -42,8 +42,8 @@ export function pickSeries(
   }
   return {
     name: wanted,
-    resolution: first.resolution,
-    unit: first.unit,
+    resolution: rows.find((row) => row.resolution !== undefined)?.resolution,
+    unit: rows.find((row) => row.unit !== undefined)?.unit,
     points: rows
       .map((row) => ({ date: row.observedAt, value: row.value }))
       .sort((a, b) => compareText(a.date, b.date)),
@@ -70,7 +70,7 @@ export function pickDistribution(
   }
   return {
     group: wanted,
-    unit: firstRow.unit,
+    unit: rows.find((row) => row.unit !== undefined)?.unit,
     parts: rows.map((row) => ({ label: row.label, value: row.value })),
   };
 }

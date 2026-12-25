@@ -2,7 +2,7 @@ import { Container } from '@components/layout/layout-primitives';
 
 import { getTranslations } from '@i18n/server';
 
-export interface UnknownComponentProps {
+interface UnknownComponentProps {
   readonly type: string;
 }
 

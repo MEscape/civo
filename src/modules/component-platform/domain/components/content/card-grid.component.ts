@@ -21,8 +21,8 @@ export const cardGridDefinition = defineComponent({
     }),
     cards: prop.items(
       {
-        title: text({ min: 1, max: CARD_TITLE_MAX_LENGTH }),
-        description: optionalField(text({ max: PROP_LIMITS.text })),
+        title: text({ min: 1, max: CARD_TITLE_MAX_LENGTH, trim: true }),
+        description: optionalField(text({ max: PROP_LIMITS.text, trim: true })),
         href: optionalField(url({ max: PROP_LIMITS.url, allowRelative: true })),
       },
       MAX_CARDS,

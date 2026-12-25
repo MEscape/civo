@@ -1,7 +1,7 @@
 import { instant, optionalField } from '../../models/field-schema';
 import { defineContent } from '../define-content';
 import { sampleInstant } from '../sample-instant';
-import { isOver } from '../selection-moment';
+import { isOnOrAfterToday, isOver } from '../selection-moment';
 import {
   compareText,
   imageUrl,
@@ -27,7 +27,9 @@ export const eventContent = defineContent({
   },
   rule: {
     isRelevant: (event, at) =>
-      event.endDate === undefined ? event.startDate >= at.today : !isOver(event.endDate, at),
+      event.endDate === undefined
+        ? isOnOrAfterToday(event.startDate, at)
+        : !isOver(event.endDate, at),
     compare: (first, second) => compareText(first.startDate, second.startDate),
     categoryOf: (event) => event.category,
   },

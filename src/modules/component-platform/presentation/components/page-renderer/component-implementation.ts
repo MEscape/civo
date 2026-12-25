@@ -30,19 +30,19 @@ export interface RenderServices {
   readonly mediaUrl: (websiteId: string, assetId: string) => string | null;
 }
 
-export interface ComponentRenderInput<TProps> extends RenderServices {
+interface ComponentRenderInput<TProps> extends RenderServices {
   readonly props: TProps;
   readonly context: RenderContext;
   /** Already rendered child nodes; empty for a component that cannot have children. */
   readonly children: ReactNode;
 }
 
-export interface ComponentImplementationSpec<TProps> {
+interface ComponentImplementationSpec<TProps> {
   readonly render: (input: ComponentRenderInput<TProps>) => ReactNode;
 }
 
 /** Everything the renderer knows about one node when it asks for its content. */
-export interface NodeRenderRequest extends RenderServices {
+interface NodeRenderRequest extends RenderServices {
   readonly rawProps: unknown;
   readonly context: RenderContext;
   readonly children: ReactNode;

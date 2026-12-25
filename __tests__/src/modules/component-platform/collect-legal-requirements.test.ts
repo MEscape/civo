@@ -119,4 +119,36 @@ describe('collectNodesLegalRequirements', () => {
       'public_officials_directory',
     ]);
   });
+
+  it('ignores hidden nodes and hidden section subtrees that never render on published pages', () => {
+    const requirements = collectNodesLegalRequirements(
+      [
+        {
+          id: 'hidden-booking',
+          type: 'booking',
+          props: { visible: false },
+        },
+        {
+          id: 'hidden-section',
+          type: 'section',
+          props: { visible: false },
+          children: [
+            {
+              id: 'nested-hero',
+              type: 'hero',
+              props: { imageUrl: 'https://cdn.example.org/banner.jpg' },
+            },
+            {
+              id: 'nested-map',
+              type: 'map',
+              props: { primaryDatasetId: 'ds-1' },
+            },
+          ],
+        },
+      ],
+      registry,
+    );
+
+    expect(requirements).toEqual([]);
+  });
 });

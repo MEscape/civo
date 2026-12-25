@@ -38,7 +38,7 @@ export type {
   PickedSeries,
 } from '../../domain/content/smartcity/pick-smart-city-series';
 export { LIST_LIMITS, MAX_LIST_OFFSET } from '../../domain/content/list-scale';
-export { isDateOnly } from '../../domain/content/selection-moment';
+export { calendarDateOf, isDateOnly } from '../../domain/content/selection-moment';
 export { DATASET_ID_MAX_LENGTH } from '../../domain/models/ids';
 export { PROP_LIMITS } from '../../domain/components/prop-limits';
 export type { ContentProvenance } from '../../domain/models/content-provenance';

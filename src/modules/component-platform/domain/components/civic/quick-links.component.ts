@@ -24,7 +24,7 @@ export const quickLinksDefinition = defineComponent({
     }),
     links: prop.items(
       {
-        label: text({ min: 1, max: PROP_LIMITS.label }),
+        label: text({ min: 1, max: PROP_LIMITS.label, trim: true }),
         href: url({ max: PROP_LIMITS.url, allowRelative: true }),
       },
       MAX_LINKS,

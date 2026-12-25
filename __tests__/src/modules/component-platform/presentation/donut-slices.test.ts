@@ -16,4 +16,8 @@ describe('donutSlices', () => {
     expect(slices.map((slice) => slice.value)).toEqual([9, 8, 7, 5, 4, 6]);
     expect(slices.at(-1)).toEqual({ label: 'Others', value: 6 });
   });
+
+  it('returns input unchanged when fewer than two colors are requested', () => {
+    expect(donutSlices(parts([5, 1, 9]), 'Others', 1)).toEqual(parts([5, 1, 9]));
+  });
 });

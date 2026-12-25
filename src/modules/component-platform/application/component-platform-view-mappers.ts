@@ -21,32 +21,32 @@ import type {
  */
 const TEXT_ROOT = 'componentPlatform.components';
 
-export function componentLabelKey(type: string): string {
+function componentLabelKey(type: string): string {
   return `${TEXT_ROOT}.${type}.label`;
 }
 
-export function componentDescriptionKey(type: string): string {
+function componentDescriptionKey(type: string): string {
   return `${TEXT_ROOT}.${type}.description`;
 }
 
 /** Sample props and children a component's palette preview is rendered from; optional per component. */
-export function componentSampleKey(type: string): string {
+function componentSampleKey(type: string): string {
   return `${TEXT_ROOT}.${type}.sample`;
 }
 
-export function fieldLabelKey(type: string, field: string): string {
+function fieldLabelKey(type: string, field: string): string {
   return `${TEXT_ROOT}.${type}.fields.${field}.label`;
 }
 
-export function fieldPlaceholderKey(type: string, field: string): string {
+function fieldPlaceholderKey(type: string, field: string): string {
   return `${TEXT_ROOT}.${type}.fields.${field}.placeholder`;
 }
 
-export function itemFieldLabelKey(type: string, field: string, itemField: string): string {
+function itemFieldLabelKey(type: string, field: string, itemField: string): string {
   return `${TEXT_ROOT}.${type}.fields.${field}.fields.${itemField}.label`;
 }
 
-export function fieldOptionKey(type: string, field: string, value: string | number): string {
+function fieldOptionKey(type: string, field: string, value: string | number): string {
   return `${TEXT_ROOT}.${type}.fields.${field}.options.${String(value)}`;
 }
 

@@ -2,7 +2,7 @@ import { Container, Section, SectionHeading } from '@components/layout/layout-pr
 
 import { getTranslations } from '@i18n/server';
 
-export interface ContentStateProps {
+interface ContentStateProps {
   readonly kind: 'empty' | 'error';
   readonly heading: string;
 }

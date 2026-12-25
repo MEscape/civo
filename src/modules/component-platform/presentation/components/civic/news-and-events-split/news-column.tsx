@@ -2,16 +2,15 @@ import type { ReactNode } from 'react';
 
 import { ClampedText } from '@components/shared/page-parts.client';
 
-import { stripHtml, trimToNull } from '@lib/utils';
-
 import { NewsCard } from '../../shared/news-card';
+import { plainTextOf } from '../../shared/plain-text';
 
 import { SplitColumn } from './split-column';
 import { SplitList } from './split-list';
 
 import type { ContentListView } from '../../../../application/contracts/content-views';
 
-export interface NewsColumnProps {
+interface NewsColumnProps {
   readonly heading: string;
   /** What replaces the list while its source is unavailable. */
   readonly unavailableText: string;
@@ -42,9 +41,7 @@ export function NewsColumn({
       {list !== null && list.items.length > 0 ? (
         <SplitList>
           {list.items.map((item) => {
-            const rawText = item.excerpt ?? item.content;
-            const description =
-              rawText !== undefined ? (trimToNull(stripHtml(rawText)) ?? undefined) : undefined;
+            const description = plainTextOf(item.excerpt) ?? plainTextOf(item.content);
 
             return (
               <li key={item.id}>
