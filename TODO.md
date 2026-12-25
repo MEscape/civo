@@ -53,7 +53,6 @@ Active engineering backlog, architectural refinements, and known product limitat
 
 ## 4. Testing, Coverage & Verification
 
-- [ ] **Reach >= 80% test coverage & improve test structure:** `npm run test:coverage` measures all of `src` against 80% (previously ~54%, with `src/lib` at 100%). Add tests across booking, `src/app`, builder/component-platform presentation, and release — do not lower the threshold silently.
 - [ ] **Run full integration suite against real services:** Verify end-to-end against real Postgres, SMTP (`MAIL_SMTP_USER`/`MAIL_SMTP_PASSWORD` / MailHog), Upstash Redis (`RATE_LIMIT_TEST_REST_URL`/`_TOKEN`), and S3-compatible storage (`s3-object-store`, `media-end-to-end`, `npm run test:integration`, invitation flow, user directory, employee scoping).
 - [ ] **Add E2E browser tests for critical journeys:** Cover accept invitation, booking public journey + "my booking", employee calendar (including 390 px mobile viewport), chart zoom/pan, and refactored forms (auth, website, data sources, media, release).
 - [ ] **Investigate slow auth composition import in parallel tests:** `composition-dev-actor.test.ts` can hit the 30 s timeout under parallel full-suite runs while passing alone; make the import cheaper or set an explicit timeout.

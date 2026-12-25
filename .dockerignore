@@ -54,6 +54,7 @@ __tests__/
 coverage/
 .vitest/
 vitest.config.ts
+vitest.coverage.config.ts
 vitest.integration.config.ts
 vitest.setup.ts
 eslint/

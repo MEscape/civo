@@ -205,9 +205,6 @@ jobs:
       - name: Migrate databases
         run: npm run db:migrate
 
-      - name: Run unit tests with coverage
-        run: npm run test:coverage
-
       - name: Wait for the Redis REST proxy
         run: |
           for i in $(seq 1 30); do
@@ -256,8 +253,9 @@ jobs:
               amazon/aws-cli --endpoint-url "$STORAGE_TEST_S3_ENDPOINT" s3api create-bucket --bucket "$bucket"
           done
 
-      - name: Run integration tests
-        run: npm run test:integration
+      # One run, so the coverage gate counts what the tests against the real services cover.
+      - name: Run unit and integration tests with coverage
+        run: npm run test:coverage
 
       - name: Run architecture tests
         run: npm run test:architecture
@@ -316,6 +314,8 @@ jobs:
             nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
 
       - run: npm run db:generate
+      - name: Set the legal disclosures
+        run: grep -v '^#' .github/ci-legal.env >> "$GITHUB_ENV"
       - run: npm run build
 
   # ----------------------------------------------------------------------------
@@ -413,6 +413,7 @@ jobs:
             --name civo-app \
             --network civo-ci \
             -p 3000:3000 \
+            --env-file .github/ci-legal.env \
             -e DATABASE_URL=postgresql://ci:ci_password@civo-postgres-ci:5432/civo \
             -e AUTH_ENABLED=true \
             -e AUTH_SECRET=ci-placeholder-not-a-secret-000000000000 \

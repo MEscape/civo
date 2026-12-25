@@ -29,37 +29,6 @@ export default defineConfig({
       STORAGE_S3_PRIVATE_BUCKET: 'civo-test-private',
     },
 
-    coverage: {
-      provider: 'v8',
-
-      // Measure coverage for all TypeScript and TSX source files under src.
-      include: ['src/**/*.{ts,tsx}'],
-
-      // Type declarations contain no executable code and should not affect coverage.
-      exclude: ['**/*.d.ts'],
-
-      // Print a concise terminal summary and generate machine-readable summary data.
-      reporter: ['text-summary', 'json-summary'],
-
-      thresholds: {
-        // Require at least 80% overall coverage for every metric.
-        // The coverage command fails if any of these thresholds is not met.
-        statements: 80,
-        branches: 80,
-        functions: 80,
-        lines: 80,
-
-        // The shared library has a stricter requirement: 100% coverage.
-        // Keep this threshold to prevent regressions in core, reusable functionality.
-        'src/lib/**': {
-          statements: 100,
-          branches: 100,
-          functions: 100,
-          lines: 100,
-        },
-      },
-    },
-
     // next-intl uses extensionless imports into Next.js modules.
     // Inline it so Vite can resolve those imports correctly in tests.
     server: {

@@ -5,7 +5,7 @@
 Name focused suites after their source file. Cross-use-case scenarios may share one suite within the responsible layer, as auth's command scenarios do. Reusable port fakes and fixtures belong in a nearby `support/` directory; fixtures never become production APIs.
 
 - `npm test` runs source unit and component tests.
-- `npm run test:coverage` measures all source files, including files without tests. Keep the declared coverage thresholds and exclusions intact.
+- `npm run test:coverage` runs the unit and integration suites together (`vitest.coverage.config.ts`, needs the migrated test databases) and measures all source files, including files without tests. Adapters and queries are covered by the integration suite, so neither suite alone meets the thresholds. Keep the declared coverage thresholds and exclusions intact.
 - `npm run test:architecture` checks boundaries, dependency direction, and other repository conventions. `architecture/module-dependencies.test.ts` also pins the runtime direction between website, auth, and audit.
 - `npm run test:integration` runs `*.integration.test.ts` against explicitly configured external services and databases.
 
