@@ -19,6 +19,7 @@ const STORED = {
   requestBody: { filter: 'all' },
   recordsPath: 'data.items',
   pagination: { kind: 'offset', limitParam: 'limit', offsetParam: 'offset', placement: 'body' },
+  spatialFilter: { param: 'bbox', template: '{west},{south},{east},{north}' },
 };
 
 describe('editing a REST connection', () => {
@@ -44,7 +45,7 @@ describe('editing a REST connection', () => {
     });
   });
 
-  it('keeps the stored address, path, method, body and unedited pagination when the shown address is sent back', () => {
+  it('keeps the stored address, path, method, body, area filter and unedited pagination when the shown address is sent back', () => {
     const merged = mergeRestSettings(STORED, {
       baseUrl: 'https://api.example.com/v1',
       authMode: 'API_KEY',
@@ -56,6 +57,7 @@ describe('editing a REST connection', () => {
       path: '/events',
       method: 'POST',
       requestBody: { filter: 'all' },
+      spatialFilter: STORED.spatialFilter,
       authMode: 'API_KEY',
       pagination: { kind: 'offset', limitParam: 'size', offsetParam: 'from', placement: 'body' },
     });

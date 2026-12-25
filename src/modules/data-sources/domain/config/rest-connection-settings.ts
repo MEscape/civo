@@ -25,7 +25,7 @@ export function editableBaseUrl(baseUrl: string): {
 
 /**
  * The config an edit stores: the submitted settings over the stored ones. The form edits the base
- * URL, authentication, records path and pagination; the path, method and request body stay as
+ * URL, authentication, records path and pagination; path, method, body and area filter stay as
  * stored. A base URL submitted exactly as `editableBaseUrl` showed it keeps the stored one, so its
  * hidden query survives; any other value replaces it. The result is validated like a new config.
  */
@@ -34,8 +34,14 @@ export function mergeRestSettings(stored: unknown, submitted: unknown): unknown 
   if (!isPlainObject(submitted) || current.isErr()) {
     return submitted;
   }
-  const { baseUrl, path, method, requestBody, pagination } = current.value;
-  const merged: Record<string, unknown> = { path, method, requestBody, ...submitted };
+  const { baseUrl, path, method, requestBody, pagination, spatialFilter } = current.value;
+  const merged: Record<string, unknown> = {
+    path,
+    method,
+    requestBody,
+    spatialFilter,
+    ...submitted,
+  };
   if (submitted['baseUrl'] === editableBaseUrl(baseUrl).baseUrl) {
     merged['baseUrl'] = baseUrl;
   }
