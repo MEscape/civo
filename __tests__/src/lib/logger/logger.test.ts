@@ -294,6 +294,22 @@ describe('logger.error with unusual errors', () => {
     });
   });
 
+  it('does not throw for an error whose own properties throw', () => {
+    const hostile = {
+      code: 'x',
+      get kind(): string {
+        throw new Error('unreadable');
+      },
+    };
+
+    logger.error('Failed', hostile);
+
+    expect(getParsedLog(console.error).error).toEqual({
+      name: 'UnknownError',
+      message: '[unreadable error]',
+    });
+  });
+
   it('does not throw for a thrown value that cannot be converted to text', () => {
     expect(() => {
       logger.error('Failed', Object.create(null));

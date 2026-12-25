@@ -13,6 +13,7 @@ import { buildAlternateLanguages } from '@lib/seo/build-alternate-languages';
 describe('toLocalizedPath', () => {
   it('puts the locale in front of a locale-free path', () => {
     expect(toLocalizedPath('de', '/websites/abc')).toBe('/de/websites/abc');
+    expect(toLocalizedPath('de', 'privacy')).toBe('/de/privacy');
   });
 
   it('turns the root into the bare locale, and ignores a trailing slash', () => {

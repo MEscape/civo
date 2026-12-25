@@ -74,6 +74,13 @@ describe('error constructors', () => {
     });
   });
 
+  it.each([Number.NaN, Number.POSITIVE_INFINITY])(
+    'rateLimitedError asks for one second when the wait is %d',
+    (seconds) => {
+      expect(rateLimitedError('auth.limited', 'Too many', seconds).retryAfterSeconds).toBe(1);
+    },
+  );
+
   it('infrastructureError preserves cause without exposing it in message', () => {
     const cause = new Error('connection refused');
     const error = infrastructureError('db.unreachable', 'Service unavailable', cause);

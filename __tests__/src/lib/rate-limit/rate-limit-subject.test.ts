@@ -35,6 +35,14 @@ describe('buildBucketKey', () => {
     );
   });
 
+  it('refuses to build a key without a secret', () => {
+    const subject = { kind: 'client', address: '203.0.113.7' } as const;
+    expect(buildBucketKey('test.operation', subject, '  ')).toEqual({
+      isValid: false,
+      problem: 'key secret is empty',
+    });
+  });
+
   it('separates kinds that share the same text', () => {
     const keys = new Set([
       keyOf({ kind: 'identifier', value: 'same' }),

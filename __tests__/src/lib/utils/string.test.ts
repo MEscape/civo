@@ -166,6 +166,10 @@ describe('stripHtml', () => {
     expect(stripHtml('<style>x{}')).toBe('x{}');
   });
 
+  it('keeps the content of an element whose name only starts like script or style', () => {
+    expect(stripHtml('<scripted>a</scripted> <styled>b</styled>')).toBe('a b');
+  });
+
   it('keeps a "<" that no ">" follows', () => {
     expect(stripHtml('1 < 2')).toBe('1 < 2');
   });

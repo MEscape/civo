@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { websiteRoutes } from '@modules/website/presentation/routes';
 
-import { TENANT_HINT_HEADER, tenantHintFromPathname } from '@lib/tenancy';
+import { TENANT_HINT_HEADER, isWebsiteId, tenantHintFromPathname } from '@lib/tenancy';
 
 const ID = '3f2b8c1e-5d4a-4f6b-9a7c-0e1d2c3b4a59';
 
@@ -14,12 +14,22 @@ describe('TENANT_HINT_HEADER', () => {
   });
 });
 
+describe('isWebsiteId', () => {
+  it('knows an issued id from the reserved scopes', () => {
+    expect(isWebsiteId(ID)).toBe(true);
+    expect(isWebsiteId('platform')).toBe(false);
+    expect(isWebsiteId('unassigned')).toBe(false);
+  });
+});
+
 describe('tenantHintFromPathname', () => {
   it.each([
     [`/de/websites/${ID}`, ID],
     [`/en/websites/${ID}/builder/p1`, ID],
     [`/de/websites/${ID}/`, ID],
     [`/de/bookings/${ID.toUpperCase()}`, ID],
+    [`/de/websites/${ID}?tab=pages`, ID],
+    [`/de/websites/${ID}#top`, ID],
   ])('names the website in %s', (pathname, expected) => {
     expect(tenantHintFromPathname(pathname)).toBe(expected);
   });

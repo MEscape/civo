@@ -32,5 +32,6 @@ describe('parseValidIds', () => {
 
   it('returns nothing for nothing', () => {
     expect(parseValidIds([], parseSiteId, 5)).toEqual([]);
+    expect(parseValidIds(['abc'], parseSiteId, 0)).toEqual([]);
   });
 });

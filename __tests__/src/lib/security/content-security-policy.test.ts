@@ -41,6 +41,17 @@ describe('contentSecurityPolicy', () => {
     ]);
   });
 
+  it('ignores a storage address without an http(s) origin', () => {
+    const policy = contentSecurityPolicy({
+      isProduction: true,
+      storageUrls: [undefined, 'not a url', 'file:///etc/passwd', 'data:text/plain,x'],
+      hasMap: false,
+    });
+
+    expect(directive(policy, 'connect-src')).toEqual(["'self'"]);
+    expect(policy).not.toContain('null');
+  });
+
   it('names the storage by origin, so a bucket path in the address does not narrow or widen it', () => {
     const sources = directive(contentSecurityPolicy(PRODUCTION), 'connect-src');
 

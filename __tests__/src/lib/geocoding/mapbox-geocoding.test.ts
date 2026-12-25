@@ -73,4 +73,18 @@ describe('searching addresses', () => {
     await expect(searchAddresses(request, answer({}, 401))).rejects.toThrow('geocoding.failed.401');
     expect(await searchAddresses(request, answer({ unexpected: true }))).toEqual([]);
   });
+
+  it('finds nothing in an answer that is not JSON', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response('<html>', { status: 200 }));
+
+    expect(await searchAddresses(request, fetcher)).toEqual([]);
+  });
+
+  it('asks for the default number of places when the limit is no number', async () => {
+    const fetcher = answer({ features: [] });
+
+    await searchAddresses({ ...request, limit: Number.NaN }, fetcher);
+
+    expect(new URL(fetcher.mock.calls[0]?.[0] as string).searchParams.get('limit')).toBe('5');
+  });
 });

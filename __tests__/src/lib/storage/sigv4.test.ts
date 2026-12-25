@@ -117,8 +117,25 @@ describe('signRequest', () => {
 
     expect(signatureOf('b=2&a=1&c=a%20b')).toBe(signatureOf('a=1&b=2&c=a%20b'));
     expect(signatureOf('a=1')).not.toBe(signatureOf('a=2'));
+    // A repeated name is ordered by value; equal pairs are both kept.
+    expect(signatureOf('a=2&a=1&a=1')).toBe(signatureOf('a=1&a=2&a=1'));
+    expect(signatureOf('a=1&a=1')).not.toBe(signatureOf('a=1'));
     // RFC 3986 reserves !'()*, which encodeURIComponent leaves alone.
     expect(signatureOf("a=!'()*")).toBe(signatureOf('a=%21%27%28%29%2A'));
+  });
+
+  it('signs a header given twice in different casing as one, with both values', () => {
+    const signatureOf = (headers: Record<string, string>) =>
+      signRequest(AWS_EXAMPLE, {
+        method: 'GET',
+        url: new URL('https://s3.example.org/bucket/a'),
+        headers,
+        now: AWS_EXAMPLE_TIME,
+      }).headers.get('authorization');
+
+    expect(signatureOf({ 'X-Amz-Meta': 'one', 'x-amz-meta': 'two' })).toBe(
+      signatureOf({ 'x-amz-meta': 'one,two' }),
+    );
   });
 
   it('sends the method and URL it signed, without the secret', () => {
